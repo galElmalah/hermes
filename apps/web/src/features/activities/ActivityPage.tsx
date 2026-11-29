@@ -314,7 +314,7 @@ function ActionsMenu({ a, set, gps }: { a: ActivityDetail; set: Setter; gps: boo
     el.remove();
   };
   const items: MenuEntry[] = [
-    ...(a.previousSimilar ? [{ label: 'Compare…', icon: <ArrowLeftRight />, onSelect: () => navigate(links.activityCompare(a.id, [a.previousSimilar!.id])) }] : []),
+    ...(a.hasStreams || a.previousSimilar ? [{ label: 'Compare…', icon: <ArrowLeftRight />, onSelect: () => navigate(links.activityCompare(a.id, a.previousSimilar ? [a.previousSimilar.id] : [])) }] : []),
     ...(a.hasStreams ? [{ label: 'Export CSV', icon: <FileDown />, onSelect: () => download('export.csv') }] : []),
     ...(gps ? [{ label: 'Export GPX', icon: <RouteIcon />, onSelect: () => download('export.gpx') }] : []),
     ...(a.source !== 'manual' ? [{ label: 'Download original FIT', icon: <Download />, onSelect: () => download('original') }] : []),

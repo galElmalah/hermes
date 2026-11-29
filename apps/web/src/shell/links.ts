@@ -27,7 +27,7 @@ export const links = {
   activities: (search: ActivitiesSearch = {}) => linkOptions({ to: '/activities', search }),
   activity: (id: string) => linkOptions({ to: '/activities/$id', params: { id } }),
   activityCompare: (id: string, withIds: string[]) =>
-    linkOptions({ to: '/activities/$id/compare', params: { id }, search: { with: withIds.join(',') } }),
+    linkOptions({ to: '/activities/$id/compare', params: { id }, search: { with: withIds.join(',') || undefined } }),
 
   library: (search: LibrarySearch = {}) => linkOptions({ to: '/library', search }),
   template: (templateId: string) => linkOptions({ to: '/library/$templateId', params: { templateId } }),
