@@ -392,8 +392,20 @@ function SectionNav({ items }: { items: readonly { id: NavId; label: string }[] 
   const go = (id: NavId) => {
     openSection(id);
     setActive(id);
-    lock.current = Date.now() + 900;
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    lock.current = Date.now() + 1300;
+    // Land the section title just under the sticky header + this nav. A collapsed section expands
+    // as we scroll (and one near the bottom can't be reached until it has), so correct once the
+    // expand animation is done.
+    const scrollTo = () => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const nav = navRef.current?.getBoundingClientRect().bottom ?? 0;
+      const top = el.getBoundingClientRect().top - nav - 12;
+      if (Math.abs(top) > 4) window.scrollBy({ top, behavior: 'smooth' });
+    };
+    requestAnimationFrame(scrollTo);
+    window.setTimeout(scrollTo, 480);
+    window.setTimeout(scrollTo, 950);
   };
   return (
     <PageItem className="sticky top-(--header-h) z-(--z-sticky) -mx-4 -mt-6 bg-canvas px-4 md:-mx-6 md:-mt-8 md:px-6 xl:-mx-12 xl:px-12">

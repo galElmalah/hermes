@@ -11,7 +11,7 @@ export { IntensityDistribution, ZoneBars, classifyIntensity, weeksToSplits, zone
 export type { IntensityDistributionProps, IntensitySplit, IntensityClassLabel, ZoneBarsProps } from './IntensityDistribution';
 export { EffortCurve, PowerCurve, PaceCurve, valueAt, effortsToPoints } from './PowerCurve';
 export type { EffortCurveProps, CurveSeries } from './PowerCurve';
-export { StreamChart, streamStats, rangeDecoupling } from './StreamChart';
+export { StreamChart, streamStats, rangeDecoupling, streamUnits } from './StreamChart';
 export type { StreamChartProps, StreamSelection, StreamTrack, StreamXAxis, StreamSmoothing, LapKind, StreamTarget } from './StreamChart';
 export { IntensityProfile, levelFor, ZoneFillDefs, zoneGradient, useSvgId, ZONE_FILL, STEP_GAP } from './IntensityProfile';
 export type { IntensityProfileProps, ProfileBlock, ProfileRepeat } from './IntensityProfile';

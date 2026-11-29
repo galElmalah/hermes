@@ -34,7 +34,7 @@ import { fitCanvas, useChartSize, useRafCallback } from './core/useChartSize';
 import { placeLabel } from './core/placeLabel';
 import { lowerBound, lttbIndices, rollingMeanF64, toF64 } from './core/lttb';
 import { useStreamCursor } from './core/hover';
-import { fmtHMS, fmtKm, fmtNum, fmtPace } from './format';
+import { fmtHMS, fmtNum, fmtPace } from './format';
 import { spring } from './motion';
 import { levelFor } from './IntensityProfile';
 import { cn } from '@/lib/cn';
@@ -52,7 +52,7 @@ export interface StreamTarget {
   from?: number;
   to?: number;
 }
-export type StreamTrack = 'power' | 'hr' | 'speed' | 'cadence' | 'altitude';
+export type StreamTrack = 'power' | 'hr' | 'speed' | 'cadence' | 'altitude' | 'grade' | 'temp';
 export interface StreamSelection {
   startSec: number;
   endSec: number;
@@ -73,8 +73,14 @@ export interface StreamChartProps {
   lapThreshold?: { power?: number; speedMps?: number };
   /** Tracks to show, in order (default: every available of power, hr, speed, cadence, altitude). */
   tracks?: StreamTrack[];
-  /** run / swim / row show speed as pace. */
+  /** Tracks that start hidden (the viewer can switch any track on or off under "Tracks"). */
+  defaultHiddenTracks?: StreamTrack[];
+  /** Remembers the viewer's track choice under this key (per-browser). */
+  tracksStorageKey?: string;
+  /** run / swim / row / walk / hike show speed as pace. */
   sport?: Sport;
+  /** Display units (default metric). */
+  units?: 'metric' | 'imperial';
   /** Threshold power for zone-density shading of the power track. */
   ftp?: number;
   /** Zone upper bounds as fractions of ftp (Coggan default). */
@@ -270,6 +276,43 @@ export function StreamChart(props: StreamChartProps) {
 
 const NO_LAPS: Lap[] = [];
 
+const MILE = 1609.344;
+/** Display units of a stream chart: pace or speed, distance, elevation, temperature, cadence. */
+export interface StreamUnits {
+  paceSport: boolean;
+  /** Pace basis in metres (1000 / mile / 100 / 500). */
+  pacePer: number;
+  paceUnit: string;
+  speedK: number;
+  speedUnit: string;
+  distM: number;
+  distUnit: string;
+  elevK: number;
+  elevUnit: string;
+  tempF: boolean;
+  cadUnit: string;
+}
+export function streamUnits(sport: Sport, imperial: boolean): StreamUnits {
+  const paceSport = sport === 'run' || sport === 'swim' || sport === 'row' || sport === 'walk' || sport === 'hike';
+  const pacePer = sport === 'swim' ? 100 : sport === 'row' ? 500 : imperial ? MILE : 1000;
+  return {
+    paceSport,
+    pacePer,
+    paceUnit: sport === 'swim' ? '/100m' : sport === 'row' ? '/500m' : imperial ? '/mi' : '/km',
+    speedK: imperial ? 2.23694 : 3.6,
+    speedUnit: imperial ? 'mph' : 'km/h',
+    distM: imperial ? MILE : 1000,
+    distUnit: imperial ? 'mi' : 'km',
+    elevK: imperial ? 3.28084 : 1,
+    elevUnit: imperial ? 'ft' : 'm',
+    tempF: imperial,
+    cadUnit: sport === 'bike' ? 'rpm' : 'spm',
+  };
+}
+const fmtDistU = (m: number, U: StreamUnits, digits: number) => (Number.isFinite(m) ? (m / U.distM).toFixed(digits) : '—');
+/** Pace (pace sports) or speed of `mps`, with its unit. */
+const fmtSpeedU = (mps: number, U: StreamUnits) => (U.paceSport ? { v: fmtPace(mps, U.pacePer), u: U.paceUnit } : { v: fmtNum(mps * U.speedK, 1), u: U.speedUnit });
+
 function StreamInner({
   streams,
   laps: lapsIn = NO_LAPS,
@@ -278,6 +321,8 @@ function StreamInner({
   lapNoun = 'Lap',
   targets,
   tracks: trackKeys,
+  defaultHiddenTracks,
+  tracksStorageKey,
   sport = 'bike',
   ftp,
   zoneBounds = ZONES_DEFAULT,
@@ -304,8 +349,8 @@ function StreamInner({
   const [selS, setSelS] = useState<StreamSelection | null>(null);
   const selection = ctlSel !== undefined ? ctlSel : selS;
   const [zoomed, setZoomed] = useState(false);
-  const paceSport = sport === 'run' || sport === 'swim' || sport === 'row';
-  const pacePer = sport === 'swim' ? 100 : sport === 'row' ? 500 : 1000;
+  const U = useMemo(() => streamUnits(sport, p.units === 'imperial'), [sport, p.units]);
+  const { paceSport, pacePer } = U;
   const laps = useMemo(() => [...lapsIn].sort((x, y) => x.startSec - y.startSec), [lapsIn]);
   const rib = width < 640 ? STRIP_TOUCH : STRIP;
   const ribbonH = laps.length > 1 ? rib.h : 0;
@@ -364,12 +409,43 @@ function StreamInner({
       speed: streams.speed ? toF64(streams.speed) : null,
       cadence: streams.cadence ? toF64(streams.cadence) : null,
       altitude: streams.altitude ? toF64(streams.altitude) : null,
+      grade: streams.grade ? toF64(streams.grade.map((g) => (g == null ? null : g * 100))) : null,
+      temp: streams.temp ? toF64(streams.temp) : null,
       hasDist: !!streams.distance,
     };
   }, [streams]);
 
-  const tracks: Track[] = useMemo(() => {
+  /** Tracks with data, in order — the "Tracks" picker lists these. */
+  const available = useMemo(() => {
     const want = trackKeys ?? (['power', 'hr', 'speed', 'cadence', 'altitude'] as StreamTrack[]);
+    return want.filter((k) => {
+      const raw = base[k];
+      if (!raw) return false;
+      let finite = 0;
+      for (let i = 0; i < raw.length; i += 10) if (raw[i] === raw[i]) finite++;
+      return finite >= 3;
+    });
+  }, [trackKeys, base]);
+  const [hidden, setHiddenS] = useState<StreamTrack[]>(() => {
+    try {
+      const v = tracksStorageKey ? localStorage.getItem(tracksStorageKey) : null;
+      if (v) return JSON.parse(v) as StreamTrack[];
+    } catch {
+      /* storage unavailable */
+    }
+    return defaultHiddenTracks ?? [];
+  });
+  const setHidden = (h: StreamTrack[]) => {
+    setHiddenS(h);
+    try {
+      if (tracksStorageKey) localStorage.setItem(tracksStorageKey, JSON.stringify(h));
+    } catch {
+      /* storage unavailable */
+    }
+  };
+  const tracks: Track[] = useMemo(() => {
+    let want = available.filter((k) => !hidden.includes(k));
+    if (!want.length) want = available.slice(0, 1);
     const out: Track[] = [];
     let top = 6 + ribbonH;
     for (const k of want) {
@@ -378,7 +454,7 @@ function StreamInner({
       let finite = 0;
       for (let i = 0; i < raw.length; i += 10) if (raw[i] === raw[i]) finite++;
       if (finite < 3) continue;
-      const y = k === 'altitude' ? raw : rollingMeanF64(raw, smoothing);
+      const y = k === 'altitude' || k === 'temp' ? raw : rollingMeanF64(raw, k === 'grade' ? Math.max(5, smoothing) : smoothing);
       let lo = 0;
       let hi = 1;
       let fmt = (v: number) => fmtNum(v);
@@ -397,22 +473,41 @@ function StreamInner({
         lo = paceSport ? quantile(raw, 0.05) * 0.8 : 0;
         hi = quantile(raw, 0.995) * 1.08;
         label = paceSport ? 'Pace' : 'Speed';
-        unit = paceSport ? (pacePer === 1000 ? '/km' : pacePer === 100 ? '/100m' : '/500m') : 'km/h';
-        fmt = paceSport ? (v) => fmtPace(v, pacePer) : (v) => fmtNum(v * 3.6, 1);
+        unit = paceSport ? U.paceUnit : U.speedUnit;
+        fmt = paceSport ? (v) => fmtPace(v, pacePer) : (v) => fmtNum(v * U.speedK, 1);
       } else if (k === 'cadence') {
-        lo = 40;
+        // from the data: stroke rates (swim / row, ~20–35) sit far below pedalling or running cadence
+        lo = Math.max(0, Math.floor(quantile(raw, 0.02) * 0.85));
         hi = Math.max(lo + 10, quantile(raw, 0.995) * 1.08);
         label = 'Cadence';
-        unit = sport === 'run' ? 'spm' : 'rpm';
+        unit = U.cadUnit;
       } else if (k === 'altitude') {
         const a = quantile(raw, 0);
         const b = quantile(raw, 1);
         lo = a - (b - a) * 0.15;
         hi = b + (b - a) * 0.12;
         label = 'Elevation';
-        unit = 'm';
+        unit = U.elevUnit;
+        fmt = (v) => fmtNum(v * U.elevK);
+      } else if (k === 'grade') {
+        const a = Math.min(-2, quantile(raw, 0.01));
+        const b = Math.max(2, quantile(raw, 0.99));
+        const m = Math.max(Math.abs(a), Math.abs(b)) * 1.15;
+        lo = -m;
+        hi = m;
+        label = 'Grade';
+        unit = '%';
+        fmt = (v) => fmtNum(v, 1);
+      } else if (k === 'temp') {
+        const a = quantile(raw, 0);
+        const b = quantile(raw, 1);
+        lo = a - Math.max(1, (b - a) * 0.2);
+        hi = b + Math.max(1, (b - a) * 0.2);
+        label = 'Temperature';
+        unit = U.tempF ? '°F' : '°C';
+        fmt = (v) => fmtNum(U.tempF ? (v * 9) / 5 + 32 : v);
       }
-      const h = k === 'power' ? Math.round(trackHeight * 1.33) : k === 'altitude' ? Math.round(trackHeight * 0.8) : trackHeight;
+      const h = k === 'power' ? Math.round(trackHeight * 1.33) : k === 'altitude' ? Math.round(trackHeight * 0.8) : k === 'grade' || k === 'temp' ? Math.round(trackHeight * 0.7) : trackHeight;
       // One or two quiet reference values per track (DESIGN_V2: few gridlines).
       let ticks: number[] = [];
       for (const div of [1.6, 2.6, 3.6]) {
@@ -426,7 +521,7 @@ function StreamInner({
       top += h + GAP;
     }
     return out;
-  }, [base, trackKeys, smoothing, trackHeight, paceSport, pacePer, sport, ribbonH]);
+  }, [base, available, hidden, smoothing, trackHeight, paceSport, pacePer, ribbonH, U]);
 
   /** The one accent track: power when present, else the first track (DESIGN_V2: one accent series). */
   const primaryKey: StreamTrack | undefined = tracks.find((t) => t.key === 'power')?.key ?? tracks.find((t) => t.key !== 'altitude')?.key ?? tracks[0]?.key;
@@ -546,7 +641,7 @@ function StreamInner({
         ctx.lineTo(GUTTER + plotW, yy);
         ctx.stroke();
         ctx.fillStyle = tk.fg3;
-        ctx.fillText(tr.key === 'speed' && paceSport ? fmtPace(v, pacePer) : tr.key === 'speed' ? fmtNum(v * 3.6) : fmtNum(v), GUTTER - 8, yy);
+        ctx.fillText(tr.key === 'speed' && paceSport ? fmtPace(v, pacePer) : tr.key === 'speed' ? fmtNum(v * U.speedK) : tr.key === 'grade' ? fmtNum(v) : tr.fmt(v), GUTTER - 8, yy);
       }
 
       ctx.save();
@@ -666,6 +761,10 @@ function StreamInner({
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.font = `400 12px ${tk.sans}`;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = bgRef.current || tk.canvas;
+      ctx.strokeText(tr.label, GUTTER + 8, top + 2);
       ctx.fillStyle = tk.fg3;
       ctx.fillText(tr.label, GUTTER + 8, top + 2);
     }
@@ -677,17 +776,17 @@ function StreamInner({
     ctx.fillStyle = tk.fg3;
     const span = b - a;
     const isTime = xs === base.t;
-    const steps = isTime ? [10, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200] : [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+    const steps = isTime ? [10, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600, 7200] : [0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20].map((k) => k * U.distM);
     const step = steps.find((s) => (plotW / (span / s)) >= 96) ?? steps[steps.length - 1];
     for (let v = Math.ceil(a / step) * step; v <= b; v += step) {
       const px = X(v);
       if (px < GUTTER + 12 || px > GUTTER + plotW - 12) continue;
-      const lbl = isTime ? (span > 3600 || v >= 3600 ? fmtHM2(v) : fmtHMS(v)) : `${fmtKm(v, step < 1000 ? 1 : 0)}`;
+      const lbl = isTime ? (span > 3600 || v >= 3600 ? fmtHM2(v) : fmtHMS(v)) : fmtDistU(v, U, step < U.distM * 0.1 ? 2 : step < U.distM ? 1 : 0);
       ctx.fillText(lbl, px, axisTop + 6);
     }
     ctx.textAlign = 'right';
     ctx.fillStyle = tk.fg4;
-    ctx.fillText(isTime ? 'h:mm' : 'km', GUTTER - 10, axisTop + 6);
+    ctx.fillText(isTime ? 'h:mm' : U.distUnit, GUTTER - 10, axisTop + 6);
 
     // overview
     const ovX = (x: number) => GUTTER + ((x - xMin) / (xMax - xMin)) * plotW;
@@ -731,7 +830,7 @@ function StreamInner({
     positionLapTip();
     drawOverlay();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [width, H, tracks, xs, base, laps, tk, plotW, zoneShading, ftp, zoneBounds, secToX, tracksH, axisTop, ovTop, xMin, xMax, paceSport, pacePer, primaryKey, ribbonH, planOn, targets]);
+  }, [width, H, tracks, xs, base, laps, tk, plotW, zoneShading, ftp, zoneBounds, secToX, tracksH, axisTop, ovTop, xMin, xMax, paceSport, pacePer, primaryKey, ribbonH, planOn, targets, U]);
 
   const zoomedRef = useRef(false);
   // Background of the card the chart sits on (for the cursor-dot rings).
@@ -860,7 +959,7 @@ function StreamInner({
         if (el) el.textContent = tr.y[i] === tr.y[i] ? tr.fmt(tr.y[i]) : '—';
       }
       const li = ribbonH ? lapAt(base.t[i]) : -1;
-      const where = `${fmtHMS(base.t[i])}${base.hasDist ? ` · ${fmtKm(base.dist[i], 2)} km` : ''}${li >= 0 ? ` · ${lapNoun} ${laps[li].index + 1}` : ''}`;
+      const where = `${fmtHMS(base.t[i])}${base.hasDist ? ` · ${fmtDistU(base.dist[i], U, 2)} ${U.distUnit}` : ''}${li >= 0 ? ` · ${lapNoun} ${laps[li].index + 1}` : ''}`;
       if (timeRef.current) timeRef.current.textContent = where;
       placeLabels(i, px, where);
     } else {
@@ -886,7 +985,7 @@ function StreamInner({
       if (timeRef.current) timeRef.current.textContent = s ? `Average · ${fmtHMS(s.endSec - s.startSec)}` : 'Average · whole activity';
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [width, H, tk, tracks, xs, base, plotW, tracksH, secToX, cursor, xMin, xMax, ovTop, primaryKey, laps, lapAt, ribbonH, rib, lapBars, lapNoun]);
+  }, [width, H, tk, tracks, xs, base, plotW, tracksH, secToX, cursor, xMin, xMax, ovTop, primaryKey, laps, lapAt, ribbonH, rib, lapBars, lapNoun, U]);
 
   /** In-plot labels at the cursor: write all, measure all, then position (one layout per frame). */
   const placeLabels = (i: number, px: number, where: string) => {
@@ -1327,6 +1426,7 @@ function StreamInner({
                 p.onSmoothingChange?.(s);
               }}
             />
+            {available.length > 1 && <TrackPicker available={available} hidden={hidden} onChange={setHidden} />}
             {!!targets?.length && (
               <button
                 type="button"
@@ -1393,8 +1493,7 @@ function StreamInner({
           sel={selLapIdx}
           kind={lapKind}
           noun={lapNoun}
-          paceSport={paceSport}
-          pacePer={pacePer}
+          U={U}
           touch={width < 640}
           onStep={(dir) => goLap(selLapIdx < 0 ? (dir > 0 ? 0 : laps.length - 1) : selLapIdx + dir)}
           onClear={() => commitSel(null)}
@@ -1439,8 +1538,7 @@ function StreamInner({
             lap={laps[lapTip]}
             kind={lapKind(lapTip)}
             noun={lapNoun}
-            paceSport={paceSport}
-            pacePer={pacePer}
+            U={U}
             maxWidth={width}
           />
         )}
@@ -1466,15 +1564,77 @@ function StreamInner({
   );
 }
 
+const TRACK_LABEL: Record<StreamTrack, string> = { power: 'Power', hr: 'Heart rate', speed: 'Pace / speed', cadence: 'Cadence', altitude: 'Elevation', grade: 'Grade', temp: 'Temperature' };
+
+/** "Tracks ▾": switch any available track on or off (at least one stays on). */
+function TrackPicker({ available, hidden, onChange }: { available: StreamTrack[]; hidden: StreamTrack[]; onChange: (h: StreamTrack[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', off, true);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', off, true);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const shown = available.filter((k) => !hidden.includes(k)).length;
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="true"
+        onClick={() => setOpen((o) => !o)}
+        className="flex h-6 items-center gap-1 rounded-md bg-surface-2 px-2.5 text-label text-fg-2 transition-colors duration-(--dur-fast) hover:text-fg-1"
+      >
+        Tracks <span className="text-fg-3 tabular-nums">{shown}</span>
+        <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden className={cn('transition-transform', open && 'rotate-180')}>
+          <path d="M1.5 3 4 5.5 6.5 3" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div role="group" aria-label="Tracks" className="absolute right-0 top-7 z-(--z-popover) flex min-w-44 flex-col gap-0.5 rounded-md bg-surface-3 p-1 shadow-lg">
+          {available.map((k) => {
+            const on = !hidden.includes(k);
+            return (
+              <button
+                key={k}
+                type="button"
+                role="checkbox"
+                aria-checked={on}
+                disabled={on && shown === 1}
+                onClick={() => onChange(on ? [...hidden, k] : hidden.filter((h) => h !== k))}
+                className="flex h-9 items-center gap-2.5 rounded-sm px-2 text-left text-body-sm text-fg-1 transition-colors hover:bg-surface-active disabled:opacity-50 sm:h-8"
+              >
+                <span className={cn('grid size-4 place-items-center rounded-xs border', on ? 'border-fg-2 bg-fg-2 text-canvas' : 'border-line-3')} aria-hidden>
+                  {on && (
+                    <svg width="10" height="10" viewBox="0 0 10 10">
+                      <path d="M2 5.2 4.2 7.4 8 3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </span>
+                {TRACK_LABEL[k]}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const LAP_KIND_LABEL: Record<LapKind, string | null> = { work: 'Work', rest: 'Easy', steady: null };
 
 /** A lap's figures, most telling first: time, distance, pace / speed, power (max), HR (max). */
-function lapFigures(lap: Lap, paceSport: boolean, pacePer: number): { v: string; u?: string }[] {
-  const unit = pacePer === 1000 ? '/km' : pacePer === 100 ? '/100m' : '/500m';
+function lapFigures(lap: Lap, U: StreamUnits): { v: string; u?: string }[] {
   return [
     { v: fmtHMS(lap.durationSec) },
-    ...(lap.distanceM ? [lap.distanceM < 1000 ? { v: fmtNum(lap.distanceM), u: 'm' } : { v: fmtKm(lap.distanceM, 2), u: 'km' }] : []),
-    ...(lap.avgSpeedMps ? [paceSport ? { v: fmtPace(lap.avgSpeedMps, pacePer), u: unit } : { v: fmtNum(lap.avgSpeedMps * 3.6, 1), u: 'km/h' }] : []),
+    ...(lap.distanceM ? [U.distUnit === 'km' && lap.distanceM < 1000 ? { v: fmtNum(lap.distanceM), u: 'm' } : { v: fmtDistU(lap.distanceM, U, 2), u: U.distUnit }] : []),
+    ...(lap.avgSpeedMps ? [fmtSpeedU(lap.avgSpeedMps, U)] : []),
     ...(lap.avgPower != null ? [{ v: fmtNum(lap.avgPower), u: lap.maxPower != null ? `W (max ${fmtNum(lap.maxPower)})` : 'W' }] : []),
     ...(lap.avgHr != null ? [{ v: fmtNum(lap.avgHr), u: lap.maxHr != null ? `bpm (max ${fmtNum(lap.maxHr)})` : 'bpm' }] : []),
   ];
@@ -1496,7 +1656,7 @@ function Figures({ items, className, dots = true }: { items: { v: string; u?: st
 }
 
 /** Mouse hover on the lap strip: a compact tip under it with the lap's figures. */
-function LapTip({ ref, lap, kind, noun, paceSport, pacePer, maxWidth }: { ref: React.Ref<HTMLDivElement>; lap: Lap; kind: LapKind; noun: string; paceSport: boolean; pacePer: number; maxWidth: number }) {
+function LapTip({ ref, lap, kind, noun, U, maxWidth }: { ref: React.Ref<HTMLDivElement>; lap: Lap; kind: LapKind; noun: string; U: StreamUnits; maxWidth: number }) {
   const k = LAP_KIND_LABEL[kind];
   return (
     <div
@@ -1515,7 +1675,7 @@ function LapTip({ ref, lap, kind, noun, paceSport, pacePer, maxWidth }: { ref: R
           {fmtHMS(lap.startSec)}–{fmtHMS(lap.startSec + lap.durationSec)}
         </span>
       </span>
-      <Figures items={lapFigures(lap, paceSport, pacePer)} dots={false} className="flex flex-wrap gap-x-2.5 gap-y-0.5" />
+      <Figures items={lapFigures(lap, U)} dots={false} className="flex flex-wrap gap-x-2.5 gap-y-0.5" />
     </div>
   );
 }
@@ -1524,7 +1684,7 @@ function LapTip({ ref, lap, kind, noun, paceSport, pacePer, maxWidth }: { ref: R
  * The lap bar above the chart: the selected lap's figures between ‹ › steppers (thumb-sized on
  * phones), or how to pick one. Never covers the plot.
  */
-function LapBar({ laps, sel, kind, noun, paceSport, pacePer, touch, onStep, onClear }: { laps: Lap[]; sel: number; kind: (i: number) => LapKind; noun: string; paceSport: boolean; pacePer: number; touch: boolean; onStep: (dir: -1 | 1) => void; onClear: () => void }) {
+function LapBar({ laps, sel, kind, noun, U, touch, onStep, onClear }: { laps: Lap[]; sel: number; kind: (i: number) => LapKind; noun: string; U: StreamUnits; touch: boolean; onStep: (dir: -1 | 1) => void; onClear: () => void }) {
   const lap = sel >= 0 ? laps[sel] : undefined;
   const k = lap ? LAP_KIND_LABEL[kind(sel)] : null;
   const btn = cn('grid shrink-0 place-items-center rounded-md text-fg-2 transition-colors duration-(--dur-fast) hover:bg-surface-2 hover:text-fg-1 disabled:opacity-30 disabled:hover:bg-transparent', touch ? 'size-10' : 'size-8');
@@ -1548,7 +1708,7 @@ function LapBar({ laps, sel, kind, noun, paceSport, pacePer, touch, onStep, onCl
               <span className="text-fg-3"> of {laps.length}</span>
               {k && <span className="text-fg-3"> · {k}</span>}
             </span>
-            <Figures items={lapFigures(lap, paceSport, pacePer)} dots={!touch} className={cn('min-w-0 text-label', touch ? 'flex max-w-full flex-wrap justify-center gap-x-2.5' : 'truncate')} />
+            <Figures items={lapFigures(lap, U)} dots={!touch} className={cn('min-w-0 text-label', touch ? 'flex max-w-full flex-wrap justify-center gap-x-2.5' : 'truncate')} />
           </div>
         ) : (
           <span className="text-body-sm text-fg-3">

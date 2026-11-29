@@ -43,7 +43,8 @@ function tracksFor(sport: Sport, s: ActivityStreams): StreamTrack[] {
     : sport === 'run' ? ['speed', 'hr', 'power', 'cadence', 'altitude']
     : sport === 'strength' || sport === 'yoga' ? ['hr']
     : ['hr', 'speed', 'altitude', 'cadence'];
-  return order.filter((k) => has(k));
+  // grade and temperature are offered too, hidden until switched on under "Tracks"
+  return [...order, 'grade' as const, 'temp' as const].filter((k) => has(k));
 }
 
 // ───────────────────────────── laps or splits ─────────────────────────────
@@ -88,6 +89,7 @@ const sameSpan = (l: Lap, startSec: number, endSec: number) => Math.abs(l.startS
 
 export function StreamsSection({ a, streams, loading, error, onRetry }: { a: ActivityDetail; streams?: ActivityStreams; loading: boolean; error: boolean; onRetry: () => void }) {
   const sync = useActivitySync();
+  const units = useUnits();
   const chartRef = useRef<HTMLDivElement>(null);
   const tracks = useMemo(() => (streams ? tracksFor(a.sport, streams) : []), [streams, a.sport]);
   const lapSet = useLapSet(a, streams);
@@ -134,6 +136,9 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
                 speedMps: a.sport === 'swim' ? a.thresholdsUsed.swimCssMps : a.sport === 'run' ? a.thresholdsUsed.runThresholdMps : undefined,
               }}
               tracks={tracks}
+              units={units.system === 'imperial' ? 'imperial' : 'metric'}
+              defaultHiddenTracks={['grade', 'temp']}
+              tracksStorageKey={`hermes.streams.hidden.${a.sport}`}
               sport={a.sport}
               ftp={a.sport === 'bike' ? a.thresholdsUsed.ftp : undefined}
               cursor={sync.cursor}
@@ -156,7 +161,48 @@ function SelectionPanel({ a, s, lapSet, onZoom }: { a: ActivityDetail; s: Activi
   const units = useUnits();
   const { selection: sel, select, selectedLap } = useActivitySync();
   const end = s.t[s.t.length - 1]! ;
-  const st = useMemo(() => streamStats(s, sel?.startSec ?? 0, sel?.endSec ?? end), [s, sel, end]);
+  // Stream figures for the range, but the recorded summary wins where it exists: the activity's
+  // own totals with no selection, the lap's when the selection is exactly a lap / split — so the
+  // panel never contradicts the hero, figures or laps table.
+  const raw = useMemo(() => streamStats(s, sel?.startSec ?? 0, sel?.endSec ?? end), [s, sel, end]);
+  const exactLap = sel ? lapSet.laps.find((l) => sameSpan(l, sel.startSec, sel.endSec)) : undefined;
+  const st = useMemo(() => {
+    const pick = <T,>(v: T | null | undefined, fb: T | null) => (v != null ? v : fb);
+    if (!sel)
+      return {
+        ...raw,
+        durationSec: a.movingSec > 0 ? a.movingSec : a.durationSec,
+        distanceM: pick(a.distanceM, raw.distanceM),
+        avgSpeed: pick(a.avgSpeedMps, raw.avgSpeed),
+        avgPower: pick(a.avgPower, raw.avgPower),
+        maxPower: pick(a.maxPower, raw.maxPower),
+        weightedPower: pick(a.weightedPower, raw.weightedPower),
+        avgHr: pick(a.avgHr, raw.avgHr),
+        maxHr: pick(a.maxHr, raw.maxHr),
+        avgCadence: pick(a.avgCadence, raw.avgCadence),
+        workKj: pick(a.workKj, raw.workKj),
+        elevationGain: pick(a.elevationGainM, raw.elevationGain),
+        decouplingPct: a.decouplingPct !== undefined ? a.decouplingPct : raw.decouplingPct,
+      };
+    if (exactLap)
+      return {
+        ...raw,
+        durationSec: exactLap.movingSec && exactLap.movingSec < exactLap.durationSec - 5 ? exactLap.movingSec : exactLap.durationSec,
+        distanceM: pick(exactLap.distanceM, raw.distanceM),
+        avgSpeed: pick(exactLap.avgSpeedMps, raw.avgSpeed),
+        maxSpeed: pick(exactLap.maxSpeedMps, raw.maxSpeed),
+        avgPower: pick(exactLap.avgPower, raw.avgPower),
+        maxPower: pick(exactLap.maxPower, raw.maxPower),
+        weightedPower: pick(exactLap.weightedPower, raw.weightedPower),
+        avgHr: pick(exactLap.avgHr, raw.avgHr),
+        maxHr: pick(exactLap.maxHr, raw.maxHr),
+        avgCadence: pick(exactLap.avgCadence, raw.avgCadence),
+        maxCadence: pick(exactLap.maxCadence, raw.maxCadence),
+        elevationGain: pick(exactLap.elevationGainM, raw.elevationGain),
+        elevationLoss: pick(exactLap.elevationLossM, raw.elevationLoss),
+      };
+    return raw;
+  }, [raw, sel, exactLap, a]);
   const pace = PACE_SPORTS.has(a.sport);
   const pb = paceBasis(a.sport, units);
   const small = pb.meters === 100 || pb.meters === 500;
@@ -168,7 +214,7 @@ function SelectionPanel({ a, s, lapSet, onZoom }: { a: ActivityDetail; s: Activi
     ...(st.distanceM != null && st.distanceM > 0 ? [{ label: 'Distance', value: st.distanceM / (small ? 1 : imperial ? 1609.344 : 1000), format: (n: number) => formatNumber(n, small ? 0 : 2), unit: small ? 'm' : imperial ? 'mi' : 'km' }] : []),
     ...(st.avgSpeed != null && st.avgSpeed > 0
       ? pace
-        ? [{ label: a.sport === 'row' ? 'Avg split' : 'Avg pace', value: paceSec(st.distanceM && st.durationSec ? st.distanceM / st.durationSec : st.avgSpeed, a.sport, units), format: fmtPaceSec(a.sport), unit: pb.label }]
+        ? [{ label: a.sport === 'row' ? 'Avg split' : 'Avg pace', value: paceSec(!sel || exactLap ? st.avgSpeed : st.distanceM && st.durationSec ? st.distanceM / st.durationSec : st.avgSpeed, a.sport, units), format: fmtPaceSec(a.sport), unit: pb.label }]
         : [{ label: 'Avg speed', value: st.avgSpeed * (imperial ? 2.23694 : 3.6), format: (n: number) => formatNumber(n, 1), unit: imperial ? 'mph' : 'km/h' }]
       : []),
     ...(st.maxSpeed != null && st.maxSpeed > 0
@@ -324,7 +370,8 @@ function TableScroll({ children, maxHeight = 480, label }: { children: ReactNode
 
 const th = 'sticky top-0 z-[2] h-10 whitespace-nowrap border-b border-line-1 bg-canvas px-3 text-label font-medium text-fg-3 first:pl-0 last:pr-0';
 const td = 'h-11 whitespace-nowrap border-b border-line-1 px-3 text-body tabular-nums first:pl-0 last:pr-0';
-const stickyCol = 'sticky left-0 z-[1] bg-canvas transition-colors duration-(--dur-fast) group-hover:bg-surface-2 group-focus-visible:bg-surface-2';
+// the -16px shadow covers the table's phone scroll padding so scrolled cells don't show beside the sticky column
+const stickyCol = 'sticky left-0 z-[1] bg-canvas shadow-[-16px_0_0_var(--color-canvas)] transition-colors duration-(--dur-fast) group-hover:bg-surface-2 group-focus-visible:bg-surface-2 md:shadow-none';
 
 interface Col<T> {
   key: string;
@@ -542,7 +589,7 @@ function LapTable({ a, set }: { a: ActivityDetail; set: LapSet }) {
     ...(any((l) => l.maxCadence) ? [{ key: 'maxcad', label: 'Max cad.', dim: true, sort: (l: Lap) => l.maxCadence, cell: (l: Lap) => (l.maxCadence != null ? formatNumber(l.maxCadence, 0) : dash) } as Col<Lap>] : []),
     ...(any((l) => l.strokes) && a.sport === 'row' ? [{ key: 'strokes', label: 'Strokes', dim: true, sort: (l: Lap) => l.strokes, cell: (l: Lap) => (l.strokes != null ? formatNumber(l.strokes, 0) : dash) } as Col<Lap>] : []),
     ...(any((l) => l.elevationGainM) || any((l) => l.elevationLossM)
-      ? [{ key: 'elev', label: `Elev. ${eu}`, sort: (l: Lap) => l.elevationGainM, cell: (l: Lap) => <>+{formatNumber(elevValue(l.elevationGainM ?? 0, u), 0)}<span className="text-fg-3"> / −{formatNumber(elevValue(l.elevationLossM ?? 0, u), 0)}</span></> } as Col<Lap>]
+      ? [{ key: 'elev', label: `Elev. ${eu}`, sort: (l: Lap) => l.elevationGainM, cell: (l: Lap) => (Math.round(elevValue(l.elevationGainM ?? 0, u)) === 0 && Math.round(elevValue(l.elevationLossM ?? 0, u)) === 0 ? dash : <>+{formatNumber(elevValue(l.elevationGainM ?? 0, u), 0)}<span className="text-fg-3"> / −{formatNumber(elevValue(l.elevationLossM ?? 0, u), 0)}</span></>) } as Col<Lap>]
       : []),
     ...(any((l) => l.avgGroundContactMs) ? [{ key: 'gct', label: 'Contact', sort: (l: Lap) => l.avgGroundContactMs, cell: (l: Lap) => (l.avgGroundContactMs != null ? <>{formatNumber(l.avgGroundContactMs, 0)}<span className="text-fg-3"> ms</span></> : dash) } as Col<Lap>] : []),
     ...(any((l) => l.avgVerticalOscillationCm) ? [{ key: 'vo', label: 'Vert. osc.', sort: (l: Lap) => l.avgVerticalOscillationCm, cell: (l: Lap) => (l.avgVerticalOscillationCm != null ? <>{formatNumber(l.avgVerticalOscillationCm, 1)}<span className="text-fg-3"> cm</span></> : dash) } as Col<Lap>] : []),
@@ -743,7 +790,8 @@ function StrengthSection({ a }: { a: ActivityDetail }) {
   const groups = useMemo(() => {
     const m = new Map<string, StrengthSet[]>();
     for (const s of a.strengthSets ?? []) {
-      if (s.isRest || !s.reps) continue;
+      // rep sets and timed sets (plank 45 s); rests are not exercises
+      if (s.isRest || (!s.reps && !s.durationSec)) continue;
       m.set(s.exercise, [...(m.get(s.exercise) ?? []), s]);
     }
     return [...m.entries()].map(([exercise, sets]) => {
@@ -763,7 +811,7 @@ function StrengthSection({ a }: { a: ActivityDetail }) {
           <thead>
             <tr className="text-right">
               <th className={cn(th, 'left-0 z-[3] text-left')}>Exercise</th>
-              <th className={cn(th, 'text-left')}>Reps × weight</th>
+              <th className={cn(th, 'text-left')}>Reps (or time) × weight</th>
               <th className={th}>Time</th>
               <th className={cn(th, 'w-48')}>Volume</th>
               <th className={th}>Est. 1RM</th>
@@ -777,7 +825,7 @@ function StrengthSection({ a }: { a: ActivityDetail }) {
                   <span className="flex gap-1 py-2">
                     {g.sets.map((s, i) => (
                       <span key={i} className="rounded-xs bg-surface-2 px-1.5 text-body-sm text-fg-1 group-hover:bg-surface-3">
-                        {s.reps}
+                        {s.reps ? s.reps : formatDuration(s.durationSec ?? 0, s.durationSec && s.durationSec < 60 ? 'short' : 'hms')}
                         {s.weightKg ? <span className="text-fg-3"> × {formatNumber(kg(s.weightKg), 1, { trim: true })}</span> : null}
                       </span>
                     ))}
