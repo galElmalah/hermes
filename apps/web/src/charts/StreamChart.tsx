@@ -1467,7 +1467,7 @@ function StreamInner({
               type="button"
               onClick={resetZoom}
               disabled={!zoomed}
-              className="h-6 rounded-md px-2.5 text-label text-fg-2 transition-colors duration-(--dur-fast) enabled:hover:bg-surface-2 enabled:hover:text-fg-1 disabled:opacity-40"
+              className={`${zoomed ? '' : 'max-sm:hidden '}h-6 rounded-md px-2.5 text-label text-fg-2 transition-colors duration-(--dur-fast) enabled:hover:bg-surface-2 enabled:hover:text-fg-1 disabled:opacity-40`}
             >
               Reset zoom
             </button>
