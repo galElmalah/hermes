@@ -1290,28 +1290,30 @@ function StreamInner({
           </div>
         </div>
       )}
-      {/* readout row */}
-      <div className="mb-3 flex flex-wrap items-end gap-x-7 gap-y-2" aria-hidden>
-        <div className="flex min-w-36 flex-col gap-0.5">
+      {/* readout row: phones get one tight line of metrics under a small caption */}
+      <div className={cn('mb-3', width < 640 ? 'flex flex-col gap-1' : 'flex flex-wrap items-end gap-x-7 gap-y-2')} aria-hidden>
+        <div className={cn('flex gap-0.5', width < 640 ? 'items-baseline gap-1.5' : 'min-w-36 flex-col')}>
           <span className="text-label text-fg-3">Cursor</span>
-          <span ref={timeRef} className="num text-body-sm text-fg-2">
+          <span ref={timeRef} className={cn('num text-fg-2', width < 640 ? 'text-label' : 'text-body-sm')}>
             Average · whole activity
           </span>
         </div>
-        {tracks.map((tr) => (
-          <div key={tr.key} className="flex flex-col gap-0.5">
-            <span className="flex items-center gap-1.5 text-label text-fg-3">
-              <span className="h-0.5 w-2.5 rounded-full" style={{ background: tk.metrics[tr.key as StreamMetric] ?? tk.fg4 }} />
-              {tr.label}
-            </span>
-            <span className="flex items-baseline gap-1">
-              <span ref={(el) => void (readoutRefs.current[tr.key] = el)} className={`num min-w-[4ch] ${tr.key === primaryKey ? 'text-stat-sm text-fg-1' : 'text-body-lg text-fg-2'}`}>
-                —
+        <div className={cn(width < 640 ? 'grid gap-x-3' : 'contents')} style={width < 640 ? { gridTemplateColumns: `repeat(${tracks.length}, minmax(0, 1fr))` } : undefined}>
+          {tracks.map((tr) => (
+            <div key={tr.key} className="flex min-w-0 flex-col gap-0.5">
+              <span className="flex items-center gap-1.5 truncate text-label text-fg-3">
+                <span className="h-0.5 w-2.5 shrink-0 rounded-full" style={{ background: tk.metrics[tr.key as StreamMetric] ?? tk.fg4 }} />
+                {tr.label}
               </span>
-              <span className="text-label text-fg-3">{tr.unit}</span>
-            </span>
-          </div>
-        ))}
+              <span className="flex items-baseline gap-1 whitespace-nowrap">
+                <span ref={(el) => void (readoutRefs.current[tr.key] = el)} className={cn('num', width < 640 ? (tr.key === primaryKey ? 'text-body-lg text-fg-1' : 'text-body text-fg-2') : cn('min-w-[4ch]', tr.key === primaryKey ? 'text-stat-sm text-fg-1' : 'text-body-lg text-fg-2'))}>
+                  —
+                </span>
+                <span className="text-label text-fg-3">{tr.unit}</span>
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
       {ribbonH > 0 && (
         <LapBar

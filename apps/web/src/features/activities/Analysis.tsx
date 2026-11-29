@@ -190,11 +190,12 @@ function SelectionPanel({ a, s, lapSet, onZoom }: { a: ActivityDetail; s: Activi
   const from = sel?.startSec ?? 0;
   const to = sel?.endSec ?? end;
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <>
+      <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 max-sm:flex-nowrap">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span key={sel ? `sel-${selectedLap}` : 'all'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: tween('fast', 'in') }} transition={spring.smooth} className={cn('min-w-[6.5rem] text-body-sm', sel ? 'font-medium text-fg-1' : 'text-fg-3')}>
+            <motion.span key={sel ? `sel-${selectedLap}` : 'all'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: tween('fast', 'in') }} transition={spring.smooth} className={cn('min-w-[6.5rem] text-body-sm max-sm:min-w-0', sel ? 'font-medium text-fg-1' : 'text-fg-3')}>
               {sel ? (selectedLap != null ? `${lapSet.noun} ${selectedLap + 1}` : 'Selection') : 'Whole activity'}
             </motion.span>
           </AnimatePresence>
@@ -207,14 +208,17 @@ function SelectionPanel({ a, s, lapSet, onZoom }: { a: ActivityDetail; s: Activi
         <AnimatePresence>
           {sel && (
             <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: tween('fast', 'in') }} transition={spring.snappy} className="flex items-center gap-1">
-              <Button size="sm" variant="ghost" icon={<Maximize2 />} onClick={onZoom}>Zoom</Button>
+              <Button size="sm" variant="ghost" icon={<Maximize2 />} onClick={onZoom} className="max-sm:hidden">Zoom</Button>
+              <IconButton size="sm" label="Zoom to selection" icon={<Maximize2 />} onClick={onZoom} className="sm:hidden" />
               <IconButton size="sm" label="Clear selection" icon={<X />} onClick={() => select(null)} />
             </motion.div>
           )}
         </AnimatePresence>
       </div>
       <p className="-mt-2 text-body-sm text-fg-3">{sel ? 'Figures for this range. Type exact times, drag on the chart, or pick a lap.' : 'Type a start and end time, drag across the chart, or pick a lap to see that range’s figures.'}</p>
-      <div className="grid grid-cols-3 gap-x-4 gap-y-3 sm:grid-cols-4 sm:gap-x-6 sm:gap-y-4 lg:grid-cols-6 xl:grid-cols-8">
+      </div>
+      {/* phones: the figures go under the chart so the chart stays near the range fields */}
+      <div className="grid grid-cols-3 gap-x-4 gap-y-3 max-sm:order-last sm:-mt-4 sm:grid-cols-4 sm:gap-x-6 sm:gap-y-4 lg:grid-cols-6 xl:grid-cols-8">
         {rows.map((r) => (
           <div key={r.label} className="flex min-w-0 flex-col gap-0.5" title={r.hint}>
             <span className="truncate text-body-sm text-fg-3">{r.label}</span>
@@ -225,7 +229,7 @@ function SelectionPanel({ a, s, lapSet, onZoom }: { a: ActivityDetail; s: Activi
           </div>
         ))}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -287,7 +291,7 @@ function TimeField({ label, value, max, onCommit }: { label: string; value: numb
           }
         }}
         className={cn(
-          'h-8 w-[5.75rem] rounded-md bg-surface-1 px-2 text-center text-body-sm text-fg-1 tabular-nums outline-none transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus',
+          'h-8 w-[5.75rem] max-sm:w-[5.25rem] rounded-md bg-surface-1 px-2 text-center text-body-sm text-fg-1 tabular-nums outline-none transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus',
           bad && 'outline-2 outline-critical',
         )}
       />
