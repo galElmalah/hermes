@@ -26,6 +26,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { animate, useMotionValue, useReducedMotion, type MotionValue } from 'motion/react';
 import type { ActivityStreams, Lap, Sport } from '@cadence/core';
+import { decoupling as coreDecoupling } from '@cadence/core/metrics';
 import { ChartFrame } from './core/ChartFrame';
 import { ChartSegmented } from './core/controls';
 import { useCanvasTokens, type CanvasTokens, type StreamMetric } from './core/tokens';
@@ -158,7 +159,22 @@ export function streamStats(s: ActivityStreams, startSec: number, endSec: number
     avgHr: avg(s.hr),
     maxHr: max(s.hr),
     avgSpeed: avg(s.speed),
+    maxSpeed: max(s.speed),
     avgCadence: avg(s.cadence),
+    maxCadence: max(s.cadence),
+    /** Mechanical work, kJ (power × time). */
+    workKj: (() => {
+      if (!s.power) return null;
+      let j = 0;
+      let any = false;
+      for (let i = a + 1; i < b; i++) {
+        const p = s.power[i];
+        if (p == null) continue;
+        j += p * Math.min(5, Math.max(0, t[i]! - t[i - 1]!));
+        any = true;
+      }
+      return any ? j / 1000 : null;
+    })(),
     elevationGain: (() => {
       if (!s.altitude) return null;
       let g = 0;
@@ -168,7 +184,30 @@ export function streamStats(s: ActivityStreams, startSec: number, endSec: number
       }
       return g;
     })(),
+    elevationLoss: (() => {
+      if (!s.altitude) return null;
+      let l = 0;
+      for (let i = a + 1; i < b; i++) {
+        const d = (s.altitude[i] ?? 0) - (s.altitude[i - 1] ?? 0);
+        if (d < 0) l -= d;
+      }
+      return l;
+    })(),
+    decouplingPct: rangeDecoupling(s, a, b),
   };
+}
+
+/**
+ * Aerobic decoupling (Pw:HR / Pa:HR, %) over samples [a, b), the same formula as the activity-level
+ * figure (`decoupling` in @cadence/core/metrics): positive = output per heartbeat dropped in the
+ * second half (under ~5 % reads as aerobically steady). Power when present, else speed. Null for
+ * ranges under 10 minutes or without heart rate.
+ */
+export function rangeDecoupling(s: ActivityStreams, a: number, b: number): number | null {
+  const out = s.power?.some((v) => v != null && v > 0) ? s.power : s.speed;
+  if (!out || !s.hr || b - a < 2) return null;
+  if ((s.t[b - 1] ?? 0) - (s.t[a] ?? 0) < 600) return null;
+  return coreDecoupling(out.slice(a, b), s.hr.slice(a, b));
 }
 
 export function StreamChart(props: StreamChartProps) {
@@ -1321,8 +1360,10 @@ function LapTip({ ref, lap, kind, selected, touch, paceSport, pacePer, maxWidth 
     { v: fmtHMS(lap.durationSec) },
     ...(lap.distanceM ? [lap.distanceM < 1000 ? { v: fmtNum(lap.distanceM), u: 'm' } : { v: fmtKm(lap.distanceM, 2), u: 'km' }] : []),
     ...(lap.avgSpeedMps ? [paceSport ? { v: fmtPace(lap.avgSpeedMps, pacePer), u: unit } : { v: fmtNum(lap.avgSpeedMps * 3.6, 1), u: 'km/h' }] : []),
-    ...(lap.avgPower != null ? [{ v: fmtNum(lap.avgPower), u: 'W' }] : []),
-    ...(lap.avgHr != null ? [{ v: fmtNum(lap.avgHr), u: 'bpm' }] : []),
+    ...(lap.avgPower != null ? [{ v: fmtNum(lap.avgPower), u: lap.maxPower != null ? `W · max ${fmtNum(lap.maxPower)}` : 'W' }] : []),
+    ...(lap.avgHr != null ? [{ v: fmtNum(lap.avgHr), u: lap.maxHr != null ? `bpm · max ${fmtNum(lap.maxHr)}` : 'bpm' }] : []),
+    ...(lap.avgCadence != null ? [{ v: fmtNum(lap.avgCadence), u: paceSport && pacePer === 1000 ? 'spm' : 'rpm' }] : []),
+    ...(lap.elevationGainM ? [{ v: `+${fmtNum(lap.elevationGainM)}`, u: lap.elevationLossM ? `/ −${fmtNum(lap.elevationLossM)} m` : 'm' }] : []),
   ];
   const k = LAP_KIND_LABEL[kind];
   return (

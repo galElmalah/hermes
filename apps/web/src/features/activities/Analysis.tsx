@@ -23,7 +23,7 @@ import { Button, IconButton, Section, Segmented, Skeleton } from '@/ui';
 import { Ticker } from '@/motion/Ticker';
 import { spring, tween } from '@/motion/tokens';
 import { cn } from '@/lib/cn';
-import { formatDuration, formatNumber, paceParts, speedParts } from '@/lib/format';
+import { formatDuration, formatNumber, paceParts, parseDuration, speedParts } from '@/lib/format';
 import { paceBasis, useUnits, type UnitPrefs } from '@/lib/units';
 import { usePeaks } from './data';
 import { elevUnit, elevValue, tempParts, zoneBg } from './fmt';
@@ -99,34 +99,66 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
 function SelectionPanel({ a, s, onZoom }: { a: ActivityDetail; s: ActivityStreams; onZoom: () => void }) {
   const units = useUnits();
   const { selection: sel, select, selectedLap } = useActivitySync();
-  const st = useMemo(() => streamStats(s, sel?.startSec ?? 0, sel?.endSec ?? s.t[s.t.length - 1]!), [s, sel]);
+  const end = s.t[s.t.length - 1]! ;
+  const st = useMemo(() => streamStats(s, sel?.startSec ?? 0, sel?.endSec ?? end), [s, sel, end]);
   const pace = PACE_SPORTS.has(a.sport);
   const pb = paceBasis(a.sport, units);
   const small = pb.meters === 100 || pb.meters === 500;
-  const rows: { label: string; value: number | null; format: (n: number) => string; unit?: string }[] = [
+  const imperial = units.system === 'imperial';
+  const ftp = a.sport === 'bike' ? a.thresholdsUsed.ftp : undefined;
+  const w = (n: number) => formatNumber(n, 0);
+  const rows: { label: string; value: number | null; format: (n: number) => string; unit?: string; hint?: string }[] = [
     { label: 'Duration', value: st.durationSec, format: (n) => formatDuration(n, 'hms') },
-    ...(st.distanceM != null && st.distanceM > 0 ? [{ label: 'Distance', value: st.distanceM / (small ? 1 : 1000), format: (n: number) => formatNumber(n, small ? 0 : 2), unit: small ? 'm' : 'km' }] : []),
-    ...(st.avgPower != null ? [{ label: 'Avg power', value: st.avgPower, format: (n: number) => formatNumber(n, 0), unit: 'W' }] : []),
-    ...(st.weightedPower != null && a.sport === 'bike' ? [{ label: 'Weighted Power', value: st.weightedPower, format: (n: number) => formatNumber(n, 0), unit: 'W' }] : []),
-    ...(st.avgHr != null ? [{ label: 'Avg HR', value: st.avgHr, format: (n: number) => formatNumber(n, 0), unit: 'bpm' }] : []),
-    ...(st.maxHr != null ? [{ label: 'Max HR', value: st.maxHr, format: (n: number) => formatNumber(n, 0), unit: 'bpm' }] : []),
+    ...(st.distanceM != null && st.distanceM > 0 ? [{ label: 'Distance', value: st.distanceM / (small ? 1 : imperial ? 1609.344 : 1000), format: (n: number) => formatNumber(n, small ? 0 : 2), unit: small ? 'm' : imperial ? 'mi' : 'km' }] : []),
     ...(st.avgSpeed != null && st.avgSpeed > 0
       ? pace
-        ? [{ label: a.sport === 'row' ? 'Split' : 'Pace', value: paceSec(st.distanceM && st.durationSec ? st.distanceM / st.durationSec : st.avgSpeed, a.sport, units), format: fmtPaceSec(a.sport), unit: pb.label }]
-        : [{ label: 'Speed', value: st.avgSpeed * (units.system === 'imperial' ? 2.23694 : 3.6), format: (n: number) => formatNumber(n, 1), unit: units.system === 'imperial' ? 'mph' : 'km/h' }]
+        ? [{ label: a.sport === 'row' ? 'Avg split' : 'Avg pace', value: paceSec(st.distanceM && st.durationSec ? st.distanceM / st.durationSec : st.avgSpeed, a.sport, units), format: fmtPaceSec(a.sport), unit: pb.label }]
+        : [{ label: 'Avg speed', value: st.avgSpeed * (imperial ? 2.23694 : 3.6), format: (n: number) => formatNumber(n, 1), unit: imperial ? 'mph' : 'km/h' }]
       : []),
-    ...(st.avgCadence != null ? [{ label: 'Cadence', value: st.avgCadence, format: (n: number) => formatNumber(n, 0), unit: a.sport === 'bike' ? 'rpm' : 'spm' }] : []),
-    ...(st.elevationGain != null && st.elevationGain > 0 ? [{ label: 'Elevation', value: elevValue(st.elevationGain, units), format: (n: number) => formatNumber(n, 0), unit: elevUnit(units) }] : []),
+    ...(st.maxSpeed != null && st.maxSpeed > 0
+      ? pace
+        ? [{ label: a.sport === 'row' ? 'Best split' : 'Best pace', value: paceSec(st.maxSpeed, a.sport, units), format: fmtPaceSec(a.sport), unit: pb.label }]
+        : [{ label: 'Max speed', value: st.maxSpeed * (imperial ? 2.23694 : 3.6), format: (n: number) => formatNumber(n, 1), unit: imperial ? 'mph' : 'km/h' }]
+      : []),
+    ...(st.avgPower != null ? [{ label: 'Avg power', value: st.avgPower, format: w, unit: 'W' }] : []),
+    ...(st.weightedPower != null && a.sport === 'bike' ? [{ label: 'Weighted power', value: st.weightedPower, format: w, unit: 'W' }] : []),
+    ...(st.maxPower != null ? [{ label: 'Max power', value: st.maxPower, format: w, unit: 'W' }] : []),
+    ...(ftp && st.weightedPower != null ? [{ label: 'Intensity', value: st.weightedPower / ftp, format: (n: number) => formatNumber(n, 2), hint: `IF vs FTP ${ftp} W` }] : []),
+    ...(st.workKj != null && st.workKj > 0 ? [{ label: 'Work', value: st.workKj, format: w, unit: 'kJ' }] : []),
+    ...(st.avgHr != null ? [{ label: 'Avg HR', value: st.avgHr, format: w, unit: 'bpm' }] : []),
+    ...(st.maxHr != null ? [{ label: 'Max HR', value: st.maxHr, format: w, unit: 'bpm' }] : []),
+    ...(st.avgCadence != null ? [{ label: 'Avg cadence', value: st.avgCadence, format: w, unit: a.sport === 'bike' ? 'rpm' : 'spm' }] : []),
+    ...(st.maxCadence != null ? [{ label: 'Max cadence', value: st.maxCadence, format: w, unit: a.sport === 'bike' ? 'rpm' : 'spm' }] : []),
+    ...(st.elevationGain != null && st.elevationGain > 0 ? [{ label: 'Elevation gain', value: elevValue(st.elevationGain, units), format: w, unit: elevUnit(units) }] : []),
+    ...(st.elevationLoss != null && st.elevationLoss > 0 ? [{ label: 'Elevation loss', value: elevValue(st.elevationLoss, units), format: w, unit: elevUnit(units) }] : []),
+    ...(st.decouplingPct != null ? [{ label: 'Decoupling', value: st.decouplingPct, format: (n: number) => `${n < 0 ? '−' : ''}${formatNumber(Math.abs(n), 1)}`, unit: '%', hint: 'Output per heartbeat, second half vs first. Under 5 % reads as aerobically steady.' }] : []),
   ];
+  /** Commit a typed range; a range that matches a lap reads as that lap. */
+  const commit = (startSec: number, endSec: number) => {
+    const lo = Math.max(0, Math.min(startSec, endSec));
+    const hi = Math.min(end, Math.max(startSec, endSec));
+    if (hi - lo < 1) return;
+    if (lo <= 0.5 && hi >= end - 0.5) return select(null);
+    const lap = a.laps.find((l) => Math.abs(l.startSec - lo) < 1.5 && Math.abs(l.startSec + l.durationSec - hi) < 1.5);
+    select({ startSec: lo, endSec: hi }, lap ? lap.index : null);
+  };
+  const from = sel?.startSec ?? 0;
+  const to = sel?.endSec ?? end;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex h-8 items-center justify-between gap-2">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div key={sel ? `sel-${selectedLap}` : 'all'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: tween('fast', 'in') }} transition={spring.smooth} className="flex min-w-0 items-center gap-2">
-            <span className={cn('text-body-sm', sel ? 'font-medium text-fg-1' : 'text-fg-3')}>{sel ? (selectedLap != null ? `Lap ${selectedLap + 1}` : 'Selection') : 'Drag across the chart, or click a lap, to see that range’s figures.'}</span>
-            {sel && <span className="truncate text-body-sm text-fg-3">{formatDuration(sel.startSec, 'hms')}–{formatDuration(sel.endSec, 'hms')}</span>}
-          </motion.div>
-        </AnimatePresence>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.span key={sel ? `sel-${selectedLap}` : 'all'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: tween('fast', 'in') }} transition={spring.smooth} className={cn('min-w-[6.5rem] text-body-sm', sel ? 'font-medium text-fg-1' : 'text-fg-3')}>
+              {sel ? (selectedLap != null ? `Lap ${selectedLap + 1}` : 'Selection') : 'Whole activity'}
+            </motion.span>
+          </AnimatePresence>
+          <div role="group" aria-label="Range" className="flex items-center gap-1.5">
+            <TimeField label="From" value={from} max={end} onCommit={(v) => commit(v, to)} />
+            <span className="text-fg-4" aria-hidden>–</span>
+            <TimeField label="To" value={to} max={end} onCommit={(v) => commit(from, v)} />
+          </div>
+        </div>
         <AnimatePresence>
           {sel && (
             <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: tween('fast', 'in') }} transition={spring.snappy} className="flex items-center gap-1">
@@ -136,22 +168,85 @@ function SelectionPanel({ a, s, onZoom }: { a: ActivityDetail; s: ActivityStream
           )}
         </AnimatePresence>
       </div>
-      {!sel ? (
-        <div className="min-h-11" aria-hidden />
-      ) : (
-      <div className="grid min-h-11 grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4 lg:grid-cols-8">
-        {rows.slice(0, 8).map((r) => (
-          <div key={r.label} className="flex min-w-0 flex-col gap-0.5">
+      <p className="-mt-2 text-body-sm text-fg-3">{sel ? 'Figures for this range. Type exact times, drag on the chart, or pick a lap.' : 'Type a start and end time, drag across the chart, or pick a lap to see that range’s figures.'}</p>
+      <div className="grid grid-cols-3 gap-x-4 gap-y-3 sm:grid-cols-4 sm:gap-x-6 sm:gap-y-4 lg:grid-cols-6 xl:grid-cols-8">
+        {rows.map((r) => (
+          <div key={r.label} className="flex min-w-0 flex-col gap-0.5" title={r.hint}>
             <span className="truncate text-body-sm text-fg-3">{r.label}</span>
-            <span className="flex items-baseline gap-1 text-stat-sm font-medium text-fg-1">
+            <span className="flex items-baseline gap-1 whitespace-nowrap text-body-lg font-medium text-fg-1 sm:text-stat-sm">
               {r.value == null ? '—' : <Ticker value={r.value} format={r.format} />}
               {r.unit && <span className="text-body-sm font-normal text-fg-3">{r.unit}</span>}
             </span>
           </div>
         ))}
       </div>
-      )}
     </div>
+  );
+}
+
+/**
+ * h:mm:ss field for the range editor: type "1:05:30", "12:30" (m:ss), "90s" or "15m"; Enter / blur
+ * commits, Esc reverts, ↑ / ↓ nudge by 1 s (Shift: 10 s) and commit at once.
+ */
+function TimeField({ label, value, max, onCommit }: { label: string; value: number; max: number; onCommit: (sec: number) => void }) {
+  const shown = formatDuration(value, 'hms');
+  const [draft, setDraft] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
+  const done = () => {
+    if (draft == null) return;
+    const v = parseDuration(draft, { twoPart: 'm:ss' });
+    if (v == null || v < 0 || v > max + 0.5) {
+      setBad(true);
+      return;
+    }
+    setBad(false);
+    setDraft(null);
+    if (Math.abs(v - value) >= 0.5) onCommit(v);
+  };
+  return (
+    <label className="flex items-center gap-1.5">
+      <span className="sr-only">{label}</span>
+      <input
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        spellCheck={false}
+        aria-label={`${label} time`}
+        aria-invalid={bad || undefined}
+        value={draft ?? shown}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => {
+          setDraft(e.currentTarget.value);
+          setBad(false);
+        }}
+        onBlur={() => {
+          done();
+          if (bad) {
+            setDraft(null);
+            setBad(false);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            done();
+          } else if (e.key === 'Escape') {
+            setDraft(null);
+            setBad(false);
+            e.currentTarget.blur();
+          } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            const step = (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1);
+            setDraft(null);
+            onCommit(Math.max(0, Math.min(max, Math.round(value) + step)));
+          }
+        }}
+        className={cn(
+          'h-8 w-[5.75rem] rounded-md bg-surface-1 px-2 text-center text-body-sm text-fg-1 tabular-nums outline-none transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus',
+          bad && 'outline-2 outline-critical',
+        )}
+      />
+    </label>
   );
 }
 
@@ -216,21 +311,26 @@ function useSorted<T>(rows: T[], cols: Col<T>[]) {
 
 // ───────────────────────────── laps ─────────────────────────────
 
+/**
+ * Work / recovery / steady per lap for an interval session: laps split into two clusters at the
+ * midpoint of their output (power for bike / row, else speed). Fast laps are work; a slow lap is a
+ * recovery when it sits between two work laps, or follows one and is shorter — warm-up and
+ * cool-down stay steady.
+ */
 function workRest(laps: Lap[], sport: Sport): ('work' | 'rest' | 'steady')[] {
   const val = (l: Lap) => (sport === 'bike' || sport === 'row' ? l.avgPower : l.avgSpeedMps) ?? null;
   const vals = laps.map(val).filter((v): v is number => v != null && v > 0);
   if (vals.length < 3) return laps.map((l) => (l.isRest ? 'rest' : 'steady'));
-  const sorted = [...vals].sort((x, y) => x - y);
-  const med = sorted[Math.floor(sorted.length / 2)]!;
-  const spread = (sorted[sorted.length - 1]! - sorted[0]!) / med;
-  if (spread < 0.15) return laps.map((l) => (l.isRest ? 'rest' : 'steady'));
-  const hi = sorted[0]! + (sorted[sorted.length - 1]! - sorted[0]!) * 0.6;
-  return laps.map((l) => {
-    if (l.isRest) return 'rest';
-    const v = val(l);
-    if (v == null) return 'steady';
-    return v >= hi ? 'work' : v < med * 0.85 ? 'rest' : 'steady';
-  });
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  if ((hi - lo) / hi < 0.12) return laps.map((l) => (l.isRest ? 'rest' : 'steady'));
+  const mid = (lo + hi) / 2;
+  const work = laps.map((l) => !l.isRest && (val(l) ?? 0) >= mid);
+  const first = work.indexOf(true);
+  const last = work.lastIndexOf(true);
+  // …or straight after a work lap and shorter than it (the recovery after the last rep)
+  const recovery = (l: Lap, i: number) => (i > first && i < last) || (i > 0 && work[i - 1] && l.durationSec < laps[i - 1]!.durationSec);
+  return laps.map((l, i) => (work[i] ? 'work' : l.isRest || recovery(l, i) ? 'rest' : 'steady'));
 }
 
 export const lapsTitle = (a: ActivityDetail) => (a.strengthSets?.length ? 'Sets' : a.sport === 'swim' && a.subSport !== 'open_water' ? 'Intervals' : 'Laps');
@@ -306,19 +406,23 @@ function LapTable({ a }: { a: ActivityDetail }) {
     ...(any((l) => l.avgSpeedMps)
       ? [{ key: 'pace', label: pace ? (a.sport === 'row' ? 'Split' : 'Pace') : 'Speed', sort: (l: Lap) => l.avgSpeedMps, cell: (l: Lap) => paceOrSpeed(l.avgSpeedMps, a.sport, u) } as Col<Lap>]
       : []),
-    ...(any((l) => l.maxSpeedMps) && !pace ? [{ key: 'maxs', label: 'Max speed', dim: true, sort: (l: Lap) => l.maxSpeedMps, cell: (l: Lap) => paceOrSpeed(l.maxSpeedMps, a.sport, u) } as Col<Lap>] : []),
+    ...(any((l) => l.maxSpeedMps) ? [{ key: 'maxs', label: pace ? (a.sport === 'row' ? 'Best split' : 'Best pace') : 'Max speed', dim: true, sort: (l: Lap) => l.maxSpeedMps, cell: (l: Lap) => paceOrSpeed(l.maxSpeedMps, a.sport, u) } as Col<Lap>] : []),
     ...(any((l) => l.avgPower) ? [{ key: 'pw', label: 'Power', sort: (l: Lap) => l.avgPower, cell: (l: Lap) => (l.avgPower != null ? <>{formatNumber(l.avgPower, 0)}<span className="text-fg-3"> W</span></> : dash) } as Col<Lap>] : []),
     ...(any((l) => l.weightedPower) && a.sport === 'bike' ? [{ key: 'np', label: 'Weighted', sort: (l: Lap) => l.weightedPower, cell: (l: Lap) => (l.weightedPower != null ? <>{formatNumber(l.weightedPower, 0)}<span className="text-fg-3"> W</span></> : dash) } as Col<Lap>] : []),
     ...(any((l) => l.maxPower) ? [{ key: 'maxp', label: 'Max power', dim: true, sort: (l: Lap) => l.maxPower, cell: (l: Lap) => (l.maxPower != null ? <>{formatNumber(l.maxPower, 0)}<span className="text-fg-3"> W</span></> : dash) } as Col<Lap>] : []),
     ...(any((l) => l.avgHr) ? [{ key: 'hr', label: 'Avg HR', sort: (l: Lap) => l.avgHr, cell: (l: Lap) => (l.avgHr != null ? <>{l.avgHr}<span className="text-fg-3"> bpm</span></> : dash) } as Col<Lap>] : []),
     ...(any((l) => l.maxHr) ? [{ key: 'maxhr', label: 'Max HR', dim: true, sort: (l: Lap) => l.maxHr, cell: (l: Lap) => l.maxHr ?? dash } as Col<Lap>] : []),
     ...(any((l) => l.avgCadence) ? [{ key: 'cad', label: 'Cadence', sort: (l: Lap) => l.avgCadence, cell: (l: Lap) => (l.avgCadence != null ? formatNumber(l.avgCadence, 0) : dash) } as Col<Lap>] : []),
+    ...(any((l) => l.maxCadence) ? [{ key: 'maxcad', label: 'Max cad.', dim: true, sort: (l: Lap) => l.maxCadence, cell: (l: Lap) => (l.maxCadence != null ? formatNumber(l.maxCadence, 0) : dash) } as Col<Lap>] : []),
+    ...(any((l) => l.strokes) && a.sport === 'row' ? [{ key: 'strokes', label: 'Strokes', dim: true, sort: (l: Lap) => l.strokes, cell: (l: Lap) => (l.strokes != null ? formatNumber(l.strokes, 0) : dash) } as Col<Lap>] : []),
     ...(any((l) => l.elevationGainM) || any((l) => l.elevationLossM)
       ? [{ key: 'elev', label: `Elev. ${eu}`, sort: (l: Lap) => l.elevationGainM, cell: (l: Lap) => <>+{formatNumber(elevValue(l.elevationGainM ?? 0, u), 0)}<span className="text-fg-3"> / −{formatNumber(elevValue(l.elevationLossM ?? 0, u), 0)}</span></> } as Col<Lap>]
       : []),
     ...(any((l) => l.avgGroundContactMs) ? [{ key: 'gct', label: 'Contact', sort: (l: Lap) => l.avgGroundContactMs, cell: (l: Lap) => (l.avgGroundContactMs != null ? <>{formatNumber(l.avgGroundContactMs, 0)}<span className="text-fg-3"> ms</span></> : dash) } as Col<Lap>] : []),
     ...(any((l) => l.avgVerticalOscillationCm) ? [{ key: 'vo', label: 'Vert. osc.', sort: (l: Lap) => l.avgVerticalOscillationCm, cell: (l: Lap) => (l.avgVerticalOscillationCm != null ? <>{formatNumber(l.avgVerticalOscillationCm, 1)}<span className="text-fg-3"> cm</span></> : dash) } as Col<Lap>] : []),
+    ...(any((l) => l.avgVerticalRatioPct) ? [{ key: 'vr', label: 'Vert. ratio', sort: (l: Lap) => l.avgVerticalRatioPct, cell: (l: Lap) => (l.avgVerticalRatioPct != null ? <>{formatNumber(l.avgVerticalRatioPct, 1)}<span className="text-fg-3"> %</span></> : dash) } as Col<Lap>] : []),
     ...(any((l) => l.avgStrideLengthM) ? [{ key: 'stride', label: 'Stride', sort: (l: Lap) => l.avgStrideLengthM, cell: (l: Lap) => (l.avgStrideLengthM != null ? <>{formatNumber(l.avgStrideLengthM, 2)}<span className="text-fg-3"> m</span></> : dash) } as Col<Lap>] : []),
+    ...(any((l) => l.calories) ? [{ key: 'kcal', label: 'Calories', dim: true, sort: (l: Lap) => l.calories, cell: (l: Lap) => (l.calories != null ? formatNumber(l.calories, 0) : dash) } as Col<Lap>] : []),
     ...(any((l) => l.avgTempC) ? [{ key: 'temp', label: 'Temp', dim: true, sort: (l: Lap) => l.avgTempC, cell: (l: Lap) => (l.avgTempC != null ? `${tempParts(l.avgTempC, u).value}${tempParts(0, u).unit}` : dash) } as Col<Lap>] : []),
   ];
   const { sorted, sort, setSort } = useSorted(a.laps, cols);
