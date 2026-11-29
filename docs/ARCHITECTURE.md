@@ -64,7 +64,7 @@ features/
   today/      daily cockpit
   library/    templates
   journal/    notes feed
-  settings/   profile, zones, Garmin, sync log, appearance, data
+  settings/   profile, zones, gear, Garmin, sync log, appearance, data
   welcome/    first-run onboarding
 ```
 
@@ -106,7 +106,7 @@ Feature folders never import from each other; shared things move down into `ui/`
 Garmin summary ─┐
 FIT bytes ──────┼─▶ parse (garmin/fit) ─▶ normalize ─▶ metrics (core/metrics.computeActivityMetrics,
 manual entry ───┘                                       thresholds effective on the activity date)
-   ─▶ upsert activity + streams ─▶ auto-pair with planned (core/workout.pairActivities)
+   ─▶ upsert activity + streams (+ default gear of the sport) ─▶ auto-pair with planned (core/workout.pairActivities)
    ─▶ invalidate nothing: fitness/weekly aggregates are computed on read from per-day loads
 ```
 
@@ -136,6 +136,7 @@ Module ownership and cross-module function signatures: `apps/web/worker/CONTRACT
 | today | `GET today` → today's planned/done, readiness, form, week strip, next event |
 | journal | `GET journal?cursor&type&q` → unified feed of day notes, workout notes, week reflections |
 | search | `GET search?q` → workouts, activities, templates, dates (command palette) |
+| gear | `GET/POST gear` → `GearSummary[]` / `GearSummary` (totals: distance incl. start distance, moving time, activity count, last used; `wear: ok\|soon\|due` vs `retireAtM`) · `GET/PATCH/DELETE gear/:id` (`GearPatch`; `retired: true` stamps `retiredOn`; DELETE → `{ gear, activityIds }`) · `POST gear/restore {gear,activityIds}` (undo) · `POST gear/:id/backfill {from?}` → `{ linked, gear }` · `GET activities/:id/gear` · `POST/DELETE activities/:id/gear/:gearId`. New activities get their sport's default gear on ingest (one pair of shoes / one bike per sport, other kit stacks) |
 | settings | `GET/PATCH settings` · `GET/POST thresholds` · `DELETE thresholds/:id` · `GET zones?date` (computed zone tables per sport) |
 | garmin | `GET garmin/status` · `POST garmin/connect {apiKey?, tokensJson?}` · `DELETE garmin/connect` · `POST garmin/sync` · `POST garmin/backfill {months}` · `POST/DELETE garmin/push/:workoutId` · `GET sync/log` |
 | data | `GET export/json` · `GET activities/:id/export.csv` |
@@ -171,7 +172,7 @@ Module ownership and cross-module function signatures: `apps/web/worker/CONTRACT
 
 - TypeScript strict everywhere. No `any` in exported signatures.
 - Dates are `LocalDate` strings; never serialize `Date`. "Today" comes from the user's timezone setting.
-- IDs: prefixed random (`wk_`, `act_`, `tpl_`, `evt_`, `ph_`, `mk_`, `thr_`, `log_`) generated server-side.
+- IDs: prefixed random (`wk_`, `act_`, `tpl_`, `evt_`, `ph_`, `mk_`, `thr_`, `log_`, `gear_`) generated server-side.
 - Optimistic UI with TanStack Query; every destructive mutation offers undo.
 - Tests: pure logic in `packages/*` with vitest (node); Worker routes and sync in Miniflare via
   `@cloudflare/vitest-pool-workers`; journeys with Playwright against the dev server in demo mode.
