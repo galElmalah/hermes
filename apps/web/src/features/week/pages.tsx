@@ -3,6 +3,7 @@
  * sessions, highlights, intensity, Fitness/Form at week end, wellness, reflection and plan-next-week.
  */
 import { SPORT_META, type LocalDate, type Phase, type Sport, type WeekSummary } from '@cadence/core';
+import { monotony, strain } from '@cadence/core/metrics';
 import { addDays, addWeeks, isoWeekStart } from '@cadence/core/time';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, Flag, Medal, Star, Timer, TriangleAlert } from 'lucide-react';
@@ -188,7 +189,7 @@ function WeekBody({ data, mode, today, phase }: { data: WeekBundle; mode: Mode; 
       </Section>
       {mode !== 'future' && (
         <Section title="Intensity and recovery" collapsible={{ key: 'week.balance' }}>
-          <Balance data={data} />
+          <Balance data={data} mode={mode} />
         </Section>
       )}
       <Section title={mode === 'future' ? 'Intentions' : 'Reflection'} id="reflection" collapsible={{ key: 'week.reflection' }}>
@@ -483,7 +484,7 @@ function BySport({ s, mode }: { s: WeekSummary; mode: Mode }) {
 
 // ───────────────────────── intensity + wellness ─────────────────────────
 
-function Balance({ data }: { data: WeekBundle }) {
+function Balance({ data, mode }: { data: WeekBundle; mode: Mode }) {
   const s = data.summary as WeekSummary;
   const p = data.previous as WeekSummary | undefined;
   const start = isoWeekStart(data.isoWeek);
@@ -541,6 +542,39 @@ function Balance({ data }: { data: WeekBundle }) {
               />
             </div>
           ))}
+        </div>
+      </div>
+      {mode === 'past' && <LoadPattern dailyLoad={s.dailyLoad} />}
+    </div>
+  );
+}
+
+/** Foster monotony and strain of a completed week: two quiet figures, high monotony (> 2) flagged. */
+function LoadPattern({ dailyLoad }: { dailyLoad: number[] }) {
+  const mo = monotony(dailyLoad);
+  const st = strain(dailyLoad);
+  if (mo == null || st == null) return null;
+  const high = mo > 2;
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="text-body text-fg-2">
+        {high
+          ? 'Monotony above 2: the days were too alike. Harder hard days and easier easy days lower it.'
+          : 'Monotony is the average daily Load over its spread from day to day; strain is the week’s Load × monotony.'}
+      </p>
+      <div className="grid grid-cols-3 gap-6">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-body-sm text-fg-3">Monotony</span>
+          <span className="text-stat-sm text-fg-1">{formatNumber(mo, 1)}</span>
+          {high && (
+            <span className="inline-flex items-center gap-1.5 text-body-sm text-fg-1">
+              <TriangleAlert className="size-3.5 shrink-0 text-warn" aria-hidden /> High
+            </span>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-body-sm text-fg-3">Strain</span>
+          <span className="text-stat-sm text-fg-1">{fmtInt(st)}</span>
         </div>
       </div>
     </div>

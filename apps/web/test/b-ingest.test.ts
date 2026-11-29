@@ -96,6 +96,39 @@ describe('ingest', () => {
     expect(csv.split('\n')[0]).toContain('time_s');
   });
 
+  it('exports a GPX 1.1 track with Garmin extensions, and 404s without GPS', async () => {
+    const res = await api(`/activities/${activityId}/export.gpx`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('application/gpx+xml');
+    expect(res.headers.get('content-disposition')).toContain(`${activityId}.gpx`);
+    const gpx = await res.text();
+    expect(gpx).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\n<gpx version="1.1"/);
+    expect(gpx).toContain('xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v2"');
+    expect(gpx).toContain('<type>cycling</type>');
+    const s = ActivityStreams.parse(await json(`/activities/${activityId}/streams`));
+    const pts = gpx.match(/<trkpt /g) ?? [];
+    expect(pts.length).toBe(s.lat!.filter((v, i) => v != null && s.lng![i] != null).length);
+    const first = gpx.match(/<trkpt lat="([-\d.]+)" lon="([-\d.]+)">(.*?)<\/trkpt>/)!;
+    const i0 = s.lat!.findIndex((v) => v != null);
+    expect(Number(first[1])).toBeCloseTo(s.lat![i0]!, 6);
+    expect(Number(first[2])).toBeCloseTo(s.lng![i0]!, 6);
+    const detail = ActivityDetail.parse(await json(`/activities/${activityId}`));
+    expect(first[3]).toContain(`<time>${new Date(Date.parse(detail.startedAt) + s.t[i0] * 1000).toISOString().replace('.000Z', 'Z')}</time>`);
+    expect(first[3]).toMatch(/<ele>[-\d.]+<\/ele>/);
+    expect(gpx).toMatch(/<gpxpx:PowerInWatts>\d+<\/gpxpx:PowerInWatts>/);
+    expect(gpx).toMatch(/<gpxtpx:TrackPointExtension>(<gpxtpx:atemp>[-\d.]+<\/gpxtpx:atemp>)?<gpxtpx:hr>\d+<\/gpxtpx:hr><gpxtpx:cad>\d+<\/gpxtpx:cad><\/gpxtpx:TrackPointExtension>/);
+    expect(gpx.trimEnd().endsWith('</gpx>')).toBe(true);
+
+    // Indoor ride: streams but no GPS.
+    const indoor = athlete.activities.find((a) => a.sport === 'bike' && !a.hasGps && a.avgPower)!;
+    const up = await ingestActivity(env, { source: 'upload', fit: encodeFit(generateActivityDetail(athlete, indoor.garminActivityId)) });
+    expect((await json(`/activities/${up.activityId}`)).hasStreams).toBe(true);
+    const none = await api(`/activities/${up.activityId}/export.gpx`);
+    expect(none.status).toBe(404);
+    expect(((await none.json()) as { error: { code: string } }).error.code).toBe('no_route');
+    expect((await api('/activities/act_missing/export.gpx')).status).toBe(404);
+  });
+
   it('re-ingests idempotently and keeps athlete fields', async () => {
     const synthAct = athlete.activities.find((a) => a.garminActivityId === rideId)!;
     // Garmin-style summary ingest of the same activity creates a new row keyed by garmin id.

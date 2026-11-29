@@ -235,6 +235,54 @@ export function fitCriticalSpeed(
   return { cs: fit.slope, dPrime: fit.intercept, r2: fit.r2 };
 }
 
+/** Race distances predicted from best efforts: 5 km, 10 km, half and full marathon (m). */
+export const RACE_DISTANCES: readonly number[] = [5000, 10000, 21097.5, 42195];
+
+export interface RacePredictions<E extends { distanceM: number; timeSec: number }> {
+  /** Highest VDOT among the efforts of at least `minBasisM`, and the effort it comes from. */
+  vdot: number;
+  vdotBasis: E;
+  /** One per target that a usable effort is close enough to; each names the effort it is based on. */
+  predictions: { distanceM: number; timeSec: number; basis: E }[];
+}
+
+/**
+ * Race-time predictions (Riegel) from running best efforts. Only efforts of at least a mile at a
+ * plausible speed are used. Each target is predicted from the effort nearest to it in distance
+ * (Riegel errs more the further it reaches; ties go to the faster prediction), and only within
+ * `maxRatio` of it: longer extrapolations are left out rather than guessed. Null without an effort
+ * of at least `minBasisM`: too little to say anything honest.
+ */
+export function predictRaces<E extends { distanceM: number; timeSec: number }>(
+  efforts: readonly E[],
+  targets: readonly number[] = RACE_DISTANCES,
+  opts: { minEffortM?: number; minBasisM?: number; maxRatio?: number } = {},
+): RacePredictions<E> | null {
+  const minEffort = opts.minEffortM ?? MILE_M - 1;
+  const maxRatio = opts.maxRatio ?? 8.5;
+  const use = efforts.filter((e) => e.distanceM >= minEffort && e.timeSec > 0 && e.distanceM / e.timeSec < 7);
+  const minBasis = opts.minBasisM ?? 3000;
+  let best: { vdot: number; e: E } | null = null;
+  for (const e of use) {
+    if (e.distanceM < minBasis) continue; // short efforts inside runs overstate VDOT
+    const v = vdot(e.distanceM, e.timeSec)?.vdot;
+    if (v != null && (!best || v > best.vdot)) best = { vdot: v, e };
+  }
+  if (!best) return null;
+  const predictions: RacePredictions<E>['predictions'] = [];
+  for (const d of targets) {
+    let pick: { timeSec: number; basis: E; ratio: number } | null = null;
+    for (const e of use) {
+      const ratio = d > e.distanceM ? d / e.distanceM : e.distanceM / d;
+      if (ratio > maxRatio) continue;
+      const t = riegelTime(e.timeSec, e.distanceM, d);
+      if (!pick || ratio < pick.ratio - 1e-9 || (Math.abs(ratio - pick.ratio) <= 1e-9 && t < pick.timeSec)) pick = { timeSec: t, basis: e, ratio };
+    }
+    if (pick) predictions.push({ distanceM: d, timeSec: pick.timeSec, basis: pick.basis });
+  }
+  return { vdot: best.vdot, vdotBasis: best.e, predictions };
+}
+
 /** Pace (s per `per` metres) from speed (m/s); null for non-positive speed. */
 export function speedToPace(speedMps: number, per = 1000): number | null {
   return speedMps > 0 ? per / speedMps : null;

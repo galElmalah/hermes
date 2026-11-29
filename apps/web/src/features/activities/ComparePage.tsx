@@ -2,7 +2,7 @@
  * /activities/$id/compare?with=id2,id3 — overlaid traces (aligned by time or distance) for power,
  * HR and pace, plus a delta table of summary metrics with CompareBars.
  */
-import type { Activity, ActivityDetail, ActivityStreams, Sport } from '@cadence/core/domain';
+import { SPORT_META, type Activity, type ActivityDetail, type ActivityStreams, type Sport } from '@cadence/core/domain';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { scaleLinear } from 'd3-scale';
@@ -78,7 +78,7 @@ export function ActivityComparePage() {
                   <Skeleton key={i} className="h-9 w-56" />
                 ),
               )}
-              {others.length < 2 && <AddPicker base={base} exclude={ids} onPick={(x) => setWith([...others, x])} />}
+              {others.length === 1 && <AddPicker base={base} exclude={ids} onPick={(x) => setWith([...others, x])} />}
             </div>
           </Section>
           {others.length === 0 ? (
@@ -113,6 +113,7 @@ function AddPicker({ base, exclude, onPick }: { base: ActivityDetail; exclude: s
       {(close) => (
         <div className="flex w-80 flex-col gap-0.5">
           {q.isPending && <Skeleton className="h-24" />}
+          {q.isSuccess && !suggestions.length && <p className="px-2 py-2 text-body-sm text-fg-3">No other {SPORT_META[base.sport].label.toLowerCase()} sessions yet.</p>}
           {suggestions.map(({ a }) => (
             <button key={a.id} type="button" onClick={() => { onPick(a.id); close(); }} className="flex items-center gap-2 rounded-sm px-2 py-2 text-left transition-colors duration-(--dur-fast) hover:bg-surface-3">
               <SportGlyph sport={a.sport} subSport={a.subSport} size={16} className={SPORT_TEXT[a.sport]} />

@@ -1,13 +1,14 @@
-/** /trends/peaks — power / pace curves by range, best-efforts table, threshold history + suggestions. */
+/** /trends/peaks — power / pace curves by range, best-efforts table, run race predictions, threshold history + suggestions. */
 import { SPORT_META, type PeakPoint, type Sport, type Threshold, type ThresholdKind } from '@cadence/core';
+import { predictRaces } from '@cadence/core/metrics';
 import { Link } from '@tanstack/react-router';
 import { ArrowUpRight, FlaskConical } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { PaceCurve, PowerCurve, effortsToPoints, type CurveSeries } from '@/charts';
 import { cn } from '@/lib/cn';
-import { distanceParts, formatDateMedium, formatDuration, formatNumber, formatPace, formatSigned } from '@/lib/format';
-import { useUnits } from '@/lib/units';
-import { Segmented, SportGlyph, TableScroll } from '@/ui';
+import { distanceParts, formatDateMedium, formatDayMonth, formatDuration, formatNumber, formatPace, formatSigned } from '@/lib/format';
+import { useUnits, type UnitPrefs } from '@/lib/units';
+import { Segmented, SportGlyph, StatRow, StatTile, TableScroll } from '@/ui';
 import { usePeaks, useThresholdHistory } from './data';
 import { ChartCard, InlineError, TrendsFrame, useTrendsSearch } from './shared';
 
@@ -23,6 +24,7 @@ const KIND_FOR: Record<string, ThresholdKind> = { bike: 'ftp', run: 'run_thresho
 const KIND_LABEL: Record<string, string> = { ftp: 'FTP', run_threshold: 'Threshold pace', swim_css: 'CSS', row_threshold: 'Row threshold', lthr: 'LTHR', hr_max: 'Max HR', hr_rest: 'Resting HR' };
 
 type SourcedPoint = PeakPoint & { activityId?: string; date?: string };
+type Effort = { distanceM: number; timeSec: number; activityId: string; date: string };
 interface PeakRange {
   key: string;
   from: string;
@@ -30,7 +32,7 @@ interface PeakRange {
   activities: number;
   power?: SourcedPoint[];
   speed?: SourcedPoint[];
-  efforts?: { distanceM: number; timeSec: number; activityId: string; date: string }[];
+  efforts?: Effort[];
 }
 
 export function TrendsPeaksPage() {
@@ -137,6 +139,8 @@ export function TrendsPeaksPage() {
           )}
         </ChartCard>
       </section>
+
+      {sport === 'run' && <RacePredictions efforts={sel?.efforts ?? []} range={RANGES.find((r) => r.value === primary)!.label} />}
     </TrendsFrame>
   );
 }
@@ -190,7 +194,56 @@ function PowerTable({ points, all, weight }: { points: SourcedPoint[]; all: Sour
   );
 }
 
-function EffortTable({ sport, efforts, all }: { sport: Sport; efforts: { distanceM: number; timeSec: number; activityId: string; date: string }[]; all: { distanceM: number; timeSec: number }[] }) {
+/** "1 mile", "Half", "Marathon", "400 m", or the distance in the athlete's units. */
+function effortLabel(distanceM: number, sport: Sport, units: UnitPrefs): string {
+  if (Math.abs(distanceM - 1609.344) < 1) return '1 mile';
+  if (Math.abs(distanceM - 21097.5) < 1) return 'Half';
+  if (Math.abs(distanceM - 42195) < 1) return 'Marathon';
+  if (distanceM < 1000 && sport !== 'swim') return `${distanceM} m`;
+  const d = distanceParts(distanceM, sport, units, distanceM % 1000 === 0 || distanceM < 1000 ? 0 : 1);
+  return `${d.value} ${d.unit}`;
+}
+
+/**
+ * Riegel predictions for 5 km → marathon from the range's best efforts, each naming the effort it
+ * comes from, plus the best VDOT. Hidden when the range has no effort long enough to go on
+ * (`predictRaces` → null) or covers fewer than two of the four distances.
+ */
+function RacePredictions({ efforts, range }: { efforts: Effort[]; range: string }) {
+  const units = useUnits();
+  const r = useMemo(() => predictRaces(efforts), [efforts]);
+  if (!r || r.predictions.length < 2) return null;
+  return (
+    <ChartCard
+      title="Race predictions"
+      question={`Riegel from your ${range} best efforts, each from the nearest distance. Efforts inside training runs predict slower than races.`}
+      actions={
+        <span className="text-body-sm text-fg-3">
+          VDOT <span className="text-fg-1">{formatNumber(r.vdot, 1)}</span> from {effortLabel(r.vdotBasis.distanceM, 'run', units)} in {formatDuration(r.vdotBasis.timeSec, 'hms')}
+        </span>
+      }
+    >
+      <StatRow columns={4}>
+        {r.predictions.map((p) => (
+          <StatTile
+            key={p.distanceM}
+            size="sm"
+            label={effortLabel(p.distanceM, 'run', units)}
+            value={Math.round(p.timeSec)}
+            format={(v) => formatDuration(v, 'hms')}
+            hint={
+              <Link to="/activities/$id" params={{ id: p.basis.activityId }} className="underline decoration-line-3 underline-offset-3 hover:text-fg-1 hover:decoration-fg-1">
+                from {effortLabel(p.basis.distanceM, 'run', units)}, {formatDayMonth(p.basis.date)}
+              </Link>
+            }
+          />
+        ))}
+      </StatRow>
+    </ChartCard>
+  );
+}
+
+function EffortTable({ sport, efforts, all }: { sport: Sport; efforts: Effort[]; all: { distanceM: number; timeSec: number }[] }) {
   const units = useUnits();
   if (!efforts.length) return <p className="text-body text-fg-3">No best efforts recorded in this range.</p>;
   return (
@@ -208,10 +261,9 @@ function EffortTable({ sport, efforts, all }: { sport: Sport; efforts: { distanc
         {efforts.map((e) => {
           const best = all.find((a) => a.distanceM === e.distanceM);
           const isBest = best && e.timeSec <= best.timeSec;
-          const d = distanceParts(e.distanceM, sport, units, e.distanceM % 1000 === 0 || e.distanceM < 1000 ? 0 : 1);
           return (
             <tr key={e.distanceM} className="border-b border-line-1 last:border-0">
-              <td className="px-2 py-2.5 text-fg-2">{Math.abs(e.distanceM - 1609.344) < 1 ? '1 mile' : Math.abs(e.distanceM - 21097.5) < 1 ? 'Half' : Math.abs(e.distanceM - 42195) < 1 ? 'Marathon' : e.distanceM < 1000 && sport !== 'swim' ? `${e.distanceM} m` : `${d.value} ${d.unit}`}</td>
+              <td className="px-2 py-2.5 text-fg-2">{effortLabel(e.distanceM, sport, units)}</td>
               <td className={cn('px-2 py-2.5 text-right text-fg-1')}>
                 {isBest && <span className="mr-1.5 inline-block size-1.5 rounded-full bg-fg-1 align-middle" aria-label="All-time best" />}
                 {formatDuration(e.timeSec, 'hms')}

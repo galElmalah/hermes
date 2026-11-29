@@ -180,6 +180,51 @@ function csvOf(s: ActivityStreams): string {
   return lines.join('\n') + '\n';
 }
 
+const xml = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[ch]!);
+const GPX_TYPE: Partial<Record<Sport, string>> = { bike: 'cycling', run: 'running', swim: 'swimming', walk: 'walking', hike: 'hiking', row: 'rowing', ski: 'skiing' };
+
+/**
+ * GPX 1.1 track of the stored streams: one trkpt per GPS sample, HR / cadence / air temperature in
+ * Garmin's TrackPointExtension v2, power in Garmin's PowerExtension v1. Run / walk / hike cadence
+ * is stored in steps/min and written per leg (strides/min), as Garmin's own export does.
+ */
+export function gpxOf(a: Pick<Activity, 'title' | 'sport' | 'startedAt'>, s: ActivityStreams): string {
+  const t0 = Date.parse(a.startedAt);
+  const iso = (sec: number) => new Date(t0 + Math.round(sec * 1000)).toISOString().replace(/\.000Z$/, 'Z');
+  const perLeg = a.sport === 'run' || a.sport === 'walk' || a.sport === 'hike';
+  const lines = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<gpx version="1.1" creator="Hermes" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"' +
+      ' xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v2" xmlns:gpxpx="http://www.garmin.com/xmlschemas/PowerExtension/v1"' +
+      ' xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd' +
+      ' http://www.garmin.com/xmlschemas/TrackPointExtension/v2 http://www.garmin.com/xmlschemas/TrackPointExtensionv2.xsd' +
+      ' http://www.garmin.com/xmlschemas/PowerExtension/v1 http://www.garmin.com/xmlschemas/PowerExtensionv1.xsd">',
+    `  <metadata><name>${xml(a.title)}</name><time>${iso(0)}</time></metadata>`,
+    `  <trk><name>${xml(a.title)}</name>${GPX_TYPE[a.sport] ? `<type>${GPX_TYPE[a.sport]}</type>` : ''}<trkseg>`,
+  ];
+  for (let i = 0; i < s.t.length; i++) {
+    const lat = s.lat?.[i];
+    const lng = s.lng?.[i];
+    if (!finite(lat) || !finite(lng)) continue;
+    const ele = s.altitude?.[i];
+    const hr = s.hr?.[i];
+    const cad = s.cadence?.[i];
+    const temp = s.temp?.[i];
+    const power = s.power?.[i];
+    const tpx = [
+      finite(temp) ? `<gpxtpx:atemp>${r(temp, 1)}</gpxtpx:atemp>` : '',
+      finite(hr) ? `<gpxtpx:hr>${Math.round(hr)}</gpxtpx:hr>` : '',
+      finite(cad) ? `<gpxtpx:cad>${Math.min(254, Math.round(perLeg ? cad / 2 : cad))}</gpxtpx:cad>` : '',
+    ].join('');
+    const ext = (finite(power) ? `<gpxpx:PowerInWatts>${Math.round(power)}</gpxpx:PowerInWatts>` : '') + (tpx ? `<gpxtpx:TrackPointExtension>${tpx}</gpxtpx:TrackPointExtension>` : '');
+    lines.push(
+      `    <trkpt lat="${lat.toFixed(7)}" lon="${lng.toFixed(7)}">${finite(ele) ? `<ele>${r(ele, 1)}</ele>` : ''}<time>${iso(s.t[i])}</time>${ext ? `<extensions>${ext}</extensions>` : ''}</trkpt>`,
+    );
+  }
+  lines.push('  </trkseg></trk>', '</gpx>');
+  return lines.join('\n') + '\n';
+}
+
 /** Mounted at /api — define full paths here (see docs/ARCHITECTURE.md → API surface). */
 export const activitiesRoutes = new Hono<AppEnv>()
   .get('/activities', validate('query', ListQuery), async (c) => {
@@ -309,6 +354,17 @@ export const activitiesRoutes = new Hono<AppEnv>()
     return c.body(csvOf(s), 200, {
       'content-type': 'text/csv; charset=utf-8',
       'content-disposition': `attachment; filename="${id}.csv"`,
+    });
+  })
+  .get('/activities/:id/export.gpx', async (c) => {
+    const id = c.req.param('id');
+    const a = await getActivity(c.env.DB, id);
+    if (!a) throw notFound('Activity');
+    const s = a.hasStreams ? await getStreams(c.env.DB, id) : null;
+    if (!s?.lat?.some(finite) || !s.lng?.some(finite)) throw new ApiError(404, 'no_route', 'This activity has no GPS track to export');
+    return c.body(gpxOf(a, s), 200, {
+      'content-type': 'application/gpx+xml; charset=utf-8',
+      'content-disposition': `attachment; filename="${id}.gpx"`,
     });
   })
   .get('/activities/:id/original', async (c) => {

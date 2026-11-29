@@ -11,6 +11,7 @@ import {
   normalizedSpeed,
   paceLoad,
   paceToSpeed,
+  predictRaces,
   riegelTime,
   runEfficiency,
   speedToPace,
@@ -134,5 +135,31 @@ describe('performance models', () => {
     near(f.cs, 4, 1e-9);
     near(f.dPrime, 200, 1e-6);
     expect(fitCriticalSpeed([{ timeSec: 300, distanceM: 1000 }])).toBeNull();
+  });
+  it('race predictions from best efforts', () => {
+    const efforts = [
+      { distanceM: 1000, timeSec: 200, id: 'a' }, // too short to use
+      { distanceM: MILE_M, timeSec: 380, id: 'b' },
+      { distanceM: 5000, timeSec: 1200, id: 'c' },
+      { distanceM: 10000, timeSec: 2700, id: 'd' },
+    ];
+    const r = predictRaces(efforts)!;
+    near(r.vdot, Math.max(vdot(5000, 1200)!.vdot, vdot(10000, 2700)!.vdot)); // the mile is too short to count
+    expect(r.vdotBasis.id).toBe('c');
+    expect(r.predictions.map((p) => p.distanceM)).toEqual([5000, 10000, 21097.5, 42195]);
+    // Each target comes from the nearest effort: a 5 km from the 5 km, not from the (faster-predicting) mile.
+    expect(r.predictions.map((p) => p.basis.id)).toEqual(['c', 'd', 'd', 'd']);
+    near(r.predictions[0].timeSec, 1200);
+    near(r.predictions[2].timeSec, riegelTime(2700, 10000, 21097.5));
+    near(r.predictions[3].timeSec, riegelTime(2700, 10000, 42195));
+    // Without the 10 km: the marathon (8.4× a 5 km) is still in range; the mile (13×) never is.
+    const no10 = predictRaces(efforts.filter((e) => e.id !== 'd'))!;
+    expect(no10.predictions.map((p) => p.basis.id)).toEqual(['c', 'c', 'c', 'c']);
+    // Not enough: only short efforts, nothing at all, or an implausible speed.
+    expect(predictRaces([{ distanceM: MILE_M, timeSec: 380 }])).toBeNull();
+    expect(predictRaces([])).toBeNull();
+    expect(predictRaces([{ distanceM: 5000, timeSec: 500 }])).toBeNull();
+    // Marathon from a 3 km-only history is out of range (14×); the rest remain.
+    expect(predictRaces([{ distanceM: 3000, timeSec: 700 }])!.predictions.map((p) => p.distanceM)).toEqual([5000, 10000, 21097.5]);
   });
 });
