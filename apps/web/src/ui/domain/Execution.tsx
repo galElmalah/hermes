@@ -129,7 +129,7 @@ function misfit(s: ExecutionStep): number {
  * for under, a small mark on the line for on target, a hatched ghost for skipped, a dotted
  * outline for extra time. Hover / focus a column to read it; `onHover` syncs a list.
  */
-export function ExecutionStrip({ x, sport, height = 80, hovered, onHover, className }: { x: ExecutionAnalysis; sport?: Sport; height?: number; hovered?: number | null; onHover?: (i: number | null) => void; className?: string }) {
+export function ExecutionStrip({ x, sport, height = 80, hovered, onHover, onSelectStep, className }: { x: ExecutionAnalysis; sport?: Sport; height?: number; hovered?: number | null; onHover?: (i: number | null) => void; onSelectStep?: (s: ExecutionStep) => void; className?: string }) {
   const steps = x.steps;
   // the column under the pointer (or pinned by a tap: touch has no hover) lifts and shows its details
   const [tip, setTip] = useState<number | null>(null);
@@ -198,8 +198,12 @@ export function ExecutionStrip({ x, sport, height = 80, hovered, onHover, classN
                 pinned.current = !again;
                 show(again ? null : i);
               }}
+              onClick={(e) => {
+                // mouse: a click shows the step on the chart (touch: the pinned tip has the button)
+                if ((e.nativeEvent as PointerEvent).pointerType !== 'touch' && s.actual) onSelectStep?.(s);
+              }}
               opacity={(hovered != null || tip != null) && !focus ? 0.45 : 1}
-              style={{ transition: 'opacity var(--dur-fast), transform var(--dur-fast) var(--ease-out, ease-out)', transform: lifted ? 'translateY(-4px)' : undefined, cursor: 'default' }}
+              style={{ transition: 'opacity var(--dur-fast), transform var(--dur-fast) var(--ease-out, ease-out)', transform: lifted ? 'translateY(-4px)' : undefined, cursor: onSelectStep && s.actual ? 'pointer' : 'default' }}
             >
               {/* hit area reaches 4px below so the lifted column doesn't slip out from under the pointer */}
               <rect x={x0} y={0} width={w} height={height + 4} fill="transparent" />
@@ -217,13 +221,25 @@ export function ExecutionStrip({ x, sport, height = 80, hovered, onHover, classN
           <VerdictGlyph verdict="under" size={9} /> Easier or shorter
         </span>
       </div>
-      {tip != null && steps[tip] && <StepTip s={steps[tip]!} sport={sport} centerPct={(cols[tip]!.x0 + cols[tip]!.w / 2) / 10} touch={pinned.current} />}
+      {tip != null && steps[tip] && (
+        <StepTip
+          s={steps[tip]!}
+          sport={sport}
+          centerPct={(cols[tip]!.x0 + cols[tip]!.w / 2) / 10}
+          touch={pinned.current}
+          onShow={onSelectStep && steps[tip]!.actual ? () => {
+            onSelectStep(steps[tip]!);
+            pinned.current = false;
+            show(null);
+          } : undefined}
+        />
+      )}
     </div>
   );
 }
 
 /** Details of one step (planned → done, verdict, deviation) above the strip, centred on its column. */
-function StepTip({ s, sport, centerPct, touch }: { s: ExecutionStep; sport?: Sport; centerPct: number; touch: boolean }) {
+function StepTip({ s, sport, centerPct, touch, onShow }: { s: ExecutionStep; sport?: Sport; centerPct: number; touch: boolean; onShow?: () => void }) {
   const units = useUnits();
   const ref = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState<number | null>(null);
@@ -265,7 +281,15 @@ function StepTip({ s, sport, centerPct, touch }: { s: ExecutionStep; sport?: Spo
         </span>
       )}
       {s.deviation && <span className="text-fg-2">{s.deviation}</span>}
-      {touch && <span className="text-label text-fg-3">Tap again to close</span>}
+      {touch && onShow ? (
+        <button type="button" onClick={onShow} className="pointer-events-auto mt-1 h-9 rounded-sm bg-surface-active px-3 text-body-sm font-medium text-fg-1">
+          Show on chart
+        </button>
+      ) : touch ? (
+        <span className="text-label text-fg-3">Tap again to close</span>
+      ) : onShow ? (
+        <span className="text-label text-fg-3">Click to show it on the chart</span>
+      ) : null}
     </div>
   );
 }
@@ -306,7 +330,7 @@ function amountText(s: ExecutionStep, sport: Sport, units: ReturnType<typeof use
 }
 
 /** The per-step list: planned (amount @ target) → actual, verdict and signed deviation. */
-export function ExecutionSteps({ x, sport, hovered, onHover, className }: { x: ExecutionAnalysis; sport: Sport; hovered?: number | null; onHover?: (i: number | null) => void; className?: string }) {
+export function ExecutionSteps({ x, sport, hovered, onHover, onSelectStep, className }: { x: ExecutionAnalysis; sport: Sport; hovered?: number | null; onHover?: (i: number | null) => void; onSelectStep?: (s: ExecutionStep) => void; className?: string }) {
   const units = useUnits();
   return (
     <ol className={cn('flex flex-col', className)} aria-label="Steps, planned and done">
@@ -319,7 +343,21 @@ export function ExecutionSteps({ x, sport, hovered, onHover, className }: { x: E
             key={i}
             onPointerEnter={() => onHover?.(i)}
             onPointerLeave={() => onHover?.(null)}
-            className={cn('grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 border-b border-line-1 py-2.5 transition-colors duration-(--dur-fast) md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_7rem_2.5rem] md:items-center', hovered === i && 'bg-surface-1')}
+            {...(onSelectStep && s.actual
+              ? {
+                  role: 'button',
+                  tabIndex: 0,
+                  'aria-label': `${s.label}: show on the chart`,
+                  onClick: () => onSelectStep(s),
+                  onKeyDown: (e: React.KeyboardEvent) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectStep(s);
+                    }
+                  },
+                }
+              : {})}
+            className={cn(onSelectStep && s.actual && 'cursor-pointer outline-none hover:bg-surface-1 focus-visible:bg-surface-1', 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 border-b border-line-1 py-2.5 transition-colors duration-(--dur-fast) md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_7rem_2.5rem] md:items-center', hovered === i && 'bg-surface-1')}
           >
             <div className="min-w-0">
               <div className={cn('truncate text-body', s.verdict === 'skipped' ? 'text-fg-3 line-through decoration-fg-4' : 'text-fg-1')}>{s.label}</div>
@@ -386,7 +424,7 @@ export function ExecutionTotals({ x, sport, className }: { x: ExecutionAnalysis;
  * The strip (always shown: the at-a-glance over/under per step) and the per-step list under a
  * collapsible "Step by step" header (closed on phones by default, remembered per `storageKey`).
  */
-export function StepByStep({ x, sport, storageKey, className }: { x: ExecutionAnalysis; sport: Sport; storageKey: string; className?: string }) {
+export function StepByStep({ x, sport, storageKey, onSelectStep, className }: { x: ExecutionAnalysis; sport: Sport; storageKey: string; onSelectStep?: (s: ExecutionStep) => void; className?: string }) {
   const [hovered, setHovered] = useState<number | null>(null);
   const [open, setOpen] = useSectionOpen({ key: storageKey, phone: false, desktop: true });
   const id = `steps-${useId().replace(/:/g, '')}`;
@@ -394,7 +432,7 @@ export function StepByStep({ x, sport, storageKey, className }: { x: ExecutionAn
   const off = x.counts.over + x.counts.under + x.counts.skipped;
   return (
     <div className={cn('flex flex-col gap-4', className)}>
-      <ExecutionStrip x={x} sport={sport} hovered={hovered} onHover={setHovered} />
+      <ExecutionStrip x={x} sport={sport} hovered={hovered} onHover={setHovered} onSelectStep={onSelectStep} />
       <div>
         <div className="flex">
         <CollapseToggle open={open} onToggle={() => setOpen(!open)} controls={id}>
@@ -407,7 +445,7 @@ export function StepByStep({ x, sport, storageKey, className }: { x: ExecutionAn
         </CollapseToggle>
         </div>
         <CollapseBody open={open} id={id}>
-          <ExecutionSteps x={x} sport={sport} hovered={hovered} onHover={setHovered} className="mt-2" />
+          <ExecutionSteps x={x} sport={sport} hovered={hovered} onHover={setHovered} onSelectStep={onSelectStep} className="mt-2" />
         </CollapseBody>
       </div>
     </div>

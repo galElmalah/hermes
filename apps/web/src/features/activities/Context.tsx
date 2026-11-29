@@ -6,12 +6,13 @@ import { addDays } from '@cadence/core/time';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, Link2 } from 'lucide-react';
 import { CompareBars } from '@/charts';
-import { Button, ButtonLink, ComplianceBar, ComplianceGlyph, complianceLabel, ExecutionSummary, ExecutionTotals, Popover, Section, SportGlyph, StepByStep, toast } from '@/ui';
+import { Button, ButtonLink, ComplianceBar, ComplianceGlyph, complianceLabel, ExecutionSummary, ExecutionTotals, openSection, Popover, Section, SportGlyph, StepByStep, toast } from '@/ui';
 import { cn } from '@/lib/cn';
 import { distanceParts, formatDayShort, formatDuration, formatNumber, paceParts } from '@/lib/format';
 import { useUnits } from '@/lib/units';
 import { links } from '@/shell/links';
 import { usePairing, useWorkoutsAround } from './data';
+import { useActivitySync } from './sync';
 
 const COMPATIBLE: Record<string, string[]> = { bike: ['bike'], run: ['run'], swim: ['swim'], row: ['row'], strength: ['strength'], hike: ['hike', 'walk'], walk: ['walk', 'hike'] };
 
@@ -31,6 +32,7 @@ function ratioTone(r: number): { tone: Tone; word: string } {
 
 function PlanVsActual({ a }: { a: ActivityDetail }) {
   const units = useUnits();
+  const sync = useActivitySync();
   const w = a.plannedWorkout!;
   const c = a.compliance;
   const x = a.execution;
@@ -49,7 +51,23 @@ function PlanVsActual({ a }: { a: ActivityDetail }) {
             <ExecutionSummary x={x} />
             <ExecutionTotals x={x} sport={a.sport} />
           </div>
-          {x.steps.length > 0 && <StepByStep x={x} sport={a.sport} storageKey="activity.execution.steps" />}
+          {x.steps.length > 0 && (
+            <StepByStep
+              x={x}
+              sport={a.sport}
+              storageKey="activity.execution.steps"
+              onSelectStep={
+                a.hasStreams
+                  ? (st) => {
+                      if (!st.actual) return;
+                      sync.select({ startSec: st.actual.startSec, endSec: st.actual.endSec });
+                      openSection('charts');
+                      window.setTimeout(() => document.getElementById('charts')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+                    }
+                  : undefined
+              }
+            />
+          )}
         </div>
       </Section>
     );
