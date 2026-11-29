@@ -12,7 +12,7 @@ export type { IntensityDistributionProps, IntensitySplit, IntensityClassLabel, Z
 export { EffortCurve, PowerCurve, PaceCurve, valueAt, effortsToPoints } from './PowerCurve';
 export type { EffortCurveProps, CurveSeries } from './PowerCurve';
 export { StreamChart, streamStats, rangeDecoupling } from './StreamChart';
-export type { StreamChartProps, StreamSelection, StreamTrack, StreamXAxis, StreamSmoothing, LapKind } from './StreamChart';
+export type { StreamChartProps, StreamSelection, StreamTrack, StreamXAxis, StreamSmoothing, LapKind, StreamTarget } from './StreamChart';
 export { IntensityProfile, levelFor, ZoneFillDefs, zoneGradient, useSvgId, ZONE_FILL, STEP_GAP } from './IntensityProfile';
 export type { IntensityProfileProps, ProfileBlock, ProfileRepeat } from './IntensityProfile';
 export { ConsistencyHeatmap, computeStreaks } from './ConsistencyHeatmap';

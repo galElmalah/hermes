@@ -17,6 +17,7 @@ import {
   StreamChart,
   streamStats,
   type CurveSeries,
+  type StreamTarget,
   type StreamTrack,
 } from '@/charts';
 import { Button, IconButton, Section, Segmented, Skeleton } from '@/ui';
@@ -90,6 +91,16 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
   const chartRef = useRef<HTMLDivElement>(null);
   const tracks = useMemo(() => (streams ? tracksFor(a.sport, streams) : []), [streams, a.sport]);
   const lapSet = useLapSet(a, streams);
+  // the executed plan's targets, as bands on the matching track
+  const targets = useMemo<StreamTarget[]>(
+    () =>
+      (a.execution?.steps ?? []).flatMap((st) => {
+        const tg = st.planned?.target;
+        if (!tg || !st.actual) return [];
+        return [{ startSec: st.actual.startSec, endSec: st.actual.endSec, metric: tg.metric, low: tg.plannedLow, high: tg.plannedHigh, ...(tg.from != null && tg.to != null ? { from: tg.from, to: tg.to } : {}) }];
+      }),
+    [a.execution],
+  );
   const zoomToSel = () => {
     const el = chartRef.current?.querySelector('[role="application"]') as HTMLElement | null;
     el?.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true }));
@@ -117,6 +128,7 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
               laps={lapSet.laps.length > 1 ? lapSet.laps : undefined}
               lapKinds={lapSet.kinds}
               lapNoun={lapSet.noun}
+              targets={targets}
               lapThreshold={{
                 power: a.sport === 'row' ? a.thresholdsUsed.rowThresholdW : a.thresholdsUsed.ftp,
                 speedMps: a.sport === 'swim' ? a.thresholdsUsed.swimCssMps : a.sport === 'run' ? a.thresholdsUsed.runThresholdMps : undefined,

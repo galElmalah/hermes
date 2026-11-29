@@ -40,6 +40,18 @@ import { levelFor } from './IntensityProfile';
 import { cn } from '@/lib/cn';
 
 export type LapKind = 'work' | 'rest' | 'steady';
+/** A planned target band over a span (e.g. an executed workout step): drawn on its metric's track. */
+export interface StreamTarget {
+  startSec: number;
+  endSec: number;
+  metric: 'speed' | 'power' | 'hr' | 'cadence';
+  /** Band in the track's native units (m/s, W, bpm, rpm). */
+  low: number;
+  high: number;
+  /** Ramp endpoints (native units): the band slopes from → to. */
+  from?: number;
+  to?: number;
+}
 export type StreamTrack = 'power' | 'hr' | 'speed' | 'cadence' | 'altitude';
 export interface StreamSelection {
   startSec: number;
@@ -55,6 +67,8 @@ export interface StreamChartProps {
   lapKinds?: LapKind[];
   /** What a lap is called in the lap bar, tip and scrub label ("Lap", "Km", "Mile", "Split"). */
   lapNoun?: string;
+  /** Planned targets to draw as bands on their tracks (toggle "Plan"). */
+  targets?: StreamTarget[];
   /** Threshold to colour the lap strip by zone: power (W) for power laps, speed (m/s) for speed laps. */
   lapThreshold?: { power?: number; speedMps?: number };
   /** Tracks to show, in order (default: every available of power, hr, speed, cadence, altitude). */
@@ -262,6 +276,7 @@ function StreamInner({
   lapKinds,
   lapThreshold,
   lapNoun = 'Lap',
+  targets,
   tracks: trackKeys,
   sport = 'bike',
   ftp,
@@ -283,6 +298,8 @@ function StreamInner({
   const [smoothS, setSmoothS] = useState<StreamSmoothing>(p.defaultSmoothing ?? 0);
   const smoothing = p.smoothing ?? smoothS;
   const [zonesS, setZonesS] = useState<boolean>(p.defaultZoneShading ?? false);
+  const [showTargets, setShowTargets] = useState(true);
+  const planOn = showTargets && !!targets?.length;
   const zoneShading = (p.zoneShading ?? zonesS) && !!ftp;
   const [selS, setSelS] = useState<StreamSelection | null>(null);
   const selection = ctlSel !== undefined ? ctlSel : selS;
@@ -536,6 +553,34 @@ function StreamInner({
       ctx.beginPath();
       ctx.rect(GUTTER, top - 2, plotW, tr.h + 2);
       ctx.clip();
+      // planned target bands: a soft wash behind the line, dashed band edges over it (drawn after
+      // the line below), so plan vs actual reads at a glance even when the line sits in the band
+      const bands: [number, number, number, number, number, number][] = [];
+      if (planOn) {
+        for (const tg of targets!) {
+          if (tg.metric !== tr.key) continue;
+          const xa = X(secToX(tg.startSec));
+          const xb = X(secToX(tg.endSec));
+          if (xb < GUTTER || xa > GUTTER + plotW) continue;
+          const ramp = tg.from != null && tg.to != null;
+          const half = (tg.high - tg.low) / 2;
+          const ya0 = Y(ramp ? tg.from! + half : tg.high);
+          const ya1 = Y(ramp ? tg.to! + half : tg.high);
+          const yb0 = Y(ramp ? tg.from! - half : tg.low);
+          const yb1 = Y(ramp ? tg.to! - half : tg.low);
+          bands.push([xa, xb, Math.min(ya0, yb0 - 2), Math.min(ya1, yb1 - 2), yb0, yb1]);
+          ctx.beginPath();
+          ctx.moveTo(xa, Math.min(ya0, yb0 - 2));
+          ctx.lineTo(xb, Math.min(ya1, yb1 - 2));
+          ctx.lineTo(xb, yb1);
+          ctx.lineTo(xa, yb0);
+          ctx.closePath();
+          ctx.fillStyle = tk.fg1;
+          ctx.globalAlpha = tk.theme === 'light' ? 0.08 : 0.1;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+      }
       const idx = lttbIndices(xs, tr.y, i0, i1, nPts);
       // path
       const path = new Path2D();
@@ -599,6 +644,22 @@ function StreamInner({
       ctx.lineJoin = 'round';
       ctx.stroke(path);
       ctx.globalAlpha = 1;
+      if (bands.length) {
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = tk.fg1;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        for (const [xa, xb, ya0, ya1, yb0, yb1] of bands) {
+          ctx.moveTo(xa, ya0);
+          ctx.lineTo(xb, ya1);
+          ctx.moveTo(xa, yb0);
+          ctx.lineTo(xb, yb1);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      }
       ctx.restore();
 
       // label (top-left, inside): sentence case, 12px sans, fg-3 on a soft halo so the line can pass under it
@@ -670,7 +731,7 @@ function StreamInner({
     positionLapTip();
     drawOverlay();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [width, H, tracks, xs, base, laps, tk, plotW, zoneShading, ftp, zoneBounds, secToX, tracksH, axisTop, ovTop, xMin, xMax, paceSport, pacePer, primaryKey, ribbonH]);
+  }, [width, H, tracks, xs, base, laps, tk, plotW, zoneShading, ftp, zoneBounds, secToX, tracksH, axisTop, ovTop, xMin, xMax, paceSport, pacePer, primaryKey, ribbonH, planOn, targets]);
 
   const zoomedRef = useRef(false);
   // Background of the card the chart sits on (for the cursor-dot rings).
@@ -1266,6 +1327,17 @@ function StreamInner({
                 p.onSmoothingChange?.(s);
               }}
             />
+            {!!targets?.length && (
+              <button
+                type="button"
+                aria-pressed={showTargets}
+                title="Planned targets as bands on the chart"
+                onClick={() => setShowTargets((v) => !v)}
+                className={`h-6 rounded-md px-2.5 text-label transition-colors duration-(--dur-fast) ${showTargets ? 'bg-surface-active text-fg-1' : 'bg-surface-2 text-fg-2 hover:text-fg-1'}`}
+              >
+                Plan
+              </button>
+            )}
             {ftp && (
               <button
                 type="button"
