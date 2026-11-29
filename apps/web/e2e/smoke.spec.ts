@@ -74,6 +74,13 @@ test.describe('signed in', () => {
     await expect(page).toHaveURL(/sport=run/);
     await expect(page.getByRole('heading', { name: 'Records' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('heading', { name: 'Recent sessions' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Running profile' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Race calculator' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pace over time' })).toBeVisible();
+    // rides: power profile radar, calculator and the power over time table
+    await page.getByRole('navigation', { name: 'Sports' }).getByRole('button', { name: 'Ride' }).click();
+    await expect(page.getByRole('heading', { name: 'Power profile' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'Power over time' })).toBeVisible();
   });
 
   test('trends overview shows tiles and charts', async ({ page }) => {

@@ -23,6 +23,8 @@ export { WellnessChart } from './WellnessChart';
 export type { WellnessChartProps, WellnessMetric } from './WellnessChart';
 export { RouteMap } from './RouteMap';
 export type { RouteMapProps } from './RouteMap';
+export { Radar } from './Radar';
+export type { RadarProps, RadarAxis, RadarSeries } from './Radar';
 export { FormDial, Gauge, ProgressRing, CompareBars, StatBar } from './Gauge';
 export type { FormDialProps, GaugeProps, ProgressRingProps, CompareBarsProps, CompareItem, StatBarProps } from './Gauge';
 

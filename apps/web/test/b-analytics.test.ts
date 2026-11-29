@@ -172,6 +172,19 @@ describe('analytics on a year of data', () => {
     expect(run.ranges[0].efforts.length).toBeGreaterThan(0);
     expect(run.ranges[0].efforts[0].activityId).toMatch(/^act_/);
     expect((await api('/trends/peaks?ranges=nope')).status).toBe(400);
+    // month ranges (the power over time table): each month's bests stay within the all-time curve
+    const today: string = bike.today;
+    const ym = (k: number) => {
+      const d = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - k, 1));
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    };
+    const keys = Array.from({ length: 12 }, (_, k) => ym(k));
+    const m = await json(`/trends/peaks?sport=bike&ranges=${[...keys, 'all'].join(',')}`);
+    expect(m.ranges).toHaveLength(13);
+    expect(m.ranges[0].from).toBe(`${keys[0]}-01`);
+    const best5 = m.ranges[12].power.find((p: { durationSec: number }) => p.durationSec === 5).value;
+    for (const r of m.ranges.slice(0, 12)) for (const p of r.power ?? []) if (p.durationSec === 5) expect(p.value).toBeLessThanOrEqual(best5);
+    expect((await api('/trends/peaks?ranges=2026-13')).status).toBe(400);
   });
 
   it('intensity distribution', async () => {

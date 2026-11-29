@@ -43,7 +43,7 @@ const r = (v: number | null | undefined, dp = 1): number | null => (v === null |
 type PeakRow = Awaited<ReturnType<typeof listPeaks>>[number];
 type RangeKey = string;
 
-/** '42d' | '90d' | 'season' (calendar year) | 'all' | 'YYYY' → [from, to]. */
+/** '42d' | '90d' | 'season' (calendar year) | 'all' | 'YYYY' | 'YYYY-MM' (a month) → [from, to]. */
 function rangeOf(key: RangeKey, today: LocalDate): { from: LocalDate; to: LocalDate } | null {
   const m = /^(\d{1,4})d$/.exec(key);
   if (m) return { from: addDays(today, -(Number(m[1]) - 1)), to: today };
@@ -54,6 +54,11 @@ function rangeOf(key: RangeKey, today: LocalDate): { from: LocalDate; to: LocalD
   }
   if (key === 'all') return { from: '1970-01-01', to: today };
   if (/^\d{4}$/.test(key)) return { from: `${key}-01-01`, to: `${key}-12-31` };
+  const mm = /^(\d{4})-(\d{2})$/.exec(key);
+  if (mm && Number(mm[2]) >= 1 && Number(mm[2]) <= 12) {
+    const last = new Date(Date.UTC(Number(mm[1]), Number(mm[2]), 0)).getUTCDate();
+    return { from: `${key}-01`, to: `${key}-${String(last).padStart(2, '0')}` };
+  }
   return null;
 }
 
@@ -89,7 +94,7 @@ function bestEffortsOf(rows: PeakRow[]): Array<BestEffort & { activityId: string
 
 const FitnessQuery = z.object({ from: LocalDate.optional(), to: LocalDate.optional(), sport: Sport.optional() });
 const WeeklyQuery = z.object({ weeks: z.coerce.number().int().min(1).max(104).default(12), end: LocalDate.optional() });
-const PeaksQuery = z.object({ sport: Sport.default('bike'), ranges: z.string().max(100).default('42d,90d,season,all') });
+const PeaksQuery = z.object({ sport: Sport.default('bike'), ranges: z.string().max(200).default('42d,90d,season,all') });
 const WeeksQuery = z.object({ weeks: z.coerce.number().int().min(1).max(104).default(12) });
 const WellnessQuery = z.object({ from: LocalDate.optional(), to: LocalDate.optional() });
 const ConsistencyQuery = z.object({ days: z.coerce.number().int().min(7).max(1100).default(365) });
@@ -159,10 +164,11 @@ export const trendsRoutes = new Hono<AppEnv>()
   .get('/trends/peaks', validate('query', PeaksQuery), async (c) => {
     const q = c.req.valid('query');
     const today = await getToday(c.env);
-    const keys = [...new Set(q.ranges.split(',').map((s) => s.trim()).filter(Boolean))].slice(0, 6);
+    // up to 13: e.g. twelve months + all-time for the power / pace over time table
+    const keys = [...new Set(q.ranges.split(',').map((s) => s.trim()).filter(Boolean))].slice(0, 13);
     const ranges = keys.map((key) => ({ key, range: rangeOf(key, today) }));
     const bad = ranges.find((x) => !x.range);
-    if (bad) throw badRequest(`Unknown range "${bad.key}" (use e.g. 42d, 90d, season, last_season, all, 2025)`);
+    if (bad) throw badRequest(`Unknown range "${bad.key}" (use e.g. 42d, 90d, season, last_season, all, 2025, 2025-06)`);
     const earliest = ranges.reduce((m, x) => (x.range!.from < m ? x.range!.from : m), today);
     const rows = await listPeaks(c.env.DB, { sport: q.sport, from: earliest, to: today });
     const dateOf = new Map(rows.map((x) => [x.id, x.localDate] as const));

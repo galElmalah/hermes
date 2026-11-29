@@ -23,7 +23,7 @@ import { GearDueMark, GearGlyph, Page, PageHeader, Popover, Section, Skeleton, S
 import { useActivityList, type PeakRange } from '../activities/data';
 import { SPORT_TEXT } from '../activities/fmt';
 import { useApiToday, usePeaks, useWeekly } from '../trends/data';
-import { RacePredictions } from '../trends/PeaksPage';
+import { PaceOverTime, PowerCalculator, PowerOverTime, PowerProfileSection, RaceCalculator, RunProfileSection } from './Performance';
 
 const route = getRouteApi('/_app/athlete');
 
@@ -415,8 +415,14 @@ function SportView({ sport, weeks }: { sport: Sport; weeks: WeekSummary[] }) {
           {hasDist && <StatTile label="Elevation" value={units.system === 'imperial' ? y.elev / 0.3048 : y.elev} format={(v) => formatNumber(v, 0)} unit={units.system === 'imperial' ? 'ft' : 'm'} />}
         </StatRow>
       </Section>
+      {sport === 'bike' && <PowerProfileSection />}
+      {sport === 'run' && <RunProfileSection />}
       <ThresholdsSection sport={sport} />
+      {sport === 'bike' && <PowerCalculator />}
+      {sport === 'run' && <RaceCalculator />}
       <Records sport={sport} />
+      {sport === 'bike' && <PowerOverTime />}
+      {sport === 'run' && <PaceOverTime />}
       {(SWITCHABLE.some((s) => s.sport === sport) || sport === 'swim') && <GearInUse sport={sport} />}
       <Section title="Weekly volume" description="Up to the last 26 weeks. Tap a week to review it." actions={<MoreLink to={links.trendsSport(sport)} label="Trends" />}>
         <WeeklyBars weeks={sportWeeks} stack="total" totalColor={T.sport(sport)} height={200} defaultMetric={hasDist ? 'distance' : 'hours'} showLegend={false} onWeekClick={(w) => navigate({ to: '/week/$isoWeek', params: { isoWeek: w } })} />
@@ -465,7 +471,6 @@ function Records({ sport }: { sport: Sport }) {
       });
   if (q.isPending) return <Skeleton className="h-48 w-full" radius="lg" />;
   if (!rows.length) return null;
-  const efforts = all?.efforts ?? [];
   return (
     <>
       <Section title="Records" description={power ? 'Best average power for each duration.' : 'Fastest time over each distance.'} actions={<MoreLink to={{ to: '/trends/peaks', search: { sport } }} label="Peaks" />}>
@@ -492,7 +497,6 @@ function Records({ sport }: { sport: Sport }) {
           ))}
         </ul>
       </Section>
-      {sport === 'run' && efforts.length > 0 && <RacePredictions efforts={efforts} range="all-time" />}
     </>
   );
 }
