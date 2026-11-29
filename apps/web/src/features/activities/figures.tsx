@@ -10,9 +10,9 @@ import { Info } from 'lucide-react';
 import { Section, Tooltip } from '@/ui';
 import { cn } from '@/lib/cn';
 import { distanceParts, formatDuration, formatNumber, paceParts, speedParts } from '@/lib/format';
-import { paceBasis, useUnits, type UnitPrefs } from '@/lib/units';
+import { distanceUnit, paceBasis, useUnits, type UnitPrefs } from '@/lib/units';
 import { benefitLabel, cadenceUnit, effectWord, elevUnit, elevValue, formatCoords, localClock, SOURCE_LABEL, tempParts } from './fmt';
-import { LOAD_SOURCE_COPY } from './stats';
+import { exerciseCount, fmtEf, LOAD_SOURCE_COPY, workingSets } from './stats';
 
 export interface Fig {
   label: string;
@@ -71,7 +71,10 @@ export function buildFigureGroups(a: ActivityDetail, u: UnitPrefs): FigGroup[] {
   };
   const workLaps = a.laps.filter((l) => !l.isRest && (l.distanceM ?? l.durationSec) > 0);
   const restSec = a.laps.filter((l) => l.isRest).reduce((s, l) => s + l.durationSec, 0);
-  const dist = has(a.distanceM) && a.distanceM > 0 ? distanceParts(a.distanceM, sport, u) : null;
+  // Same precision as the hero (stats.tsx distStat): km / mi to 2 decimals under 100, else 1.
+  const du = distanceUnit(sport, u);
+  const distDecimals = du.unit === 'm' || du.unit === 'yd' ? undefined : has(a.distanceM) && a.distanceM / du.mPer < 100 ? 2 : 1;
+  const dist = has(a.distanceM) && a.distanceM > 0 ? distanceParts(a.distanceM, sport, u, distDecimals) : null;
 
   // ── time & distance
   push('time', 'Time & distance', [
@@ -105,7 +108,7 @@ export function buildFigureGroups(a: ActivityDetail, u: UnitPrefs): FigGroup[] {
     has(a.avgHr) && { label: 'Average', value: n0(a.avgHr), unit: 'bpm', sub: has(t.lthr) ? `${Math.round((a.avgHr / t.lthr) * 100)} % of LTHR` : undefined },
     has(a.maxHr) && { label: 'Max', value: n0(a.maxHr), unit: 'bpm', sub: has(t.hrMax) ? `${Math.round((a.maxHr / t.hrMax) * 100)} % of max` : undefined },
     has(f.minHr) && { label: 'Lowest', value: n0(f.minHr), unit: 'bpm' },
-    has(a.efficiency) && { label: 'Efficiency factor', value: a.efficiency.toFixed(sport === 'bike' || sport === 'row' ? 2 : 3), tip: TIP.ef },
+    has(a.efficiency) && { label: 'Efficiency factor', value: fmtEf(sport)(a.efficiency), tip: TIP.ef },
     has(a.decouplingPct) && { label: 'Aerobic decoupling', value: formatNumber(a.decouplingPct, 1), unit: '%', tip: TIP.dec },
   ]);
 
@@ -188,7 +191,9 @@ export function buildFigureGroups(a: ActivityDetail, u: UnitPrefs): FigGroup[] {
   if (a.strengthSets?.length || has(a.totalSets)) {
     const sets = a.strengthSets ?? [];
     const work = sets.filter((s) => !s.isRest);
-    const workSec = work.reduce((s, x) => s + (x.durationSec ?? 0), 0);
+    // Time under work: the working sets only (not rest, not the warm-up).
+    const workSec = workingSets(sets).reduce((s, x) => s + (x.durationSec ?? 0), 0);
+    const exercises = exerciseCount(sets);
     const restS = sets.filter((s) => s.isRest).reduce((s, x) => s + (x.durationSec ?? 0), 0);
     const heaviest = work.filter((s) => s.weightKg).sort((x, y) => (y.weightKg ?? 0) - (x.weightKg ?? 0))[0];
     const best1rm = work.reduce<{ v: number; ex: string } | null>((b, s) => {
@@ -200,7 +205,7 @@ export function buildFigureGroups(a: ActivityDetail, u: UnitPrefs): FigGroup[] {
     push('strength', 'Strength', [
       has(a.totalSets) && { label: 'Sets', value: n0(a.totalSets) },
       has(a.totalReps) && { label: 'Reps', value: n0(a.totalReps) },
-      new Set(work.filter((s) => s.reps).map((s) => s.exercise)).size > 0 && { label: 'Exercises', value: String(new Set(work.filter((s) => s.reps).map((s) => s.exercise)).size) },
+      exercises > 0 && { label: 'Exercises', value: String(exercises) },
       has(a.volumeKg) && { label: 'Volume', value: n0(kg(a.volumeKg)), unit: wu },
       workSec > 0 && { label: 'Time under work', value: hms(workSec) },
       restS > 0 && { label: 'Rest', value: hms(restS) },

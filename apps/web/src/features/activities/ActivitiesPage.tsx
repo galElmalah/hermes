@@ -106,10 +106,10 @@ export function ActivitiesPage() {
           actions={
             <>
               <Button size="sm" variant="secondary" icon={<FileUp />} onClick={() => fileRef.current?.click()}>
-                <span className="max-sm:hidden">Upload FIT</span>
+                <span className="max-sm:sr-only">Upload FIT</span>
               </Button>
               <Button size="sm" variant={logging ? 'secondary' : 'primary'} icon={logging ? <X /> : <Plus />} onClick={() => setLogging((v) => !v)} aria-expanded={logging}>
-                <span className="max-sm:hidden">{logging ? 'Close' : 'Log activity'}</span>
+                <span className="max-sm:sr-only">{logging ? 'Close' : 'Log activity'}</span>
               </Button>
               <input ref={fileRef} type="file" accept=".fit,.zip" className="hidden" onChange={(e) => { const f = e.currentTarget.files?.[0]; if (f) void doUpload(f, navigate); e.currentTarget.value = ''; }} />
             </>
@@ -372,17 +372,18 @@ function ActivityTable({ items, fetching }: { items: Activity[]; fetching: boole
   const head = (key: SortKey, label: string, right = false) => {
     const on = sort.key === key;
     return (
-      <button
-        type="button"
-        onClick={() => setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' }))}
-        aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
-        className={cn('flex items-center gap-1 whitespace-nowrap transition-colors hover:text-fg-1', right && 'flex-row-reverse justify-self-end', on && 'text-fg-1')}
-      >
-        {label}
-        <motion.span initial={false} animate={{ rotate: on && sort.dir === 'asc' ? 0 : 180, opacity: on ? 1 : 0 }} transition={spring.snappy} className="inline-flex">
-          <ArrowUp className="size-3" strokeWidth={2} />
-        </motion.span>
-      </button>
+      <div role="columnheader" aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className={cn('flex', right && 'justify-end')}>
+        <button
+          type="button"
+          onClick={() => setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' }))}
+          className={cn('flex items-center gap-1 whitespace-nowrap transition-colors hover:text-fg-1', right && 'flex-row-reverse', on && 'text-fg-1')}
+        >
+          {label}
+          <motion.span initial={false} animate={{ rotate: on && sort.dir === 'asc' ? 0 : 180, opacity: on ? 1 : 0 }} transition={spring.snappy} className="inline-flex" aria-hidden>
+            <ArrowUp className="size-3" strokeWidth={2} />
+          </motion.span>
+        </button>
+      </div>
     );
   };
   return (
@@ -424,7 +425,8 @@ function Row({ a, prevMonth }: { a: Activity; prevMonth: string | null }) {
   return (
     <>
       {prevMonth !== null && prevMonth !== month && (
-        <div className="-mx-3 border-b border-line-1 px-3 pt-8 pb-2 text-body-sm font-medium text-fg-2">
+        // Visual month divider only: every row's date cell already names the month.
+        <div aria-hidden className="-mx-3 border-b border-line-1 px-3 pt-8 pb-2 text-body-sm font-medium text-fg-2">
           {monthShort(a.localDate)} {a.localDate.slice(0, 4)}
         </div>
       )}
@@ -436,17 +438,17 @@ function Row({ a, prevMonth }: { a: Activity; prevMonth: string | null }) {
         style={vt(on, 'card')}
         className={cn('group relative -mx-3 grid h-11 items-center gap-x-4 rounded-md border-b border-line-1 px-3 text-body outline-none transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus', COLS)}
       >
-        <span className="text-fg-3">{formatDayShort(a.localDate)} {monthShort(a.localDate)}</span>
-        <span className="flex min-w-0 items-center gap-2.5">
+        <span role="cell" className="text-fg-3">{formatDayShort(a.localDate)} {monthShort(a.localDate)}</span>
+        <span role="cell" className="flex min-w-0 items-center gap-2.5">
           <SportGlyph sport={a.sport} subSport={a.subSport} size={16} style={vt(on, 'glyph')} className={cn('shrink-0', SPORT_TEXT[a.sport])} />
           <span className={cn('min-w-0 truncate text-fg-1', a.isKey && 'font-medium')} style={vt(on, 'title')}>{a.title}</span>
           {a.isKey && <KeyStar pressed readOnly size="sm" />}
           {a.locationName && !a.title.includes(a.locationName) && <span className="min-w-0 max-w-40 shrink truncate text-body-sm text-fg-3 max-xl:hidden">{a.locationName}</span>}
         </span>
-        <span className="text-right text-fg-1">{formatDuration(a.movingSec || a.durationSec)}</span>
-        <span className="text-right text-fg-2">{d ? <>{d.value}<span className="text-fg-3"> {d.unit}</span></> : <span className="text-fg-4">—</span>}</span>
-        <span className="text-right text-fg-1">{formatNumber(a.load, 0)}</span>
-        <span className="flex justify-end" aria-label={INTENSITY_META[a.intensity].label}><IntensityPips intensity={a.intensity} /></span>
+        <span role="cell" className="text-right text-fg-1">{formatDuration(a.movingSec || a.durationSec)}</span>
+        <span role="cell" className="text-right text-fg-2">{d ? <>{d.value}<span className="text-fg-3"> {d.unit}</span></> : <span className="text-fg-4">—</span>}</span>
+        <span role="cell" className="text-right text-fg-1">{formatNumber(a.load, 0)}</span>
+        <span role="cell" className="flex justify-end" aria-label={INTENSITY_META[a.intensity].label}><IntensityPips intensity={a.intensity} /></span>
       </Link>
     </>
   );

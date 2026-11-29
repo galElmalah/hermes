@@ -5,11 +5,12 @@ import type { ActivityDetail } from '@cadence/core/domain';
 import { addDays } from '@cadence/core/time';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, Link2 } from 'lucide-react';
-import { CompareBars } from '@/charts';
+import { CompareBars, type CompareItem } from '@/charts';
 import { Button, ButtonLink, ComplianceBar, ComplianceGlyph, complianceLabel, ExecutionSummary, ExecutionTotals, openSection, Popover, Section, SportGlyph, StepByStep, toast } from '@/ui';
 import { cn } from '@/lib/cn';
-import { distanceParts, formatDayShort, formatDuration, formatNumber, paceParts } from '@/lib/format';
-import { useUnits } from '@/lib/units';
+import { distanceParts, formatDayShort, formatDuration, formatNumber } from '@/lib/format';
+import { paceBasis, useUnits } from '@/lib/units';
+import { fmtEf, fmtPaceSec, paceSec } from './stats';
 import { links } from '@/shell/links';
 import { usePairing, useWorkoutsAround } from './data';
 import { useActivitySync } from './sync';
@@ -199,13 +200,17 @@ export function PreviousSection({ a }: { a: ActivityDetail }) {
   const units = useUnits();
   const p = a.previousSimilar!;
   const pace = ['run', 'swim', 'row', 'walk', 'hike'].includes(a.sport);
-  const items = [
+  // Pace in seconds per unit, as in the hero: lower is faster, so a faster session reads as a
+  // negative, improving delta in both places.
+  const curPace = pace ? paceSec(a.avgSpeedMps, a.sport, units) : null;
+  const prevPace = pace ? paceSec(p.avgSpeedMps, a.sport, units) : null;
+  const items: CompareItem[] = [
     { label: 'Duration', current: a.movingSec || a.durationSec, previous: p.movingSec || p.durationSec, format: (v: number) => formatDuration(v, 'hms') },
     { label: 'Load', current: a.load, previous: p.load, format: (v: number) => formatNumber(v, 0) },
-    ...(a.avgPower && p.avgPower ? [{ label: 'Avg power', current: a.avgPower, previous: p.avgPower, unit: 'W' }] : []),
-    ...(pace && a.avgSpeedMps && p.avgSpeedMps ? [{ label: 'Speed', current: a.avgSpeedMps, previous: p.avgSpeedMps, format: (v: number) => paceParts(v, a.sport, units).value, unit: paceParts(1, a.sport, units).unit }] : []),
+    ...(a.avgPower && p.avgPower ? [{ label: 'Avg power', current: a.avgPower, previous: p.avgPower, unit: 'W', better: 'higher' as const }] : []),
+    ...(curPace && prevPace ? [{ label: a.sport === 'row' ? 'Split' : 'Pace', current: curPace, previous: prevPace, format: fmtPaceSec(a.sport), unit: paceBasis(a.sport, units).label, better: 'lower' as const }] : []),
     ...(a.avgHr && p.avgHr ? [{ label: 'Avg HR', current: a.avgHr, previous: p.avgHr, unit: 'bpm' }] : []),
-    ...(a.efficiency && p.efficiency ? [{ label: 'Efficiency', current: a.efficiency, previous: p.efficiency, format: (v: number) => v.toFixed(a.sport === 'bike' ? 2 : 3) }] : []),
+    ...(a.efficiency && p.efficiency ? [{ label: 'Efficiency', current: a.efficiency, previous: p.efficiency, format: fmtEf(a.sport), better: 'higher' as const }] : []),
   ];
   return (
     <Section

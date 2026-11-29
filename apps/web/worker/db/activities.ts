@@ -17,6 +17,7 @@ import type {
   ThresholdSnapshot,
   ZoneTime,
 } from '@cadence/core/domain';
+import { INTENSITY_META } from '@cadence/core/domain';
 import { chunk, compact, parseJson, placeholders } from './sql';
 
 /** Columns needed to build a domain Activity (no heavy JSON). */
@@ -376,17 +377,60 @@ export async function searchActivities(
   return out;
 }
 
-/** Most recent earlier activity of the same sport within ±25 % of the (moving) duration. */
+/**
+ * The earlier session to compare against ("vs last time"): the most recent earlier activity of the
+ * same sport that is most alike, by tier —
+ *   1. paired to a planned workout from the same template (or with the same planned title),
+ *   2. the same title, at a compatible intensity (easy / moderate / hard),
+ *   3. the same intensity class, within ±25 % of the (moving) duration,
+ *   4. a compatible intensity (easy / moderate / hard), within ±25 % of the duration,
+ *   5. any session within ±25 % of the duration.
+ * So an interval session is compared with the last interval session, not with an easy run.
+ */
 export async function findPreviousSimilar(db: D1Database, a: Activity): Promise<Activity | null> {
   const d = a.movingSec > 0 ? a.movingSec : a.durationSec;
+  const plan = a.pairedWorkoutId
+    ? await db.prepare('SELECT template_id, title FROM workouts WHERE id = ?').bind(a.pairedWorkoutId).first<{ template_id: string | null; title: string | null }>()
+    : null;
+  const bucket = INTENSITY_META[a.intensity]?.bucket;
+  const sameBucket = (Object.keys(INTENSITY_META) as IntensityClass[]).filter((k) => INTENSITY_META[k].bucket === bucket);
+  const dur = '(CASE WHEN a.moving_sec > 0 THEN a.moving_sec ELSE a.duration_sec END) BETWEEN ? AND ?';
+  const intensity = 'COALESCE(a.intensity_override, a.intensity_auto)';
+  const title = (a.title ?? '').trim().toLowerCase();
   const row = await db
     .prepare(
-      `SELECT ${ACTIVITY_COLUMNS} FROM activities
-       WHERE deleted_at IS NULL AND sport = ? AND started_at < ? AND id <> ?
-         AND (CASE WHEN moving_sec > 0 THEN moving_sec ELSE duration_sec END) BETWEEN ? AND ?
-       ORDER BY started_at DESC LIMIT 1`,
+      `SELECT ${ACTIVITY_COLUMNS.replace(/(^|,\s*)(\w+)/g, '$1a.$2')},
+         CASE
+           WHEN w.id IS NOT NULL AND ((? IS NOT NULL AND w.template_id = ?) OR (? IS NOT NULL AND lower(trim(w.title)) = ?)) THEN 1
+           WHEN ? <> '' AND lower(trim(a.title)) = ? AND ${intensity} IN (${placeholders(sameBucket.length)}) THEN 2
+           WHEN ${intensity} = ? AND ${dur} THEN 3
+           WHEN ${intensity} IN (${placeholders(sameBucket.length)}) AND ${dur} THEN 4
+           WHEN ${dur} THEN 5
+         END AS tier
+       FROM activities a LEFT JOIN workouts w ON w.id = a.paired_workout_id
+       WHERE a.deleted_at IS NULL AND a.sport = ? AND a.started_at < ? AND a.id <> ? AND tier IS NOT NULL
+       ORDER BY tier, a.started_at DESC LIMIT 1`,
     )
-    .bind(a.sport, a.startedAt, a.id, d * 0.75, d * 1.25)
+    .bind(
+      plan?.template_id ?? null,
+      plan?.template_id ?? null,
+      plan?.title ?? null,
+      plan?.title?.trim().toLowerCase() ?? null,
+      title,
+      title,
+      ...sameBucket,
+      a.intensity,
+      d * 0.75,
+      d * 1.25,
+      ...sameBucket,
+      d * 0.75,
+      d * 1.25,
+      d * 0.75,
+      d * 1.25,
+      a.sport,
+      a.startedAt,
+      a.id,
+    )
     .first<ActivityRow>();
   return row ? rowToActivity(row) : null;
 }

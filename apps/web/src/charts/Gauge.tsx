@@ -163,6 +163,8 @@ export interface CompareItem {
   unit?: string;
   /** Use the accent for the current bar (load / completed work). */
   accent?: boolean;
+  /** Which direction is an improvement (pace: 'lower'); an improvement earns the good arrow. */
+  better?: 'higher' | 'lower';
 }
 
 export interface CompareBarsProps {
@@ -224,7 +226,7 @@ export function CompareBars({ items, currentLabel = 'This week', previousLabel =
                   {it.unit && <span className="text-fg-3"> {it.unit}</span>}
                   <span className="text-fg-3"> / {fmt(it.previous)}</span>
                 </span>
-                <DeltaBadge value={delta} good={!!it.accent} key={`${id}-${delta}`} />
+                <DeltaBadge value={delta} good={it.better ? delta != null && (it.better === 'lower' ? delta < 0 : delta > 0) : !!it.accent} key={`${id}-${delta}`} />
               </div>
             </div>
           );

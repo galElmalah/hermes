@@ -45,8 +45,8 @@ import {
 
 const READY: Record<string, string> = {
   green: 'You’re ready to train.',
-  amber: 'Go by feel today.',
-  red: 'Consider easing off today.',
+  amber: 'Go by feel.',
+  red: 'Consider easing off.',
 };
 const MARKER_LABEL: Record<string, string> = { sick: 'Sick', injured: 'Injured', travel: 'Travel', vacation: 'Vacation', rest: 'Rest', altitude: 'Altitude' };
 

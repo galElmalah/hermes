@@ -26,7 +26,10 @@ export type MenuEntry =
       onSelect: () => void;
       destructive?: boolean;
       disabled?: boolean;
+      /** Set (true or false) on every option of a choice: exposed as a radio menu item with aria-checked. */
       checked?: boolean;
+      /** With `checked`: an on/off toggle (menuitemcheckbox) rather than one of several choices. */
+      toggle?: boolean;
     }
   | { type: 'separator' }
   | { type: 'label'; label: ReactNode }
@@ -70,10 +73,16 @@ function Entries({ items, P }: { items: MenuEntry[]; P: Parts }) {
             </P.SubmenuRoot>
           );
         return (
-          <P.Item key={i} onClick={it.onSelect} disabled={it.disabled} className={itemCls}>
+          <P.Item
+            key={i}
+            onClick={it.onSelect}
+            disabled={it.disabled}
+            className={itemCls}
+            {...(it.checked !== undefined ? { role: it.toggle ? 'menuitemcheckbox' : 'menuitemradio', 'aria-checked': it.checked } : {})}
+          >
             <span className={cn('flex', it.destructive ? 'text-fg-1' : 'text-fg-2')}>{it.icon}</span>
             <span className="flex-1 truncate">{it.label}</span>
-            {it.checked && <Check className="!size-3.5 text-fg-1" />}
+            {it.checked && <Check className="!size-3.5 text-fg-1" aria-hidden />}
             {it.kbd && <Kbd keys={it.kbd} className="ml-4" />}
           </P.Item>
         );

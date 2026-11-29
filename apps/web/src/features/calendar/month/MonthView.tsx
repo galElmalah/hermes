@@ -14,7 +14,7 @@ import { RotateCcw, TriangleAlert } from 'lucide-react';
 import type { LocalDate } from '@cadence/core/domain';
 import { addDays, isoWeekOf, weekStart } from '@cadence/core/time';
 import { cn } from '@/lib/cn';
-import { formatMonthYearLong, weekdayShort } from '@/lib/format';
+import { formatMonthYear, formatMonthYearLong, weekdayShort } from '@/lib/format';
 import { BP, useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import { localToday } from '@/lib/hooks/useToday';
 import { useSettings } from '@/lib/queries/shared';
@@ -285,7 +285,7 @@ export function MonthView({ anchor }: { anchor?: LocalDate }) {
       <PageHeader
         variant="compact"
         titleText="Calendar"
-        title={<RollingTitle text={formatMonthYearLong(month)} dir={dir} />}
+        title={<RollingTitle text={formatMonthYearLong(month)} short={formatMonthYear(month)} dir={dir} />}
         toolbar={<ViewSwitcher value="month" onChange={(v) => goView(v, calStore.get().cursor ?? today ?? guess)} />}
         actions={
           <>

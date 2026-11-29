@@ -118,7 +118,8 @@ export function OverviewPage() {
 
   const first = weeks[0];
   const last = weeks[weeks.length - 1];
-  const eyebrow = first && last ? `${rangeLabel(range)} · ${formatDayMonth(first.startDate)} – ${formatDayMonth(last.endDate)}` : rangeLabel(range);
+  // History shorter than the range: say what is really shown ("Since 5 Oct"), not "Last 12 weeks".
+  const eyebrow = !first || !last ? rangeLabel(range) : weeks.length < nWeeks ? `Since ${formatDayMonth(first.startDate)}` : `${rangeLabel(range)} · ${formatDayMonth(first.startDate)} – ${formatDayMonth(last.endDate)}`;
   const filters = activeOf(sportFilter(sport, () => set({ sport: undefined })), compareFilter(compare, () => set({ compare: undefined })));
 
   return (
@@ -287,11 +288,22 @@ function fitnessSentence(data: FitnessData, today: LocalDate | undefined, rangeD
   const days = data.days;
   const ti = todayIndex(days, today);
   const now = days[ti];
-  const then = days[Math.max(0, ti - rangeDays)];
+  // Before the first session, fitness is flat (0, or the seeded starting value): when the history
+  // is shorter than the range, compare from the fitness the first session started from.
+  const firstLoad = days.findIndex((x) => x.load > 0);
+  if (firstLoad < 0 || firstLoad > ti) return null;
+  const startIdx = Math.max(0, firstLoad - 1); // end of the day before = where the history starts
+  const sinceStart = startIdx > ti - rangeDays;
+  const then = days[sinceStart ? startIdx : ti - rangeDays];
   if (!now || !then) return null;
   const d = now.fitness - then.fitness;
-  const span = rangeDays >= 300 ? 'in a year' : rangeDays >= 150 ? 'in 6 months' : `in ${Math.round(rangeDays / 7)} weeks`;
-  const trend = Math.abs(d) < 1 ? `Fitness held steady ${span}` : `Fitness ${d > 0 ? 'rose' : 'fell'} ${formatNumber(Math.abs(d), 0)} ${span}, to ${formatNumber(now.fitness, 0)}`;
+  const span = sinceStart ? `since your history begins on ${formatDayMonth(days[firstLoad]!.date)}` : rangeDays >= 300 ? 'in a year' : rangeDays >= 150 ? 'in 6 months' : `in ${Math.round(rangeDays / 7)} weeks`;
+  const trend =
+    Math.abs(d) < 1
+      ? `Fitness held steady ${span}`
+      : sinceStart && then.fitness < 1
+        ? `Fitness built to ${formatNumber(now.fitness, 0)} ${span}`
+        : `Fitness ${d > 0 ? 'rose' : 'fell'} ${formatNumber(Math.abs(d), 0)} ${span}, to ${formatNumber(now.fitness, 0)}`;
   const next = data.events.find((e) => today && e.date > today && (e.priority === 'A' || e.priority === 'B'));
   return next ? `${trend}. Dashed lines follow the plan to ${next.name.replace(/ (Triathlon|Marathon)$/, '')} on ${formatDayMonth(next.date)}.` : `${trend}.`;
 }

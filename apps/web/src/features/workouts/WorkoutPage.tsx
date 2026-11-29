@@ -310,7 +310,7 @@ function WorkoutView({ w, edit }: { w: PlannedWorkoutDetail; edit: boolean }) {
             <PairPanel w={w} past={past} today={today} />
           </div>
           <div className="flex min-w-0 flex-col gap-10">
-            <GarminPanel w={w} structure={structure} />
+            <GarminPanel w={w} structure={structure} past={past} />
             <PlanActions w={w} today={today} />
           </div>
         </div>
@@ -410,7 +410,7 @@ function Notes({ w, patch }: { w: PlannedWorkout; patch: (p: WorkoutPatch) => Pr
 
 // ───────────────────────── garmin ─────────────────────────
 
-export function GarminPanel({ w, structure }: { w: PlannedWorkout; structure: WorkoutStructure }) {
+export function GarminPanel({ w, structure, past = false }: { w: PlannedWorkout; structure: WorkoutStructure; past?: boolean }) {
   const status = useGarminStatus();
   const push = useGarminPush();
   const remove = useGarminRemove();
@@ -425,8 +425,16 @@ export function GarminPanel({ w, structure }: { w: PlannedWorkout; structure: Wo
     }).catch(() => undefined);
   const unsend = () => toast.promise(remove.mutateAsync(w.id), { loading: 'Removing from Garmin…', success: 'Removed from Garmin', error: (e) => `Couldn’t remove: ${(e as Error).message}` }).catch(() => undefined);
   const busy = push.isPending || remove.isPending;
+  // Done, skipped or in the past: nothing left to send, so no (accent) send action.
+  const settled = !!w.pairedActivityId || w.status === 'skipped' || past;
   const line =
-    g.syncState === 'synced'
+    settled && g.syncState !== 'synced'
+      ? w.pairedActivityId
+        ? 'Done — nothing to send'
+        : w.status === 'skipped'
+          ? 'Skipped — nothing to send'
+          : 'This day has passed'
+      : g.syncState === 'synced'
       ? `On your Garmin${g.lastPushedAt ? ` since ${formatInstantTime(g.lastPushedAt)}` : ''}`
       : g.syncState === 'pending'
         ? 'Changes waiting to send'
@@ -457,10 +465,12 @@ export function GarminPanel({ w, structure }: { w: PlannedWorkout; structure: Wo
           </Link>
         </p>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button variant={g.syncState === 'synced' ? 'secondary' : 'primary'} loading={push.isPending} disabled={busy || !support.pushable || w.status === 'skipped'} onClick={send}>
-            {g.syncState === 'synced' ? 'Resend' : g.syncState === 'pending' ? 'Send changes' : 'Send to Garmin'}
-          </Button>
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          {!settled && (
+            <Button variant={g.syncState === 'synced' ? 'secondary' : 'primary'} loading={push.isPending} disabled={busy || !support.pushable} onClick={send}>
+              {g.syncState === 'synced' ? 'Resend' : g.syncState === 'pending' ? 'Send changes' : 'Send to Garmin'}
+            </Button>
+          )}
           {g.syncState !== 'none' && (
             <Button variant="ghost" loading={remove.isPending} disabled={busy} onClick={unsend}>
               Remove
@@ -468,7 +478,7 @@ export function GarminPanel({ w, structure }: { w: PlannedWorkout; structure: Wo
           )}
         </div>
       )}
-      <GarminLine sport={w.sport} subSport={w.subSport} structure={structure} />
+      {!settled && <GarminLine sport={w.sport} subSport={w.subSport} structure={structure} />}
     </Card>
   );
 }
