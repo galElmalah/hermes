@@ -92,6 +92,9 @@ export interface StreamChartProps {
   defaultSmoothing?: StreamSmoothing;
   onSmoothingChange?: (s: StreamSmoothing) => void;
   zoneShading?: boolean;
+  /** Zone upper bounds per track in native units (bpm, m/s, W), ascending — e.g. the activity's HR
+   *  and pace zones. "Zones" shades every track that has them (power also from `ftp`). */
+  trackZones?: Partial<Record<StreamTrack, number[]>>;
   defaultZoneShading?: boolean;
   /** Shared cursor (seconds; NaN = none). Create with `useStreamCursor()`. */
   cursor?: MotionValue<number>;
@@ -345,7 +348,13 @@ function StreamInner({
   const [zonesS, setZonesS] = useState<boolean>(p.defaultZoneShading ?? false);
   const [showTargets, setShowTargets] = useState(true);
   const planOn = showTargets && !!targets?.length;
-  const zoneShading = (p.zoneShading ?? zonesS) && !!ftp;
+  const zoneTracks = useMemo(() => {
+    const z: Partial<Record<StreamTrack, number[]>> = { ...(p.trackZones ?? {}) };
+    if (ftp && !z.power) z.power = zoneBounds.map((b) => b * ftp);
+    return z;
+  }, [p.trackZones, ftp, zoneBounds]);
+  const hasZones = Object.values(zoneTracks).some((b) => b && b.length);
+  const zoneShading = (p.zoneShading ?? zonesS) && hasZones;
   const [selS, setSelS] = useState<StreamSelection | null>(null);
   const selection = ctlSel !== undefined ? ctlSel : selS;
   const [zoomed, setZoomed] = useState(false);
@@ -712,9 +721,11 @@ function StreamInner({
         lastX = px;
       }
       closeFill();
+      const zb = zoneShading ? zoneTracks[tr.key] : undefined;
+      if (zb?.length && tr.key !== primaryKey) drawZoneDensity(ctx, idx, xs, tr, X, Y, bot, 1, zb, tk);
       if (tr.key === primaryKey) {
-        if (tr.key === 'power' && zoneShading && ftp) {
-          drawZoneDensity(ctx, idx, xs, tr, X, Y, bot, ftp, zoneBounds, tk);
+        if (zb?.length) {
+          drawZoneDensity(ctx, idx, xs, tr, X, Y, bot, 1, zb, tk);
         } else {
           // soft vertical fade of the metric colour (≤ 12 %)
           const fade = tk.metricFade[tr.key as StreamMetric] ?? [tk.a3, tk.a1];
@@ -830,7 +841,7 @@ function StreamInner({
     positionLapTip();
     drawOverlay();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [width, H, tracks, xs, base, laps, tk, plotW, zoneShading, ftp, zoneBounds, secToX, tracksH, axisTop, ovTop, xMin, xMax, paceSport, pacePer, primaryKey, ribbonH, planOn, targets, U]);
+  }, [width, H, tracks, xs, base, laps, tk, plotW, zoneShading, zoneTracks, secToX, tracksH, axisTop, ovTop, xMin, xMax, paceSport, pacePer, primaryKey, ribbonH, planOn, targets, U]);
 
   const zoomedRef = useRef(false);
   // Background of the card the chart sits on (for the cursor-dot rings).
@@ -1438,9 +1449,10 @@ function StreamInner({
                 Plan
               </button>
             )}
-            {ftp && (
+            {hasZones && (
               <button
                 type="button"
+                title="Shade each track by training zone"
                 aria-pressed={zoneShading}
                 onClick={() => setZonesS((z) => !z)}
                 className={`h-6 rounded-md px-2.5 text-label transition-colors duration-(--dur-fast) ${zoneShading ? 'bg-surface-active text-fg-1' : 'bg-surface-2 text-fg-2 hover:text-fg-1'}`}
@@ -1755,10 +1767,13 @@ function drawZoneDensity(ctx: CanvasRenderingContext2D, idx: Int32Array, xs: Flo
     }
     prev = i;
   }
+  // softened so the line and the plan bands stay the first read
+  ctx.globalAlpha = 0.6;
   paths.forEach((p, z) => {
     ctx.fillStyle = tk.zones[z];
     ctx.fill(p);
   });
+  ctx.globalAlpha = 1;
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

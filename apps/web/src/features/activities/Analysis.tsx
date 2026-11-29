@@ -93,6 +93,11 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
   const chartRef = useRef<HTMLDivElement>(null);
   const tracks = useMemo(() => (streams ? tracksFor(a.sport, streams) : []), [streams, a.sport]);
   const lapSet = useLapSet(a, streams);
+  // zone upper bounds for the HR and pace tracks (power zones come from FTP in the chart)
+  const trackZones = useMemo(() => {
+    const ub = (z?: ZoneTime[]) => (z?.length ? z.map((x) => x.high).filter((h): h is number => h != null) : undefined);
+    return { hr: ub(a.zones.hr), speed: ub(a.zones.pace) };
+  }, [a.zones]);
   // the executed plan's targets, as bands on the matching track
   const targets = useMemo<StreamTarget[]>(
     () =>
@@ -137,6 +142,7 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
               }}
               tracks={tracks}
               units={units.system === 'imperial' ? 'imperial' : 'metric'}
+              trackZones={trackZones}
               defaultHiddenTracks={['grade', 'temp']}
               tracksStorageKey={`hermes.streams.hidden.${a.sport}`}
               sport={a.sport}
