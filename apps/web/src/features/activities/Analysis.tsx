@@ -894,7 +894,8 @@ export function PeaksSection({ a }: { a: ActivityDetail }) {
   const r90 = q.data?.find((r) => r.key === '90d');
   const rAll = q.data?.find((r) => r.key === 'all');
   const isPower = (a.sport === 'bike' || a.sport === 'row') && !!a.peaks.power?.length;
-  const at = (pts: { durationSec: number; value: number; activityId?: string }[] | undefined, d: number) => pts?.find((p) => p.durationSec === d);
+  const cp = q.data?.estimate?.criticalPower;
+  const at = <P extends { durationSec: number; value: number; activityId?: string; startSec?: number }>(pts: P[] | undefined, d: number) => pts?.find((p) => p.durationSec === d);
 
   if (isPower) {
     const series: CurveSeries[] = [
@@ -907,7 +908,12 @@ export function PeaksSection({ a }: { a: ActivityDetail }) {
       <Section id="peaks" title="Peaks" collapsible={{ key: 'activity.peaks' }} description="Best average power for each duration in this session, against your 90-day and all-time bests.">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0">
-            <PowerCurve series={series} weightKg={a.thresholdsUsed.weightKg} loading={q.isPending} height={280} />
+            <PowerCurve series={series} weightKg={a.thresholdsUsed.weightKg} loading={q.isPending} height={280} model={cp?.valid ? { cp: cp.cp, wPrime: cp.wPrime } : null} />
+            {cp?.valid && (
+              <p className="mt-2 text-body-sm text-fg-3">
+                Dashed: your critical-power model from 90-day bests · CP <span className="text-fg-1 tabular-nums">{cp.cp} W</span> · W′ <span className="text-fg-1 tabular-nums">{formatNumber(cp.wPrime / 1000, 1)} kJ</span>
+              </p>
+            )}
           </div>
           <PeakTable
             head={['Duration', 'This', '90 d', 'All-time']}
@@ -919,6 +925,7 @@ export function PeaksSection({ a }: { a: ActivityDetail }) {
               b90: r.b90 ? `${Math.round(r.b90.value)}` : '—',
               all: r.all ? `${Math.round(r.all.value)}` : '—',
               badge: r.all?.activityId === a.id ? 'All-time best' : r.b90?.activityId === a.id ? '90-day best' : null,
+              span: r.me!.startSec != null ? { startSec: r.me!.startSec, endSec: r.me!.startSec + r.d } : undefined,
             }))}
           />
         </div>
@@ -967,18 +974,26 @@ export function PeaksSection({ a }: { a: ActivityDetail }) {
                 b90: b90 ? formatDuration(b90.timeSec, 'hms') : '—',
                 all: all ? formatDuration(all.timeSec, 'hms') : '—',
                 badge: all?.activityId === a.id ? 'All-time best' : b90?.activityId === a.id ? '90-day best' : null,
+                span: e.startSec != null ? { startSec: e.startSec, endSec: e.startSec + e.timeSec } : undefined,
               };
             })}
           />
         ) : hrRows.length ? (
-          <PeakTable head={['Duration', 'Heart rate', '', '']} rows={hrRows.map((r) => ({ key: r.d, label: durLabel(r.d), me: `${Math.round(r.me!.value)} bpm`, b90: '', all: '', badge: null }))} />
+          <PeakTable head={['Duration', 'Heart rate', '', '']} rows={hrRows.map((r) => ({ key: r.d, label: durLabel(r.d), me: `${Math.round(r.me!.value)} bpm`, b90: '', all: '', badge: null, span: r.me!.startSec != null ? { startSec: r.me!.startSec, endSec: r.me!.startSec + r.d } : undefined }))} />
         ) : null}
       </div>
     </Section>
   );
 }
 
-function PeakTable({ head, rows }: { head: string[]; rows: { key: number; label: string; me: string; sub?: string; b90: string; all: string; badge: string | null }[] }) {
+/** Peaks / best efforts; a row with a known start selects that effort on the chart (and scrolls to it). */
+function PeakTable({ head, rows }: { head: string[]; rows: { key: number; label: string; me: string; sub?: string; b90: string; all: string; badge: string | null; span?: { startSec: number; endSec: number } }[] }) {
+  const { select, setHover, selection } = useActivitySync();
+  const show = (span: { startSec: number; endSec: number }) => {
+    select(span);
+    document.getElementById('charts')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const on = (sp?: { startSec: number; endSec: number }) => !!sp && !!selection && Math.abs(selection.startSec - sp.startSec) < 1 && Math.abs(selection.endSec - sp.endSec) < 1;
   return (
     <TableScroll label="Peaks table" maxHeight={420}>
       <table className="w-full border-separate border-spacing-0">
@@ -991,7 +1006,25 @@ function PeakTable({ head, rows }: { head: string[]; rows: { key: number; label:
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.key} className="text-right">
+            <tr
+              key={r.key}
+              className={cn('group text-right', r.span && 'cursor-pointer outline-none transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:bg-surface-2', on(r.span) && 'bg-surface-3')}
+              {...(r.span
+                ? {
+                    tabIndex: 0,
+                    title: 'Show this effort on the chart',
+                    onClick: () => show(r.span!),
+                    onPointerEnter: (e: React.PointerEvent) => e.pointerType === 'mouse' && setHover(r.span!),
+                    onPointerLeave: () => setHover(null),
+                    onKeyDown: (e: React.KeyboardEvent) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        show(r.span!);
+                      }
+                    },
+                  }
+                : {})}
+            >
               <td className={cn(td, 'h-auto py-2 text-left')}>
                 <div className="text-body text-fg-1">{r.label}</div>
                 {r.badge && <Badge>{r.badge}</Badge>}

@@ -85,12 +85,14 @@ export type PeakRange = {
   hr?: Array<PeakPoint & { activityId?: string; date?: LocalDate }>;
   efforts?: Array<BestEffort & { activityId: string; date: LocalDate }>;
 };
+/** The trends peaks estimate (critical-power fit over the 90-day bests). */
+export type PeakEstimate = { criticalPower?: { cp: number; wPrime: number; valid: boolean; r2: number | null } };
 export function usePeaks(sport: Sport, enabled: boolean) {
   return useQuery({
     queryKey: ['act-peaks', sport],
     queryFn: async () => {
-      const r = (await call(api.trends.peaks.$get({ query: { sport, ranges: '90d,all' } }))) as unknown as { ranges: PeakRange[] };
-      return r.ranges;
+      const r = (await call(api.trends.peaks.$get({ query: { sport, ranges: '90d,all' } }))) as unknown as { ranges: PeakRange[]; estimate?: PeakEstimate };
+      return Object.assign(r.ranges, { estimate: r.estimate });
     },
     enabled,
     staleTime: 5 * 60_000,
