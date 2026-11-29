@@ -53,6 +53,8 @@ export interface StreamChartProps {
   laps?: Lap[];
   /** Per-lap kind, indexed by `lap.index` (named in the lap bar: work / easy). */
   lapKinds?: LapKind[];
+  /** What a lap is called in the lap bar, tip and scrub label ("Lap", "Km", "Mile", "Split"). */
+  lapNoun?: string;
   /** Threshold to colour the lap strip by zone: power (W) for power laps, speed (m/s) for speed laps. */
   lapThreshold?: { power?: number; speedMps?: number };
   /** Tracks to show, in order (default: every available of power, hr, speed, cadence, altitude). */
@@ -259,6 +261,7 @@ function StreamInner({
   laps: lapsIn = NO_LAPS,
   lapKinds,
   lapThreshold,
+  lapNoun = 'Lap',
   tracks: trackKeys,
   sport = 'bike',
   ftp,
@@ -796,7 +799,7 @@ function StreamInner({
         if (el) el.textContent = tr.y[i] === tr.y[i] ? tr.fmt(tr.y[i]) : '—';
       }
       const li = ribbonH ? lapAt(base.t[i]) : -1;
-      const where = `${fmtHMS(base.t[i])}${base.hasDist ? ` · ${fmtKm(base.dist[i], 2)} km` : ''}${li >= 0 ? ` · Lap ${laps[li].index + 1}` : ''}`;
+      const where = `${fmtHMS(base.t[i])}${base.hasDist ? ` · ${fmtKm(base.dist[i], 2)} km` : ''}${li >= 0 ? ` · ${lapNoun} ${laps[li].index + 1}` : ''}`;
       if (timeRef.current) timeRef.current.textContent = where;
       placeLabels(i, px, where);
     } else {
@@ -822,7 +825,7 @@ function StreamInner({
       if (timeRef.current) timeRef.current.textContent = s ? `Average · ${fmtHMS(s.endSec - s.startSec)}` : 'Average · whole activity';
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [width, H, tk, tracks, xs, base, plotW, tracksH, secToX, cursor, xMin, xMax, ovTop, primaryKey, laps, lapAt, ribbonH, rib, lapBars]);
+  }, [width, H, tk, tracks, xs, base, plotW, tracksH, secToX, cursor, xMin, xMax, ovTop, primaryKey, laps, lapAt, ribbonH, rib, lapBars, lapNoun]);
 
   /** In-plot labels at the cursor: write all, measure all, then position (one layout per frame). */
   const placeLabels = (i: number, px: number, where: string) => {
@@ -1315,6 +1318,7 @@ function StreamInner({
           laps={laps}
           sel={selLapIdx}
           kind={lapKind}
+          noun={lapNoun}
           paceSport={paceSport}
           pacePer={pacePer}
           touch={width < 640}
@@ -1360,6 +1364,7 @@ function StreamInner({
             ref={lapTipRef}
             lap={laps[lapTip]}
             kind={lapKind(lapTip)}
+            noun={lapNoun}
             paceSport={paceSport}
             pacePer={pacePer}
             maxWidth={width}
@@ -1417,7 +1422,7 @@ function Figures({ items, className, dots = true }: { items: { v: string; u?: st
 }
 
 /** Mouse hover on the lap strip: a compact tip under it with the lap's figures. */
-function LapTip({ ref, lap, kind, paceSport, pacePer, maxWidth }: { ref: React.Ref<HTMLDivElement>; lap: Lap; kind: LapKind; paceSport: boolean; pacePer: number; maxWidth: number }) {
+function LapTip({ ref, lap, kind, noun, paceSport, pacePer, maxWidth }: { ref: React.Ref<HTMLDivElement>; lap: Lap; kind: LapKind; noun: string; paceSport: boolean; pacePer: number; maxWidth: number }) {
   const k = LAP_KIND_LABEL[kind];
   return (
     <div
@@ -1428,7 +1433,9 @@ function LapTip({ ref, lap, kind, paceSport, pacePer, maxWidth }: { ref: React.R
       style={{ maxWidth: Math.max(160, maxWidth - 8), width: 'max-content' }}
     >
       <span className="flex items-baseline gap-1.5 whitespace-nowrap">
-        <span className="font-medium text-fg-1">Lap {lap.index + 1}</span>
+        <span className="font-medium text-fg-1">
+          {noun} {lap.index + 1}
+        </span>
         {k && <span className="text-fg-3">{k}</span>}
         <span className="num text-fg-3">
           {fmtHMS(lap.startSec)}–{fmtHMS(lap.startSec + lap.durationSec)}
@@ -1443,7 +1450,7 @@ function LapTip({ ref, lap, kind, paceSport, pacePer, maxWidth }: { ref: React.R
  * The lap bar above the chart: the selected lap's figures between ‹ › steppers (thumb-sized on
  * phones), or how to pick one. Never covers the plot.
  */
-function LapBar({ laps, sel, kind, paceSport, pacePer, touch, onStep, onClear }: { laps: Lap[]; sel: number; kind: (i: number) => LapKind; paceSport: boolean; pacePer: number; touch: boolean; onStep: (dir: -1 | 1) => void; onClear: () => void }) {
+function LapBar({ laps, sel, kind, noun, paceSport, pacePer, touch, onStep, onClear }: { laps: Lap[]; sel: number; kind: (i: number) => LapKind; noun: string; paceSport: boolean; pacePer: number; touch: boolean; onStep: (dir: -1 | 1) => void; onClear: () => void }) {
   const lap = sel >= 0 ? laps[sel] : undefined;
   const k = lap ? LAP_KIND_LABEL[kind(sel)] : null;
   const btn = cn('grid shrink-0 place-items-center rounded-md text-fg-2 transition-colors duration-(--dur-fast) hover:bg-surface-2 hover:text-fg-1 disabled:opacity-30 disabled:hover:bg-transparent', touch ? 'size-10' : 'size-8');
@@ -1454,14 +1461,16 @@ function LapBar({ laps, sel, kind, paceSport, pacePer, touch, onStep, onClear }:
   );
   return (
     <div className={cn('mb-1 flex items-center gap-1', touch ? 'min-h-12' : 'min-h-9')} data-lap-bar>
-      <button type="button" className={btn} aria-label="Previous lap" disabled={sel === 0} onClick={() => onStep(-1)}>
+      <button type="button" className={btn} aria-label={`Previous ${noun === 'Lap' ? 'lap' : 'split'}`} disabled={sel === 0} onClick={() => onStep(-1)}>
         {chevron('M8.5 3 4.5 7l4 4')}
       </button>
       <div className="min-w-0 flex-1 text-center" aria-live="polite">
         {lap ? (
           <div className={cn('flex min-w-0 justify-center gap-x-2 text-body-sm', touch ? 'flex-col items-center gap-y-0.5' : 'items-baseline')}>
             <span className="shrink-0 whitespace-nowrap">
-              <span className="font-medium text-fg-1">Lap {lap.index + 1}</span>
+              <span className="font-medium text-fg-1">
+                {noun} {lap.index + 1}
+              </span>
               <span className="text-fg-3"> of {laps.length}</span>
               {k && <span className="text-fg-3"> · {k}</span>}
             </span>
@@ -1469,15 +1478,15 @@ function LapBar({ laps, sel, kind, paceSport, pacePer, touch, onStep, onClear }:
           </div>
         ) : (
           <span className="text-body-sm text-fg-3">
-            {laps.length} laps · {touch ? 'tap or slide along the bars' : 'hover or click a bar · [ ] to step'}
+            {laps.length} {noun === 'Lap' ? 'laps' : 'splits'} · {touch ? 'tap or slide along the bars' : 'hover or click a bar · [ ] to step'}
           </span>
         )}
       </div>
-      <button type="button" className={btn} aria-label="Next lap" disabled={sel === laps.length - 1} onClick={() => onStep(1)}>
+      <button type="button" className={btn} aria-label={`Next ${noun === 'Lap' ? 'lap' : 'split'}`} disabled={sel === laps.length - 1} onClick={() => onStep(1)}>
         {chevron('M5.5 3l4 4-4 4')}
       </button>
       {lap && (
-        <button type="button" className={btn} aria-label="Clear lap selection" onClick={onClear}>
+        <button type="button" className={btn} aria-label={`Clear ${noun === 'Lap' ? 'lap' : 'split'} selection`} onClick={onClear}>
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
             <path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>

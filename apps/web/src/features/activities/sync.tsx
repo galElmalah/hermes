@@ -15,6 +15,9 @@ export interface ActivitySync {
   /** Commit a selection; `lap` marks it as coming from a lap row (null clears the lap highlight). */
   select: (s: StreamSelection | null, lap?: number | null) => void;
   setHover: (s: StreamSelection | null) => void;
+  /** Device laps or distance splits — shared by the chart's lap strip, the lap bar and the table. */
+  lapMode: 'laps' | 'splits';
+  setLapMode: (m: 'laps' | 'splits') => void;
 }
 
 const Ctx = createContext<ActivitySync | null>(null);
@@ -24,6 +27,7 @@ export function ActivitySyncProvider({ children }: { children: ReactNode }) {
   const [selection, setSelection] = useState<StreamSelection | null>(null);
   const [hover, setHover] = useState<StreamSelection | null>(null);
   const [selectedLap, setSelectedLap] = useState<number | null>(null);
+  const [lapMode, setLapModeS] = useState<'laps' | 'splits'>('laps');
   const value = useMemo<ActivitySync>(
     () => ({
       cursor,
@@ -36,8 +40,17 @@ export function ActivitySyncProvider({ children }: { children: ReactNode }) {
         setHover(null);
       },
       setHover,
+      lapMode,
+      setLapMode: (m) => {
+        // lap indexes differ between the two sets: drop a lap selection when switching
+        if (m !== lapMode && selectedLap != null) {
+          setSelection(null);
+          setSelectedLap(null);
+        }
+        setLapModeS(m);
+      },
     }),
-    [cursor, selection, hover, selectedLap],
+    [cursor, selection, hover, selectedLap, lapMode],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

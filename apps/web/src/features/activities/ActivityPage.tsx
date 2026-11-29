@@ -55,6 +55,7 @@ import { PlanSection, PreviousSection } from './Context';
 import { FiguresSection } from './figures';
 import { SPORT_TEXT } from './fmt';
 import { hasRoute, MapSection, MapSkeleton } from './MapSection';
+import { canSplit } from './splits';
 import { ActivitySyncProvider } from './sync';
 
 const route = getRouteApi('/_app/activities/$id');
@@ -123,13 +124,13 @@ function ActivityBody({ a }: { a: ActivityDetail }) {
   const showMap = !!streams && hasRoute(streams);
   const mapPending = !streams && sq.isPending && likelyOutdoor;
   const zones = !!(a.zones.hr?.some((z) => z.seconds > 0) || a.zones.power?.some((z) => z.seconds > 0) || a.zones.pace?.some((z) => z.seconds > 0));
-  const laps = a.laps.length > 1 || !!a.strengthSets?.length;
+  const laps = a.laps.length > 1 || !!a.strengthSets?.length || canSplit(a, units);
   const nav: { id: NavId; label: string }[] = [
     { id: 'overview', label: 'Overview' },
     ...(showMap || mapPending ? [{ id: 'map' as const, label: 'Map' }] : []),
     { id: 'figures', label: 'Figures' },
     ...(a.hasStreams ? [{ id: 'charts' as const, label: 'Charts' }] : []),
-    ...(laps ? [{ id: 'laps' as const, label: lapsTitle(a) === 'Laps' ? 'Laps' : lapsTitle(a) }] : []),
+    ...(laps ? [{ id: 'laps' as const, label: lapsTitle(a) === 'Laps' ? (a.laps.length > 1 ? 'Laps' : 'Splits') : lapsTitle(a) }] : []),
     ...(zones ? [{ id: 'zones' as const, label: 'Zones' }] : []),
     ...(hasPeaks(a) ? [{ id: 'peaks' as const, label: 'Peaks' }] : []),
     ...(a.plannedWorkout ? [] : [{ id: 'plan' as const, label: 'Plan' }]),

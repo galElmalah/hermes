@@ -25,7 +25,8 @@ import { spring, tween } from '@/motion/tokens';
 import { cn } from '@/lib/cn';
 import { formatDuration, formatNumber, paceParts, parseDuration, speedParts } from '@/lib/format';
 import { paceBasis, useUnits, type UnitPrefs } from '@/lib/units';
-import { usePeaks } from './data';
+import { usePeaks, useStreams } from './data';
+import { canSplit, computeSplits, splitUnit } from './splits';
 import { elevUnit, elevValue, tempParts, zoneBg } from './fmt';
 import { fmtPaceSec, paceSec } from './stats';
 import { useActivitySync } from './sync';
@@ -44,13 +45,51 @@ function tracksFor(sport: Sport, s: ActivityStreams): StreamTrack[] {
   return order.filter((k) => has(k));
 }
 
+// ───────────────────────────── laps or splits ─────────────────────────────
+
+type LapKindT = 'work' | 'rest' | 'steady';
+export interface LapSet {
+  mode: 'laps' | 'splits';
+  laps: Lap[];
+  /** Indexed by `lap.index`. */
+  kinds: LapKindT[];
+  /** "Lap", "Km", "Mile" or "Split". */
+  noun: string;
+  title: string;
+  /** Both device laps and splits exist: offer the toggle. */
+  canToggle: boolean;
+  splitsTitle: string | null;
+  setMode: (m: 'laps' | 'splits') => void;
+}
+
+/**
+ * Device laps, or distance splits from the streams when the session has no useful laps (no
+ * auto-lap) or the user switched to splits. Shared by the chart, the lap bar and the laps table.
+ */
+export function useLapSet(a: ActivityDetail, streams?: ActivityStreams): LapSet {
+  const units = useUnits();
+  const { lapMode, setLapMode } = useActivitySync();
+  const unit = splitUnit(a.sport, units);
+  const device = a.laps.length > 1;
+  const splitsOk = !!unit && canSplit(a, units) && !!streams?.distance;
+  const mode: 'laps' | 'splits' = !device ? (splitsOk ? 'splits' : 'laps') : splitsOk ? lapMode : 'laps';
+  const splits = useMemo(() => (mode === 'splits' && unit && streams ? computeSplits(streams, unit.meters) : []), [mode, unit?.meters, streams]); // eslint-disable-line react-hooks/exhaustive-deps
+  const deviceKinds = useMemo(() => lapKindsOf(a), [a]);
+  const splitKinds = useMemo(() => splits.map(() => 'steady' as const), [splits]);
+  return mode === 'splits'
+    ? { mode, laps: splits, kinds: splitKinds, noun: unit!.noun, title: 'Splits', canToggle: device && splitsOk, splitsTitle: unit!.title, setMode: setLapMode }
+    : { mode, laps: a.laps, kinds: deviceKinds, noun: 'Lap', title: 'Laps', canToggle: device && splitsOk, splitsTitle: unit?.title ?? null, setMode: setLapMode };
+}
+
+const sameSpan = (l: Lap, startSec: number, endSec: number) => Math.abs(l.startSec - startSec) < 1.5 && Math.abs(l.startSec + l.durationSec - endSec) < 1.5;
+
 // ───────────────────────────── streams ─────────────────────────────
 
 export function StreamsSection({ a, streams, loading, error, onRetry }: { a: ActivityDetail; streams?: ActivityStreams; loading: boolean; error: boolean; onRetry: () => void }) {
   const sync = useActivitySync();
   const chartRef = useRef<HTMLDivElement>(null);
   const tracks = useMemo(() => (streams ? tracksFor(a.sport, streams) : []), [streams, a.sport]);
-  const lapKinds = useMemo(() => lapKindsOf(a), [a]);
+  const lapSet = useLapSet(a, streams);
   const zoomToSel = () => {
     const el = chartRef.current?.querySelector('[role="application"]') as HTMLElement | null;
     el?.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true }));
@@ -71,12 +110,13 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
         </div>
       ) : (
         <div className="flex flex-col gap-8">
-          <SelectionPanel a={a} s={streams} onZoom={zoomToSel} />
+          <SelectionPanel a={a} s={streams} lapSet={lapSet} onZoom={zoomToSel} />
           <div ref={chartRef} className="min-w-0">
             <StreamChart
               streams={streams}
-              laps={a.laps.length > 1 ? a.laps : undefined}
-              lapKinds={lapKinds}
+              laps={lapSet.laps.length > 1 ? lapSet.laps : undefined}
+              lapKinds={lapSet.kinds}
+              lapNoun={lapSet.noun}
               lapThreshold={{
                 power: a.sport === 'row' ? a.thresholdsUsed.rowThresholdW : a.thresholdsUsed.ftp,
                 speedMps: a.sport === 'swim' ? a.thresholdsUsed.swimCssMps : a.sport === 'run' ? a.thresholdsUsed.runThresholdMps : undefined,
@@ -88,7 +128,7 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
               selection={sync.hover ?? sync.selection}
               onSelect={(x) => {
                 // a lap picked on the chart's lap ribbon reads as that lap everywhere (table, panel)
-                const lap = x ? a.laps.find((l) => Math.abs(l.startSec - x.startSec) < 1.5 && Math.abs(l.startSec + l.durationSec - x.endSec) < 1.5) : undefined;
+                const lap = x ? lapSet.laps.find((l) => sameSpan(l, x.startSec, x.endSec)) : undefined;
                 sync.select(x, lap ? lap.index : null);
               }}
               trackHeight={68}
@@ -100,7 +140,7 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
   );
 }
 
-function SelectionPanel({ a, s, onZoom }: { a: ActivityDetail; s: ActivityStreams; onZoom: () => void }) {
+function SelectionPanel({ a, s, lapSet, onZoom }: { a: ActivityDetail; s: ActivityStreams; lapSet: LapSet; onZoom: () => void }) {
   const units = useUnits();
   const { selection: sel, select, selectedLap } = useActivitySync();
   const end = s.t[s.t.length - 1]! ;
@@ -125,6 +165,7 @@ function SelectionPanel({ a, s, onZoom }: { a: ActivityDetail; s: ActivityStream
         : [{ label: 'Max speed', value: st.maxSpeed * (imperial ? 2.23694 : 3.6), format: (n: number) => formatNumber(n, 1), unit: imperial ? 'mph' : 'km/h' }]
       : []),
     ...(st.avgPower != null ? [{ label: 'Avg power', value: st.avgPower, format: w, unit: 'W' }] : []),
+    ...(st.avgPower != null && a.thresholdsUsed.weightKg ? [{ label: 'Avg W/kg', value: st.avgPower / a.thresholdsUsed.weightKg, format: (n: number) => formatNumber(n, 2), unit: 'W/kg' }] : []),
     ...(st.weightedPower != null && a.sport === 'bike' ? [{ label: 'Weighted power', value: st.weightedPower, format: w, unit: 'W' }] : []),
     ...(st.maxPower != null ? [{ label: 'Max power', value: st.maxPower, format: w, unit: 'W' }] : []),
     ...(ftp && st.weightedPower != null ? [{ label: 'Intensity', value: st.weightedPower / ftp, format: (n: number) => formatNumber(n, 2), hint: `IF vs FTP ${ftp} W` }] : []),
@@ -143,7 +184,7 @@ function SelectionPanel({ a, s, onZoom }: { a: ActivityDetail; s: ActivityStream
     const hi = Math.min(end, Math.max(startSec, endSec));
     if (hi - lo < 1) return;
     if (lo <= 0.5 && hi >= end - 0.5) return select(null);
-    const lap = a.laps.find((l) => Math.abs(l.startSec - lo) < 1.5 && Math.abs(l.startSec + l.durationSec - hi) < 1.5);
+    const lap = lapSet.laps.find((l) => sameSpan(l, lo, hi));
     select({ startSec: lo, endSec: hi }, lap ? lap.index : null);
   };
   const from = sel?.startSec ?? 0;
@@ -154,7 +195,7 @@ function SelectionPanel({ a, s, onZoom }: { a: ActivityDetail; s: ActivityStream
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.span key={sel ? `sel-${selectedLap}` : 'all'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: tween('fast', 'in') }} transition={spring.smooth} className={cn('min-w-[6.5rem] text-body-sm', sel ? 'font-medium text-fg-1' : 'text-fg-3')}>
-              {sel ? (selectedLap != null ? `Lap ${selectedLap + 1}` : 'Selection') : 'Whole activity'}
+              {sel ? (selectedLap != null ? `${lapSet.noun} ${selectedLap + 1}` : 'Selection') : 'Whole activity'}
             </motion.span>
           </AnimatePresence>
           <div role="group" aria-label="Range" className="flex items-center gap-1.5">
@@ -342,7 +383,67 @@ export const lapsTitle = (a: ActivityDetail) => (a.strengthSets?.length ? 'Sets'
 export function LapsSection({ a }: { a: ActivityDetail }) {
   if (a.strengthSets?.length) return <StrengthSection a={a} />;
   if (a.sport === 'swim' && a.subSport !== 'open_water' && a.laps.some((l) => l.lengths !== undefined)) return <SwimSection a={a} />;
-  return <LapTable a={a} />;
+  return <LapTableSection a={a} />;
+}
+
+function LapTableSection({ a }: { a: ActivityDetail }) {
+  const sq = useStreams(a.id, a.hasStreams);
+  const set = useLapSet(a, sq.data);
+  if (set.laps.length < 2) return null;
+  return <LapTable a={a} set={set} />;
+}
+
+/**
+ * One summary row over `laps`: totals (time, distance, elevation, calories, strokes) or, with
+ * `mean`, per-lap averages of those; rates are time-weighted, maxima are maxima. Weighted power
+ * is not additive, so it is left out.
+ */
+function summarize(laps: Lap[], mean: boolean): Lap {
+  const T = laps.reduce((t, l) => t + l.durationSec, 0) || 1;
+  const n = laps.length || 1;
+  const sum = (f: (l: Lap) => number | undefined) => (laps.some((l) => f(l) != null) ? laps.reduce((t, l) => t + (f(l) ?? 0), 0) : undefined);
+  const tw = (f: (l: Lap) => number | undefined) => {
+    let v = 0;
+    let w = 0;
+    for (const l of laps) {
+      const x = f(l);
+      if (x == null) continue;
+      v += x * l.durationSec;
+      w += l.durationSec;
+    }
+    return w ? v / w : undefined;
+  };
+  const max = (f: (l: Lap) => number | undefined) => {
+    const xs = laps.map(f).filter((x): x is number => x != null);
+    return xs.length ? Math.max(...xs) : undefined;
+  };
+  const per = (x: number | undefined) => (x == null ? undefined : mean ? x / n : x);
+  const int = (x: number | undefined) => (x == null ? undefined : Math.round(x));
+  const dist = sum((l) => l.distanceM);
+  return {
+    index: -1,
+    startSec: laps[0]?.startSec ?? 0,
+    durationSec: mean ? T / n : T,
+    movingSec: per(sum((l) => l.movingSec ?? l.durationSec)),
+    distanceM: per(dist),
+    avgSpeedMps: dist ? dist / T : tw((l) => l.avgSpeedMps),
+    maxSpeedMps: max((l) => l.maxSpeedMps),
+    avgPower: int(tw((l) => l.avgPower)),
+    maxPower: max((l) => l.maxPower),
+    avgHr: int(tw((l) => l.avgHr)),
+    maxHr: max((l) => l.maxHr),
+    avgCadence: int(tw((l) => l.avgCadence)),
+    maxCadence: max((l) => l.maxCadence),
+    elevationGainM: per(sum((l) => l.elevationGainM)),
+    elevationLossM: per(sum((l) => l.elevationLossM)),
+    avgGroundContactMs: tw((l) => l.avgGroundContactMs),
+    avgVerticalOscillationCm: tw((l) => l.avgVerticalOscillationCm),
+    avgVerticalRatioPct: tw((l) => l.avgVerticalRatioPct),
+    avgStrideLengthM: tw((l) => l.avgStrideLengthM),
+    avgTempC: tw((l) => l.avgTempC),
+    calories: per(sum((l) => l.calories)),
+    strokes: per(sum((l) => l.strokes)),
+  };
 }
 
 function useLapRow() {
@@ -393,16 +494,19 @@ function lapKindsOf(a: ActivityDetail): ('work' | 'rest' | 'steady')[] {
   return out;
 }
 
-function LapTable({ a }: { a: ActivityDetail }) {
+function LapTable({ a, set }: { a: ActivityDetail; set: LapSet }) {
   const u = useUnits();
-  const kinds = useMemo(() => lapKindsOf(a), [a]);
+  const kinds = set.kinds;
+  const laps = set.laps;
   const rowProps = useLapRow();
-  const any = (f: (l: Lap) => unknown) => a.laps.some((l) => f(l) != null && f(l) !== 0);
+  const any = (f: (l: Lap) => unknown) => laps.some((l) => f(l) != null && f(l) !== 0);
+  const ftp = a.sport === 'bike' ? a.thresholdsUsed.ftp : a.sport === 'row' ? a.thresholdsUsed.rowThresholdW : undefined;
+  const kg = a.thresholdsUsed.weightKg;
   const pace = PACE_SPORTS.has(a.sport);
   const eu = elevUnit(u);
   const kmish = a.sport !== 'row' && a.sport !== 'swim';
   const cols: Col<Lap>[] = [
-    { key: 'lap', label: 'Lap', align: 'left', sort: (l) => l.index, cell: (l) => <LapName l={l} kind={kinds[l.index] ?? 'steady'} /> },
+    { key: 'lap', label: set.noun, align: 'left', sort: (l) => l.index, cell: (l) => <LapName l={l} kind={kinds[l.index] ?? 'steady'} /> },
     { key: 'time', label: 'Time', sort: (l) => l.durationSec, cell: (l) => formatDuration(l.movingSec && l.movingSec < l.durationSec - 5 ? l.movingSec : l.durationSec, 'hms') },
     ...(any((l) => l.distanceM)
       ? [{ key: 'dist', label: 'Distance', sort: (l: Lap) => l.distanceM, cell: (l: Lap) => (l.distanceM ? (kmish ? `${formatNumber(l.distanceM / (u.system === 'imperial' ? 1609.344 : 1000), 2)} ${u.system === 'imperial' ? 'mi' : 'km'}` : `${formatNumber(l.distanceM, 0)} m`) : dash) } as Col<Lap>]
@@ -413,6 +517,8 @@ function LapTable({ a }: { a: ActivityDetail }) {
     ...(any((l) => l.maxSpeedMps) ? [{ key: 'maxs', label: pace ? (a.sport === 'row' ? 'Best split' : 'Best pace') : 'Max speed', dim: true, sort: (l: Lap) => l.maxSpeedMps, cell: (l: Lap) => paceOrSpeed(l.maxSpeedMps, a.sport, u) } as Col<Lap>] : []),
     ...(any((l) => l.avgPower) ? [{ key: 'pw', label: 'Power', sort: (l: Lap) => l.avgPower, cell: (l: Lap) => (l.avgPower != null ? <>{formatNumber(l.avgPower, 0)}<span className="text-fg-3"> W</span></> : dash) } as Col<Lap>] : []),
     ...(any((l) => l.weightedPower) && a.sport === 'bike' ? [{ key: 'np', label: 'Weighted', sort: (l: Lap) => l.weightedPower, cell: (l: Lap) => (l.weightedPower != null ? <>{formatNumber(l.weightedPower, 0)}<span className="text-fg-3"> W</span></> : dash) } as Col<Lap>] : []),
+    ...(ftp && any((l) => l.weightedPower ?? l.avgPower) ? [{ key: 'if', label: 'IF', sort: (l: Lap) => (l.weightedPower ?? l.avgPower ?? 0) / ftp, cell: (l: Lap) => (l.weightedPower ?? l.avgPower) != null ? formatNumber((l.weightedPower ?? l.avgPower)! / ftp, 2) : dash } as Col<Lap>] : []),
+    ...(kg && any((l) => l.avgPower) ? [{ key: 'wkg', label: 'W/kg', dim: true, sort: (l: Lap) => l.avgPower, cell: (l: Lap) => (l.avgPower != null ? formatNumber(l.avgPower / kg, 2) : dash) } as Col<Lap>] : []),
     ...(any((l) => l.maxPower) ? [{ key: 'maxp', label: 'Max power', dim: true, sort: (l: Lap) => l.maxPower, cell: (l: Lap) => (l.maxPower != null ? <>{formatNumber(l.maxPower, 0)}<span className="text-fg-3"> W</span></> : dash) } as Col<Lap>] : []),
     ...(any((l) => l.avgHr) ? [{ key: 'hr', label: 'Avg HR', sort: (l: Lap) => l.avgHr, cell: (l: Lap) => (l.avgHr != null ? <>{l.avgHr}<span className="text-fg-3"> bpm</span></> : dash) } as Col<Lap>] : []),
     ...(any((l) => l.maxHr) ? [{ key: 'maxhr', label: 'Max HR', dim: true, sort: (l: Lap) => l.maxHr, cell: (l: Lap) => l.maxHr ?? dash } as Col<Lap>] : []),
@@ -429,9 +535,35 @@ function LapTable({ a }: { a: ActivityDetail }) {
     ...(any((l) => l.calories) ? [{ key: 'kcal', label: 'Calories', dim: true, sort: (l: Lap) => l.calories, cell: (l: Lap) => (l.calories != null ? formatNumber(l.calories, 0) : dash) } as Col<Lap>] : []),
     ...(any((l) => l.avgTempC) ? [{ key: 'temp', label: 'Temp', dim: true, sort: (l: Lap) => l.avgTempC, cell: (l: Lap) => (l.avgTempC != null ? `${tempParts(l.avgTempC, u).value}${tempParts(0, u).unit}` : dash) } as Col<Lap>] : []),
   ];
-  const { sorted, sort, setSort } = useSorted(a.laps, cols);
+  const { sorted, sort, setSort } = useSorted(laps, cols);
+  const workLaps = laps.filter((l) => kinds[l.index] === 'work');
+  const footer: { key: string; name: string; lap: Lap }[] = [
+    ...(workLaps.length >= 2 ? [{ key: 'work', name: `Work avg (${workLaps.length})`, lap: summarize(workLaps, true) }] : []),
+    { key: 'total', name: 'Total', lap: summarize(laps, false) },
+  ];
+  const what = set.mode === 'splits' ? 'splits' : 'laps';
   return (
-    <Section stagger={false} id="laps" title="Laps" collapsible={{ key: 'activity.laps' }} collapsedHint={`${a.laps.length} laps`} description={`${a.laps.length} laps. ${kinds.includes('work') ? 'Recoveries are dimmed. ' : ''}Hover a lap to preview it on the chart and map; click to select it.`}>
+    <Section
+      stagger={false}
+      id="laps"
+      title={set.mode === 'splits' && !set.canToggle ? set.splitsTitle ?? 'Splits' : 'Laps'}
+      collapsible={{ key: 'activity.laps' }}
+      collapsedHint={`${laps.length} ${what}`}
+      description={`${laps.length} ${what}${set.mode === 'splits' && !set.canToggle ? ' (no device laps recorded)' : ''}. ${kinds.includes('work') ? 'Recoveries are dimmed. ' : ''}Tap or hover a row to see it on the chart and map.`}
+    >
+      {set.canToggle && (
+        <Segmented
+          size="sm"
+          className="mb-3"
+          aria-label="Laps or splits"
+          value={set.mode}
+          onValueChange={(v) => set.setMode(v as 'laps' | 'splits')}
+          options={[
+            { value: 'laps', label: `Device laps (${a.laps.length})` },
+            { value: 'splits', label: set.splitsTitle ?? 'Splits' },
+          ]}
+        />
+      )}
       <TableScroll label="Laps table" maxHeight={520}>
         <table className="w-full min-w-max border-separate border-spacing-0 text-body">
           <thead>
@@ -458,6 +590,17 @@ function LapTable({ a }: { a: ActivityDetail }) {
               );
             })}
           </tbody>
+          <tfoot>
+            {footer.map((f, k) => (
+              <tr key={f.key}>
+                {cols.map((c, i) => (
+                  <td key={c.key} className={cn(td, 'bg-canvas text-fg-2', k === 0 && 'border-t border-line-2', c.align === 'left' ? 'text-left' : 'text-right', i === 0 && cn(stickyCol, 'pr-6 font-medium text-fg-1'))}>
+                    {i === 0 ? f.name : c.key === 'np' ? dash : c.cell(f.lap)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tfoot>
         </table>
       </TableScroll>
     </Section>
