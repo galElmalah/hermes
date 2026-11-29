@@ -2,6 +2,7 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { ReactNode } from 'react';
+import { cn } from '@/lib/cn';
 import { spring, tween } from '@/motion/tokens';
 import { links } from '@/shell/links';
 import { Button, ButtonLink, IconButton } from '@/ui/Button';
@@ -48,10 +49,13 @@ export function NewButton({ date: fixed }: { date?: string }) {
   );
 }
 
-/** Title that rolls vertically when the visible month changes. */
-export function RollingTitle({ text, dir }: { text: ReactNode; dir: number }) {
+/**
+ * Title that rolls vertically when the visible month changes. `short` replaces `text` on phones,
+ * where the bar leaves too little room for "November 2026".
+ */
+export function RollingTitle({ text, short, dir }: { text: ReactNode; short?: ReactNode; dir: number }) {
   return (
-    <span className="relative inline-flex h-[1.625rem] min-w-[11ch] overflow-hidden align-bottom">
+    <span className={cn('relative inline-flex h-[1.625rem] shrink-0 overflow-hidden align-bottom', short ? 'min-w-[8ch] sm:min-w-[11ch]' : 'min-w-[11ch]')}>
       <AnimatePresence mode="popLayout" initial={false} custom={dir}>
         <motion.span
           key={String(text)}
@@ -62,7 +66,14 @@ export function RollingTitle({ text, dir }: { text: ReactNode; dir: number }) {
           transition={spring.snappy}
           className="whitespace-nowrap"
         >
-          {text}
+          {short ? (
+            <>
+              <span className="max-sm:hidden">{text}</span>
+              <span className="sm:hidden">{short}</span>
+            </>
+          ) : (
+            text
+          )}
         </motion.span>
       </AnimatePresence>
     </span>
