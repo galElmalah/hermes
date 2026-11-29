@@ -30,7 +30,7 @@ export function cardMenu(card: CalendarCard, date: LocalDate, a: CardActions): M
       },
     );
   }
-  items.push({ type: 'separator' }, { label: card.model.isKey ? 'Unmark key' : 'Mark key', icon: <Star />, kbd: 'k', onSelect: () => a.toggleKey(card), checked: card.model.isKey });
+  items.push({ type: 'separator' }, { label: card.model.isKey ? 'Unmark key' : 'Mark key', icon: <Star />, kbd: 'k', onSelect: () => a.toggleKey(card), checked: card.model.isKey, toggle: true });
   items.push({
     type: 'submenu',
     label: 'Set intensity',
