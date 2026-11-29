@@ -100,7 +100,8 @@ describe('ingest', () => {
     const res = await api(`/activities/${activityId}/export.gpx`);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('application/gpx+xml');
-    expect(res.headers.get('content-disposition')).toContain(`${activityId}.gpx`);
+    // named by date and title ("2026-11-12 Morning Ride.gpx"), filesystem-safe
+    expect(res.headers.get('content-disposition')).toMatch(/^attachment; filename="\d{4}-\d{2}-\d{2} [\w .()-]+\.gpx"$/);
     const gpx = await res.text();
     expect(gpx).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>\n<gpx version="1.1"/);
     expect(gpx).toContain('xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v2"');
