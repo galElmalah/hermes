@@ -6,7 +6,7 @@ import { INTENSITY_META, SPORT_META, type ActivityDetail, type IntensityClass, t
 import { rpeLoad } from '@cadence/core/metrics';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftRight, ArrowRight, Download, FileDown, Info, MapPin, MoreHorizontal, RotateCcw, SearchX, Trash2, TriangleAlert, Unlink, Upload as UploadIcon, Watch, PencilLine } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Download, FileDown, Info, MapPin, MoreHorizontal, RotateCcw, Route as RouteIcon, SearchX, Trash2, TriangleAlert, Unlink, Upload as UploadIcon, Watch, PencilLine } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -169,7 +169,7 @@ function ActivityBody({ a }: { a: ActivityDetail }) {
           titleText={a.title}
           title={<InlineEdit className="[&>button]:!w-auto" variant="title" value={a.title} onSave={(t) => set({ title: t })} aria-label="Activity title" />}
           meta={<HeaderMeta a={a} set={set} />}
-          actions={<ActionsMenu a={a} set={set} />}
+          actions={<ActionsMenu a={a} set={set} gps={streams ? hasRoute(streams) : a.hasStreams && a.facts?.startLat != null} />}
         />
       }
     >
@@ -298,7 +298,7 @@ function HeroStat({ s, hasPrev }: { s: Stat; hasPrev: boolean }) {
 
 const SPORT_CHOICES: Sport[] = ['bike', 'run', 'swim', 'row', 'strength', 'hike', 'walk', 'yoga', 'ski', 'other'];
 
-function ActionsMenu({ a, set }: { a: ActivityDetail; set: Setter }) {
+function ActionsMenu({ a, set, gps }: { a: ActivityDetail; set: Setter; gps: boolean }) {
   const del = useDeleteActivity();
   const restore = useRestoreActivity();
   const navigate = useNavigate();
@@ -316,6 +316,7 @@ function ActionsMenu({ a, set }: { a: ActivityDetail; set: Setter }) {
   const items: MenuEntry[] = [
     ...(a.previousSimilar ? [{ label: 'Compare…', icon: <ArrowLeftRight />, onSelect: () => navigate(links.activityCompare(a.id, [a.previousSimilar!.id])) }] : []),
     ...(a.hasStreams ? [{ label: 'Export CSV', icon: <FileDown />, onSelect: () => download('export.csv') }] : []),
+    ...(gps ? [{ label: 'Export GPX', icon: <RouteIcon />, onSelect: () => download('export.gpx') }] : []),
     ...(a.source !== 'manual' ? [{ label: 'Download original FIT', icon: <Download />, onSelect: () => download('original') }] : []),
     ...(w
       ? [

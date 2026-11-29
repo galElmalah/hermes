@@ -138,7 +138,7 @@ Module ownership and cross-module function signatures: `apps/web/worker/CONTRACT
 | search | `GET search?q` → workouts, activities, templates, dates (command palette) |
 | settings | `GET/PATCH settings` · `GET/POST thresholds` · `DELETE thresholds/:id` · `GET zones?date` (computed zone tables per sport) |
 | garmin | `GET garmin/status` · `POST garmin/connect {apiKey?, tokensJson?}` · `DELETE garmin/connect` · `POST garmin/sync` · `POST garmin/backfill {months}` · `POST/DELETE garmin/push/:workoutId` · `GET sync/log` |
-| data | `GET export/json` · `GET activities/:id/export.csv` |
+| data | `GET export/json` · `GET activities/:id/export.csv` · `GET activities/:id/export.gpx` (GPX 1.1, Garmin TrackPointExtension v2 + power; 404 `no_route` without GPS) |
 | demo | `POST demo/seed` · `POST demo/reset` (only when `DEMO_MODE=1`) |
 
 ## Toolchain (verified in this sandbox — see docs/research/cloudflare.md)
