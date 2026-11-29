@@ -37,14 +37,35 @@ export function isExcused(planned: Pick<PlannedWorkout, 'date' | 'status'>, mark
   return planned.status === 'skipped' || markers.some((m) => EXCUSING_MARKERS.includes(m.type) && markerCovers(m, planned.date));
 }
 
-/** First metric of the precedence list available on the plan (and on the activity, when given). */
+/** Activity load sources computed on the same model as a structured plan's planned load. */
+const COMPARABLE_LOAD_SOURCES: ReadonlySet<Activity['loadSource']> = new Set(['power', 'pace', 'swim_pace']);
+
+/**
+ * Can planned and actual load be compared? Only when the planned load comes from step targets
+ * (a structure) and the actual load from the same kind of model (power / pace / swim pace). An
+ * unstructured plan's load is a guess from its intensity class, and an HR / RPE / duration /
+ * device load is on another scale: a yoga hour done as planned can read "10 of 32".
+ */
+export function loadComparable(planned: Pick<PlannedWorkout, 'structure'>, activity?: Pick<Activity, 'loadSource'>): boolean {
+  if (!planned.structure?.steps.length) return false;
+  return !activity || COMPARABLE_LOAD_SOURCES.has(activity.loadSource);
+}
+
+/**
+ * First metric of the precedence list available on the plan (and on the activity, when given).
+ * Load is skipped while another metric is available and the two loads are not comparable
+ * (see loadComparable); it is still used when it is the only planned value.
+ */
 export function chooseMetric(planned: PlannedWorkout, activity?: Activity, order: readonly ComplianceMetric[] = DEFAULT_METRIC_ORDER): ComplianceMetric | undefined {
-  for (const m of order) {
-    if (m === 'load' && (planned.plannedLoad ?? 0) > 0 && (!activity || activity.load > 0)) return m;
-    if (m === 'duration' && (planned.plannedDurationSec ?? 0) > 0) return m;
-    if (m === 'distance' && (planned.plannedDistanceM ?? 0) > 0 && (!activity || activity.distanceM !== undefined)) return m;
-  }
-  return undefined;
+  const pick = (allowLoad: boolean): ComplianceMetric | undefined => {
+    for (const m of order) {
+      if (m === 'load' && allowLoad && (planned.plannedLoad ?? 0) > 0 && (!activity || activity.load > 0)) return m;
+      if (m === 'duration' && (planned.plannedDurationSec ?? 0) > 0) return m;
+      if (m === 'distance' && (planned.plannedDistanceM ?? 0) > 0 && (!activity || activity.distanceM !== undefined)) return m;
+    }
+    return undefined;
+  };
+  return (loadComparable(planned, activity) ? undefined : pick(false)) ?? pick(true);
 }
 
 /** Actual value of a metric (duration = moving time when recorded, else elapsed). */
@@ -62,7 +83,8 @@ function plannedOf(metric: ComplianceMetric, p: PlannedWorkout): number {
 
 /**
  * Compliance of a planned workout (§3.6.3).
- *  - Paired: metric = load (plan > 0 and activity has load) → duration → distance;
+ *  - Paired: metric = load (plan > 0, activity has load, and the two loads are comparable — see
+ *    loadComparable) → duration → distance;
  *    ratio = actual ÷ planned rounded to whole %; state by the 80/120 and 50/150 bands.
  *    A paired plan without any planned value is `on_target` with ratio 1.
  *  - Unpaired: skipped or excused by a sick/injured/travel marker → `excused`;

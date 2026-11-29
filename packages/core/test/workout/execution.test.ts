@@ -209,9 +209,11 @@ describe('analyzeExecution — streams alignment', () => {
       expect(s.intensity!.verdict).toBe('over');
       expect(s.intensity!.deltaPaceSec).toBeGreaterThan(15);
       expect(s.intensity!.deltaPaceSec).toBeLessThan(25);
-      expect(s.deviation).toMatch(/^\d+ s\/km faster than target$/);
+      expect(s.deviation).toMatch(/^4:4\d\/km vs 5:00\/km \(\d+ s\/km fast\)$/);
     }
-    expect(r.summary).toMatch(/^Hit 0 of 5 reps; reps ran \d+(–\d+)? s\/km fast$/);
+    expect(r.summary).toMatch(/^All 5 reps fast: 4:4\d(–4:4\d)?\/km vs 5:00\/km$/);
+    expect(r.subScores).toMatchObject({ completion: 100, volume: 100 });
+    expect(r.subScores!.intensity).toBeLessThan(80);
     expect(r.score).toBeLessThan(80);
     expect(r.state).toBe('partial_long');
   });
@@ -220,8 +222,8 @@ describe('analyzeExecution — streams alignment', () => {
     const r = run(blocksFor({ rep: 1000 / 320 })); // 5:20/km
     const reps = r.steps.filter((s) => s.role === 'active');
     expect(reps.every((s) => s.verdict === 'under')).toBe(true);
-    expect(reps[0].deviation).toMatch(/s\/km slower than target/);
-    expect(r.summary).toMatch(/reps ran .* slow/);
+    expect(reps[0].deviation).toMatch(/^5:2\d\/km vs 5:00\/km \(\d+ s\/km slow\)$/);
+    expect(r.summary).toMatch(/^All 5 reps slow: 5:2\d(–5:2\d)?\/km vs 5:00\/km$/);
     expect(['partial_short', 'off_short']).toContain(r.state);
   });
 
@@ -233,9 +235,12 @@ describe('analyzeExecution — streams alignment', () => {
     expect(rep3.actual).toBeNull();
     expect(rep3.score).toBe(0);
     for (const k of [1, 2, 4, 5]) expect(r.steps.find((s) => s.label === `Rep ${k} of 5`)!.verdict).toBe('on_target');
-    expect(r.summary.startsWith('Did 4 of 5 reps')).toBe(true);
-    expect(r.score).toBeLessThan(90);
-    expect(r.score).toBeGreaterThan(60);
+    expect(r.summary).toBe('Did 4 of 5 reps (skipped rep 3)');
+    // A skipped key rep costs more than its share of the plan.
+    expect(r.score).toBeLessThan(85);
+    expect(r.score).toBeGreaterThan(65);
+    expect(r.subScores!.completion).toBeLessThan(85);
+    expect(r.subScores!.intensity).toBe(100);
   });
 
   it('cut short after rep 3: the rest is skipped, the session reads short', () => {
@@ -245,7 +250,7 @@ describe('analyzeExecution — streams alignment', () => {
     expect(byLabel('Rep 4 of 5').verdict).toBe('skipped');
     expect(byLabel('Rep 5 of 5').verdict).toBe('skipped');
     expect(byLabel('Cool-down').verdict).toBe('skipped');
-    expect(r.summary).toBe('Did 3 of 5 reps; skipped the cool-down');
+    expect(r.summary).toBe('Did 3 of 5 reps (stopped after rep 3); skipped the cool-down');
     expect(['partial_short', 'off_short']).toContain(r.state);
   });
 
@@ -257,10 +262,10 @@ describe('analyzeExecution — streams alignment', () => {
     const wu = r.steps.find((s) => s.role === 'warmup')!;
     expect(wu.duration!.verdict).toBe('long');
     expect(wu.verdict).toBe('over');
-    expect(wu.deviation).toMatch(/long$/);
+    expect(wu.deviation).toMatch(/^1[45]:\d\d of 10:00$/);
     expect(r.steps.filter((s) => s.role === 'active').every((s) => s.verdict === 'on_target')).toBe(true);
-    expect(r.summary).toBe('Hit all 5 reps; warm-up ran long');
-    expect(r.score).toBeGreaterThan(85);
+    expect(r.summary).toMatch(/^Hit all 5 reps; warm-up ran long \(1[45]:\d\d of 10:00\)$/);
+    expect(r.score).toBeGreaterThan(90); // a long warm-up costs little
   });
 
   it('late start and a pause mid-rep do not shift the alignment', () => {
@@ -313,7 +318,7 @@ describe('analyzeExecution — laps', () => {
     expect(r.confidence).toBe('high');
     expect(r.note).toBe("Laps match the plan's 12 steps");
     expect(r.steps.find((s) => s.label === 'Rep 2 of 5')!.verdict).toBe('over');
-    expect(r.summary).toBe('Hit 4 of 5 reps');
+    expect(r.summary).toBe('Hit 4 of 5 reps; rep 2 fast: 4:45/km vs 5:00/km');
   });
 
   it('no streams: laps that match still give per-step numbers (no time-in-target)', () => {
@@ -384,7 +389,7 @@ describe('analyzeExecution — other plans', () => {
     const blocks = blocksFor({ rep: 1000 / 280 });
     const a = activity({ id: 'act', localDate: '2026-11-23', durationSec: 3300, movingSec: 3300, load: 92 });
     const r = analyzeExecution({ workout: w, activity: a, streams: record(blocks), thresholds: TH, units: 'imperial', compliance: computeCompliance(w, a, { today: '2026-11-24' }) });
-    expect(r.steps.find((s) => s.role === 'active')!.deviation).toMatch(/s\/mi faster than target$/);
+    expect(r.steps.find((s) => s.role === 'active')!.deviation).toMatch(/^7:3\d\/mi vs 8:03\/mi \(\d+ s\/mi fast\)$/);
     expect(r.steps.find((s) => s.role === 'active')!.planned!.target!.text).toBe('8:03/mi');
   });
 });

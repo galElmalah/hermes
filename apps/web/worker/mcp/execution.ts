@@ -15,6 +15,7 @@ export function executionAnalysis(source: { execution?: ExecutionAnalysis }, spo
   if (!x) return undefined;
   return clean({
     score: round(x.score),
+    subScores: x.subScores,
     state: x.state,
     summary: x.summary,
     method: x.method,
@@ -28,6 +29,7 @@ export function executionAnalysis(source: { execution?: ExecutionAnalysis }, spo
         label: s.label,
         verdict: s.verdict,
         score: round(s.score),
+        subScores: s.subScores,
         deviation: s.deviation,
         target: s.planned?.target?.text ?? s.planned?.targetText ?? undefined,
         plannedDurationSec: round(s.planned?.durationSec),

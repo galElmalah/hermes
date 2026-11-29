@@ -305,10 +305,16 @@ export const ExecutionStep = z.object({
     })
     .nullable(),
   verdict: ExecutionVerdict,
-  /** Plain signed deviation: "12 s/km faster than target · ended 0:40 early". Null when on target. */
+  /** Plain deviation with the actual values: "4:48/km vs 5:00/km (12 s/km fast) · 3:20 of 4:00". Null when on target. */
   deviation: z.string().nullable(),
-  /** 0–100 for planned steps (skipped = 0); null for extras. */
+  /** 0–100 for planned steps (skipped = 0); null for extras. score = intensity × volume / 100. */
   score: z.number().nullable(),
+  /**
+   * The step score's two parts, 0–100 (added in version 2; absent for skipped and extra steps):
+   * intensity = fit to the target band (null without a measurable target or data), volume = fit to
+   * the planned time or distance (null for lap-button steps).
+   */
+  subScores: z.object({ intensity: z.number().nullable(), volume: z.number().nullable() }).optional(),
 });
 export type ExecutionStep = z.infer<typeof ExecutionStep>;
 
@@ -333,8 +339,23 @@ export const ExecutionAnalysis = z.object({
   score: z.number(),
   /** Coarse state for chips (same vocabulary as Compliance.state). */
   state: ComplianceState,
-  /** One plain line: "Hit 4 of 5 reps; reps ran 6–10 s/km fast; cut the cool-down short". */
+  /** One plain line: "Hit 3 of 5 reps; reps 4–5 faded: 5:12–5:18/km vs 5:00/km; cut the cool-down short (4:10 of 10:00)". */
   summary: z.string(),
+  /**
+   * What the score is made of, 0–100 (added in version 2; absent when there was nothing planned):
+   * completion = weighted share of the planned steps done (a skipped key step counts 1.5×),
+   * intensity = how well the done steps hit their targets, volume = how well they hit their planned
+   * time / distance; score ≈ completion × intensity × volume. Session analyses: completion = the
+   * totals score, intensity = share of the planned hard work found in the recording at its
+   * target (null when not judged), volume = null.
+   */
+  subScores: z
+    .object({
+      completion: z.number(),
+      intensity: z.number().nullable(),
+      volume: z.number().nullable(),
+    })
+    .optional(),
   counts: z.object({
     planned: z.number().int(),
     onTarget: z.number().int(),
