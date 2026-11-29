@@ -16,7 +16,9 @@ import { formatDayShort, formatDuration, formatNumber, monthShort, paceParts } f
 import { useUnits } from '@/lib/units';
 import { links } from '@/shell/links';
 import { detailQuery, streamsKey } from './data';
-import { SPORT_TEXT } from './fmt';
+import { elevUnit, elevValue, SPORT_TEXT } from './fmt';
+
+const MILE = 1609.344;
 
 const route = getRouteApi('/_app/activities/$id/compare');
 const PACE = new Set<Sport>(['run', 'swim', 'row', 'walk', 'hike']);
@@ -180,8 +182,20 @@ function Overlay({ acts, streams }: { acts: (ActivityDetail | undefined)[]; stre
   const w = size.width;
   const sx = scaleLinear().domain([0, xMax]).range([PADL, Math.max(PADL + 10, w - 8)]);
   const sy = scaleLinear().domain(metric === 'power' ? [0, hi * 1.08] : [lo * 0.95, hi * 1.04]).range([H - PADB, 8]).nice();
-  const fmtY = (v: number) => (metric === 'speed' ? (pace ? paceParts(v, base.sport, units).value : formatNumber(v * 3.6, 0)) : formatNumber(v, 0));
-  const unit = metric === 'power' ? 'W' : metric === 'hr' ? 'bpm' : pace ? paceParts(1, base.sport, units).unit : 'km/h';
+  const imperial = units.system === 'imperial';
+  const distK = imperial ? MILE : 1000;
+  const fmtY = (v: number) => (metric === 'speed' ? (pace ? paceParts(v, base.sport, units).value : formatNumber(v * (imperial ? 2.23694 : 3.6), 0)) : formatNumber(v, 0));
+  const unit = metric === 'power' ? 'W' : metric === 'hr' ? 'bpm' : pace ? paceParts(1, base.sport, units).unit : imperial ? 'mph' : 'km/h';
+  // x ticks on whole minutes (time) or round distances, not d3's nice seconds
+  const xTicks = (() => {
+    const n = Math.max(2, Math.floor(w / 110));
+    const raw = xMax / n;
+    const steps = axis === 'time' ? [60, 120, 300, 600, 900, 1200, 1800, 3600, 7200] : [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50].map((k) => k * distK);
+    const step = steps.find((x) => x >= raw) ?? steps[steps.length - 1]!;
+    const out: number[] = [];
+    for (let t = 0; t <= xMax + 1e-6; t += step) out.push(t);
+    return { out, step };
+  })();
   const ruleRef = useRef<SVGLineElement>(null);
   const readRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const atRef = useRef<HTMLSpanElement>(null);
@@ -192,7 +206,7 @@ function Overlay({ acts, streams }: { acts: (ActivityDetail | undefined)[]; stre
     ruleRef.current?.setAttribute('x1', String(px));
     ruleRef.current?.setAttribute('x2', String(px));
     ruleRef.current?.setAttribute('opacity', '1');
-    if (atRef.current) atRef.current.textContent = axis === 'time' ? formatDuration(xv, 'hms') : `${formatNumber(xv / 1000, 2)} km`;
+    if (atRef.current) atRef.current.textContent = axis === 'time' ? formatDuration(xv, 'hms') : `${formatNumber(xv / distK, 2)} ${imperial ? 'mi' : 'km'}`;
     series.forEach((s, i) => {
       const el = readRefs.current[i];
       if (!el) return;
@@ -264,8 +278,10 @@ function Overlay({ acts, streams }: { acts: (ActivityDetail | undefined)[]; stre
                   <text x={PADL - 8} y={sy(t)} dy="0.32em" textAnchor="end" className="fill-fg-3 text-label font-normal">{fmtY(t)}</text>
                 </g>
               ))}
-              {sx.ticks(Math.max(2, Math.floor(w / 110))).map((t) => (
-                <text key={t} x={sx(t)} y={H - 4} textAnchor="middle" className="fill-fg-3 text-label font-normal">{axis === 'time' ? formatDuration(t, 'clock') : `${formatNumber(t / 1000, 0)}`}</text>
+              {xTicks.out.map((t) => (
+                <text key={t} x={sx(t)} y={H - 4} textAnchor={t === 0 ? 'start' : 'middle'} className="fill-fg-3 text-label font-normal">
+                  {axis === 'time' ? formatDuration(t, 'clock') : formatNumber(t / distK, xTicks.step < distK ? 1 : 0)}
+                </text>
               ))}
               {[...series].reverse().map((s, ri) => {
                 const i = series.length - 1 - ri;
@@ -297,10 +313,11 @@ function DeltaTable({ acts }: { acts: ActivityDetail[] }) {
   const units = useUnits();
   const base = acts[0];
   const pace = PACE.has(base.sport);
+  const imperial = units.system === 'imperial';
   type Row = { label: string; get: (a: Activity) => number | undefined | null; fmt: (v: number) => string; unit?: string; lowerBetter?: boolean };
   const all: Row[] = [
     { label: 'Duration', get: (a) => a.movingSec || a.durationSec, fmt: (v) => formatDuration(v, 'hms') },
-    { label: 'Distance', get: (a) => a.distanceM, fmt: (v) => formatNumber(v / 1000, 2), unit: 'km' },
+    { label: 'Distance', get: (a) => a.distanceM, fmt: (v) => formatNumber(v / (imperial ? MILE : 1000), 2), unit: imperial ? 'mi' : 'km' },
     { label: 'Load', get: (a) => a.load, fmt: (v) => formatNumber(v, 0) },
     { label: 'Intensity', get: (a) => a.intensityFactor, fmt: (v) => v.toFixed(2) },
     { label: 'Weighted Power', get: (a) => a.weightedPower, fmt: (v) => formatNumber(v, 0), unit: 'W' },
@@ -309,25 +326,25 @@ function DeltaTable({ acts }: { acts: ActivityDetail[] }) {
     { label: 'Avg HR', get: (a) => a.avgHr, fmt: (v) => formatNumber(v, 0), unit: 'bpm', lowerBetter: true },
     { label: 'Efficiency', get: (a) => a.efficiency, fmt: (v) => v.toFixed(base.sport === 'bike' ? 2 : 3) },
     { label: 'Decoupling', get: (a) => a.decouplingPct, fmt: (v) => formatNumber(v, 1), unit: '%', lowerBetter: true },
-    { label: 'Elevation', get: (a) => a.elevationGainM, fmt: (v) => formatNumber(v, 0), unit: 'm' },
+    { label: 'Elevation', get: (a) => a.elevationGainM, fmt: (v) => formatNumber(elevValue(v, units), 0), unit: elevUnit(units) },
   ];
   const rows = all.filter((r) => acts.some((a) => r.get(a) != null));
   const other = acts[1];
   const bars = other
     ? rows
         .filter((r) => ['Duration', 'Load', 'Avg power', 'Pace', 'Split', 'Avg HR'].includes(r.label) && r.get(base) != null && r.get(other) != null)
-        .map((r) => ({ label: r.label, current: r.get(base)!, previous: r.get(other)!, format: r.fmt, unit: r.unit, accent: false }))
+        .map((r) => ({ label: r.label, current: r.get(other)!, previous: r.get(base)!, format: r.fmt, unit: r.unit, accent: false }))
     : [];
   return (
     <Section title="Side by side" description="Deltas are against the first activity.">
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-          <table className="w-full min-w-[520px] border-separate border-spacing-0">
+          <table className={cn('w-full border-separate border-spacing-0', acts.length > 2 ? 'min-w-[520px]' : 'sm:min-w-[520px]')}>
             <thead>
               <tr>
                 <th className="h-9 border-b border-line-1 pr-4 text-left text-label font-medium text-fg-3">Metric</th>
                 {acts.map((a, i) => (
-                  <th key={a.id} className="h-9 border-b border-line-1 px-4 text-right text-label font-medium text-fg-3 last:pr-0">
+                  <th key={a.id} className="h-9 border-b border-line-1 px-2 text-right text-label font-medium text-fg-3 last:pr-0 sm:px-4">
                     <span className="inline-flex items-center gap-1.5">
                       <svg width="14" height="6" aria-hidden><line x1="0" y1="3" x2="14" y2="3" style={{ stroke: STROKES[i].c }} strokeWidth={STROKES[i].w} strokeDasharray={STROKES[i].dash} /></svg>
                       {formatDayShort(a.localDate)} {monthShort(a.localDate)}
@@ -339,17 +356,17 @@ function DeltaTable({ acts }: { acts: ActivityDetail[] }) {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.label} className="transition-colors duration-(--dur-fast) hover:bg-surface-2">
-                  <td className="h-11 border-b border-line-1 pr-4 text-body text-fg-2">{r.label}</td>
+                  <td className="h-11 border-b border-line-1 pr-2 text-body text-fg-2 sm:pr-4">{r.label}</td>
                   {acts.map((a, i) => {
                     const v = r.get(a);
                     const b = r.get(base);
                     const d = i > 0 && v != null && b != null && b !== 0 ? v / b - 1 : null;
                     return (
-                      <td key={a.id} className="h-11 border-b border-line-1 px-4 text-right text-body text-fg-1 last:pr-0">
+                      <td key={a.id} className="h-11 border-b border-line-1 px-2 py-1.5 text-right text-body text-fg-1 tabular-nums last:pr-0 sm:px-4">
                         {v == null ? <span className="text-fg-4">—</span> : r.fmt(v)}
                         {v != null && r.unit && <span className="text-fg-3"> {r.unit}</span>}
                         {d != null && (
-                          <span className={cn('ml-2 inline-flex items-center text-body-sm', Math.abs(d) < 0.01 ? 'text-fg-3' : d > 0 ? 'font-medium text-fg-1' : 'text-fg-2')}>
+                          <span className={cn('ml-2 inline-flex items-center text-body-sm max-sm:ml-0 max-sm:flex max-sm:justify-end', Math.abs(d) < 0.01 ? 'text-fg-3' : d > 0 ? 'font-medium text-fg-1' : 'text-fg-2')}>
                             {Math.abs(d) < 0.01 ? <ArrowRight className="size-3" /> : d > 0 ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
                             {Math.abs(d) < 0.01 ? '±0%' : `${d > 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100)}%`}
                           </span>
@@ -364,7 +381,7 @@ function DeltaTable({ acts }: { acts: ActivityDetail[] }) {
         </div>
         {other && bars.length > 0 && (
           <div>
-            <CompareBars items={bars} currentLabel={formatDayShort(base.localDate)} previousLabel={formatDayShort(other.localDate)} />
+            <CompareBars items={bars} currentLabel={formatDayShort(other.localDate)} previousLabel={formatDayShort(base.localDate)} />
           </div>
         )}
       </div>
