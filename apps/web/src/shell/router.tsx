@@ -186,6 +186,7 @@ const settingsIndexRoute = createRoute({
 const settingsProfileRoute = createRoute({ getParentRoute: () => settingsRoute, path: '/profile', component: lazyRouteComponent(settings, 'SettingsProfilePage') });
 const settingsZonesRoute = createRoute({ getParentRoute: () => settingsRoute, path: '/zones', component: lazyRouteComponent(settings, 'SettingsZonesPage') });
 const settingsSportsRoute = createRoute({ getParentRoute: () => settingsRoute, path: '/sports', component: lazyRouteComponent(settings, 'SettingsSportsPage') });
+const settingsGearRoute = createRoute({ getParentRoute: () => settingsRoute, path: '/gear', component: lazyRouteComponent(settings, 'SettingsGearPage') });
 const settingsGarminRoute = createRoute({ getParentRoute: () => settingsRoute, path: '/garmin', component: lazyRouteComponent(settings, 'SettingsGarminPage') });
 const settingsSyncRoute = createRoute({ getParentRoute: () => settingsRoute, path: '/sync', validateSearch: syncLogSearch, component: lazyRouteComponent(settings, 'SettingsSyncPage') });
 const settingsAppearanceRoute = createRoute({ getParentRoute: () => settingsRoute, path: '/appearance', component: lazyRouteComponent(settings, 'SettingsAppearancePage') });
@@ -237,6 +238,7 @@ export const routeTree = rootRoute.addChildren([
       settingsProfileRoute,
       settingsZonesRoute,
       settingsSportsRoute,
+      settingsGearRoute,
       settingsGarminRoute,
       settingsSyncRoute,
       settingsAppearanceRoute,

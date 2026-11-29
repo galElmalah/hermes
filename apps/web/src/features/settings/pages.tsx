@@ -6,7 +6,7 @@ import './settings.css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation } from '@tanstack/react-router';
 import type { Threshold } from '@cadence/core/domain';
-import { Bot, Database, Gauge, Keyboard, Layers, LogOut, Monitor, Moon, Palette, RefreshCw, Search, Smartphone, Sun, User, Watch } from 'lucide-react';
+import { Backpack, Bot, Database, Gauge, Keyboard, Layers, LogOut, Monitor, Moon, Palette, RefreshCw, Search, Smartphone, Sun, User, Watch } from 'lucide-react';
 import { LayoutGroup, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, api, call } from '@/lib/api';
@@ -40,6 +40,7 @@ export { SettingsSyncPage } from './sync';
 export { SettingsDataPage } from './data';
 export { SettingsDevicesPage } from './devices';
 export { SettingsAgentsPage } from './agents';
+export { SettingsGearPage } from './gear';
 
 // ───────────────────────────── layout ─────────────────────────────
 
@@ -47,6 +48,7 @@ const NAV = [
   { to: '/settings/profile', label: 'Profile', icon: <User /> },
   { to: '/settings/zones', label: 'Zones & thresholds', icon: <Gauge /> },
   { to: '/settings/sports', label: 'Sports', icon: <Layers /> },
+  { to: '/settings/gear', label: 'Gear', icon: <Backpack /> },
   { to: '/settings/garmin', label: 'Garmin', icon: <Watch /> },
   { to: '/settings/sync', label: 'Sync log', icon: <RefreshCw /> },
   { to: '/settings/devices', label: 'Devices', icon: <Smartphone /> },
@@ -57,7 +59,7 @@ const NAV = [
 ] as const;
 
 /**
- * Below lg the sections wrap onto as many rows as they need, so all ten stay visible and in place
+ * Below lg the sections wrap onto as many rows as they need, so all of them stay visible and in place
  * (a horizontal scroller hid the earlier ones after a tap). From lg it is the left-hand list.
  */
 function SettingsNav() {
