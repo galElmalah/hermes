@@ -48,6 +48,16 @@ describe('detectIntervals', () => {
     expect(detectIntervals(t, v, { threshold: 280 })).toEqual([]);
   });
 
+  it('steady riding around short hard openers is not work', () => {
+    const blocks: [number, number][] = [[900, 170]];
+    for (let i = 0; i < 4; i++) blocks.push([60, 320], [120, 150]);
+    blocks.push([600, 215], [120, 185], [400, 225], [200, 190], [500, 210]);
+    const { t, v } = series(blocks, 0.04);
+    const work = detectIntervals(t, v, { threshold: 280 }).filter((x) => x.kind === 'work');
+    expect(work).toHaveLength(4);
+    for (const w of work) expect(w.mean).toBeGreaterThan(280);
+  });
+
   it('returns nothing for a steady ride', () => {
     const { t, v } = series([[3600, 200]], 0.1);
     expect(detectIntervals(t, v, { threshold: 280 })).toEqual([]);

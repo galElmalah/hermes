@@ -364,7 +364,8 @@ export const activitiesRoutes = new Hono<AppEnv>()
     if (!s?.lat?.some(finite) || !s.lng?.some(finite)) throw new ApiError(404, 'no_route', 'This activity has no GPS track to export');
     return c.body(gpxOf(a, s), 200, {
       'content-type': 'application/gpx+xml; charset=utf-8',
-      'content-disposition': `attachment; filename="${id}.gpx"`,
+      // "2026-11-12 Cruise intervals 4x8.gpx": date + title, filesystem-safe
+      'content-disposition': `attachment; filename="${`${a.localDate} ${a.title}`.replace(/[^\w .()-]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || id}.gpx"`,
     });
   })
   .get('/activities/:id/original', async (c) => {

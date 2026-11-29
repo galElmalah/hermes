@@ -38,7 +38,7 @@ export function ChartSegmented<V extends string>({ value, options, onChange, ari
               const sib = (e.currentTarget.parentElement?.children[(i + d + options.length) % options.length] as HTMLElement | undefined);
               sib?.focus();
             }}
-            className={`relative z-0 rounded-[8px] px-2.5 text-label transition-colors duration-(--dur-fast) ${size === 'xs' ? 'h-6' : 'h-7'} ${on ? 'text-fg-1' : 'text-fg-2 hover:text-fg-1'}`}
+            className={`relative z-0 rounded-[8px] px-2.5 text-label transition-colors duration-(--dur-fast) ${size === 'xs' ? 'h-6 max-sm:h-9 max-sm:px-3' : 'h-7 max-sm:h-9'} ${on ? 'text-fg-1' : 'text-fg-2 hover:text-fg-1'}`}
           >
             {on && <motion.span layoutId={`seg-${id}`} transition={spring.snappy} className="absolute inset-0 -z-10 rounded-[8px] bg-surface-active" />}
             {o.label}

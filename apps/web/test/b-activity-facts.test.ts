@@ -82,6 +82,16 @@ describe('activity facts', () => {
     expect(d.swimLengths!.filter((l) => !l.isRest).every((l) => l.durationSec > 0)).toBe(true);
     expect(d.facts?.avgStrokesPerLength).toBeGreaterThan(3);
     expect(d.facts?.avgDistancePerStrokeM).toBeGreaterThan(0.5);
+    // best efforts come from the lengths: shorter efforts are never slower per 100 m than longer ones
+    const efforts = [...(d.peaks.efforts ?? [])].sort((x, y) => x.distanceM - y.distanceM);
+    expect(efforts.length).toBeGreaterThan(1);
+    for (let i = 1; i < efforts.length; i++) {
+      const pace = (e: { distanceM: number; timeSec: number }) => e.timeSec / e.distanceM;
+      expect(pace(efforts[i - 1]!)).toBeLessThanOrEqual(pace(efforts[i]!) + 1e-9);
+    }
+    // and start where a swum length starts
+    const starts = new Set(d.swimLengths!.map((l) => l.startSec));
+    for (const e of efforts) if (e.startSec !== undefined) expect(starts.has(e.startSec)).toBe(true);
   });
 
   it('a manual entry has no facts at all (nothing is invented)', async () => {

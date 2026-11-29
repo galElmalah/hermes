@@ -133,7 +133,8 @@ function ActivityBody({ a }: { a: ActivityDetail }) {
     ...(a.hasStreams ? [{ id: 'charts' as const, label: 'Charts' }] : []),
     ...(laps ? [{ id: 'laps' as const, label: lapsTitle(a) === 'Laps' ? (a.laps.length > 1 ? 'Laps' : 'Splits') : lapsTitle(a) }] : []),
     ...(zones ? [{ id: 'zones' as const, label: 'Zones' }] : []),
-    ...(hasPeaks(a) ? [{ id: 'peaks' as const, label: 'Peaks' }] : []),
+    // same name as the section: power sports show Peaks, runs / swims Best efforts
+    ...(hasPeaks(a) ? [{ id: 'peaks' as const, label: (a.sport === 'bike' || a.sport === 'row') && a.peaks.power?.length ? 'Peaks' : a.peaks.efforts?.length ? 'Best efforts' : 'Peaks' }] : []),
     ...(a.plannedWorkout ? [] : [{ id: 'plan' as const, label: 'Plan' }]),
     { id: 'notes', label: 'Notes' },
   ];

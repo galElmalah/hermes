@@ -127,6 +127,12 @@ export function detectIntervals(t: readonly number[], v: readonly (number | null
   const cut = opts.threshold ? Math.max((opts.thresholdFraction ?? 0.75) * opts.threshold, 1.12 * q25) : 1.1 * med;
   const dur = (p: Piece) => t[Math.min(n - 1, p.b - 1)]! - t[p.a]! + 1;
   const isWork = pieces.map((p) => p.mean >= cut && dur(p) >= minWork);
+  // work is relative to the session's real efforts: blocks well below the hardest ones (steady
+  // riding around a few 1′ openers) are not intervals
+  const top = Math.max(0, ...pieces.filter((_, k) => isWork[k]).map((p) => p.mean));
+  pieces.forEach((p, k) => {
+    if (isWork[k] && p.mean < 0.8 * top) isWork[k] = false;
+  });
   // merge adjacent pieces of the same class
   const merged: { a: number; b: number; work: boolean }[] = [];
   pieces.forEach((p, k) => {

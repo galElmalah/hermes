@@ -217,7 +217,7 @@ function Overlay({ acts, streams }: { acts: (ActivityDetail | undefined)[]; stre
   };
   const onLeave = () => {
     ruleRef.current?.setAttribute('opacity', '0');
-    if (atRef.current) atRef.current.textContent = 'move over the chart';
+    if (atRef.current) atRef.current.textContent = (matchMedia('(pointer: coarse)').matches ? 'touch the chart' : 'move over the chart');
     series.forEach((s, i) => {
       const el = readRefs.current[i];
       if (el && s) {
@@ -248,7 +248,7 @@ function Overlay({ acts, streams }: { acts: (ActivityDetail | undefined)[]; stre
         <div className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-2">
           <div className="flex flex-col">
             <span className="text-body-sm text-fg-3">Cursor</span>
-            <span ref={atRef} className="text-body text-fg-2">move over the chart</span>
+            <span ref={atRef} className="text-body text-fg-2">{typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 'touch the chart' : 'move over the chart'}</span>
           </div>
           {acts.map((a, i) =>
             a ? (

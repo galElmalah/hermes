@@ -6,7 +6,7 @@ import { addDays } from '@cadence/core/time';
 import { Link } from '@tanstack/react-router';
 import { ArrowRight, Link2 } from 'lucide-react';
 import { CompareBars, type CompareItem } from '@/charts';
-import { Button, ButtonLink, ComplianceBar, ComplianceGlyph, complianceLabel, ExecutionSummary, ExecutionTotals, openSection, Popover, Section, SportGlyph, StepByStep, toast } from '@/ui';
+import { Button, ButtonLink, ComplianceBar, ComplianceGlyph, complianceLabel, ExecutionSummary, ExecutionTotals, Popover, Section, SportGlyph, StepByStep, toast } from '@/ui';
 import { cn } from '@/lib/cn';
 import { distanceParts, formatDayShort, formatDuration, formatNumber } from '@/lib/format';
 import { paceBasis, useUnits } from '@/lib/units';
@@ -60,10 +60,7 @@ function PlanVsActual({ a }: { a: ActivityDetail }) {
               onSelectStep={
                 a.hasStreams
                   ? (st) => {
-                      if (!st.actual) return;
-                      sync.select({ startSec: st.actual.startSec, endSec: st.actual.endSec });
-                      openSection('charts');
-                      window.setTimeout(() => document.getElementById('charts')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+                      if (st.actual) sync.showOnChart({ startSec: st.actual.startSec, endSec: st.actual.endSec });
                     }
                   : undefined
               }

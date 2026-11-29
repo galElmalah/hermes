@@ -12,7 +12,7 @@
  *    written on creation; the title is overwritten only while it still equals the previously
  *    ingested upstream title (`upstream_title`), so a rename by the athlete survives syncs.
  */
-import type { ActivityFacts, ActivityStreams, IntensityClass, Lap, LocalDate, Sport, StrengthSet, SubSport, ThresholdSnapshot, ZoneTime } from '@cadence/core/domain';
+import type { ActivityFacts, ActivityStreams, IntensityClass, Lap, LocalDate, Sport, StrengthSet, SubSport, SwimLength as PoolLength, ThresholdSnapshot, ZoneTime } from '@cadence/core/domain';
 import { SPORT_META } from '@cadence/core/domain';
 import {
   bestEfforts,
@@ -142,6 +142,9 @@ export function prepareStored(stored: ActivityStreams, sport: Sport, subSport?: 
 
 export interface AnalyzeInput {
   sport: Sport;
+  /** Pool swims: every length (best efforts come from these, not from laps). */
+  swimLengths?: PoolLength[];
+  poolLengthM?: number;
   subSport?: SubSport;
   stored: ActivityStreams | null;
   durationSec: number;
@@ -174,7 +177,27 @@ function present(x: Float64Array | undefined): x is Float64Array {
   return false;
 }
 
-function reducedPeaks(prep: PreparedStreams, sport: Sport, subSport: SubSport | undefined, laps: Lap[]): ActivityMetrics['peaks'] {
+/**
+ * Pool-swim best efforts from the lengths (any run of consecutive swum lengths), so a 200 m best
+ * isn't limited to laps that happen to add up to 200 m. Falls back to laps without lengths.
+ */
+function poolEfforts(laps: Lap[], lengths: PoolLength[] | undefined, poolM: number | undefined) {
+  if (!lengths?.length || !poolM) return laps.length ? swimBestEfforts(laps) : [];
+  const swum = lengths.map((l) => ({ distanceM: l.isRest ? 0 : poolM, durationSec: l.durationSec, isRest: l.isRest }));
+  // swimBestEfforts assumes back-to-back lengths for its start times: map them back to the real ones
+  const cum: number[] = [];
+  let acc = 0;
+  for (const l of swum) {
+    cum.push(acc);
+    acc += l.durationSec > 0 ? l.durationSec : 0;
+  }
+  return swimBestEfforts(swum).map((e) => {
+    const i = cum.indexOf(e.startSec ?? -1);
+    return { ...e, timeSec: r(e.timeSec, 1)!, ...(i >= 0 ? { startSec: lengths[i]!.startSec } : {}) };
+  });
+}
+
+function reducedPeaks(prep: PreparedStreams, sport: Sport, subSport: SubSport | undefined, laps: Lap[], lengths?: PoolLength[], poolM?: number): ActivityMetrics['peaks'] {
   const el = prep.elapsed;
   const peaks: ActivityMetrics['peaks'] = {};
   const round = (pts: { durationSec: number; value: number; startSec?: number }[], dp: number) =>
@@ -189,7 +212,7 @@ function reducedPeaks(prep: PreparedStreams, sport: Sport, subSport: SubSport | 
     const targets = legs ? RUN_EFFORT_DISTANCES : sport === 'row' ? ROW_EFFORT_DISTANCES : sport === 'swim' && !laps.length ? SWIM_EFFORT_DISTANCES : null;
     if (targets) peaks.efforts = bestEfforts(el.distance!, targets).map((e) => ({ ...e, timeSec: r(e.timeSec, 1)! }));
   }
-  if (sport === 'swim' && laps.length) peaks.efforts = swimBestEfforts(laps);
+  if (sport === 'swim' && (laps.length || lengths?.length)) peaks.efforts = poolEfforts(laps, lengths, poolM);
   for (const k of Object.keys(peaks) as Array<keyof typeof peaks>) if (!peaks[k]?.length) delete peaks[k];
   return peaks;
 }
@@ -252,7 +275,7 @@ export function analyzeActivity(input: AnalyzeInput): { columns: Record<string, 
     },
   });
   const hasStreams = !!prep && prep.movingSec > 0;
-  const peaks = hasStreams ? reducedPeaks(prep!, sport, subSport, input.laps) : sport === 'swim' && input.laps.length ? { efforts: swimBestEfforts(input.laps) } : {};
+  const peaks = hasStreams ? reducedPeaks(prep!, sport, subSport, input.laps, input.swimLengths, input.poolLengthM) : sport === 'swim' && (input.laps.length || input.swimLengths?.length) ? { efforts: poolEfforts(input.laps, input.swimLengths, input.poolLengthM) } : {};
   const zones: Record<string, unknown> = { ...metrics.zones };
   if (!zones.hr) {
     const z = zonesFromSeconds(input.hrTimeInZoneSec);
@@ -481,6 +504,8 @@ export const ingestActivity: IngestActivity = async (env, input) => {
   const { columns } = analyzeActivity({
     sport,
     subSport,
+    swimLengths: swimLengths as PoolLength[] | undefined,
+    poolLengthM: pick(s.poolLengthM, fs.poolLengthM),
     stored,
     durationSec,
     movingSec: pick(s.movingSec, fs.movingSec),
@@ -616,6 +641,8 @@ interface RecomputeRow {
   laps: string;
   strength_sets: string | null;
   zones: string;
+  swim_lengths: string | null;
+  pool_length_m: number | null;
 }
 
 const nn = (v: number | null): number | undefined => (v === null ? undefined : v);
@@ -630,6 +657,8 @@ export async function recomputeOne(env: Env, row: RecomputeRow, ctx?: { sex?: An
   const secs = (z: ZoneTime[] | undefined) => (z && z.every((x) => x.low === null && x.high === null) ? z.map((x) => x.seconds) : undefined);
   const { columns } = analyzeActivity({
     sport: row.sport,
+    swimLengths: parseJson<PoolLength[] | undefined>(row.swim_lengths, undefined),
+    poolLengthM: nn(row.pool_length_m),
     subSport: row.sub_sport ?? undefined,
     stored,
     durationSec: row.duration_sec,
@@ -658,7 +687,7 @@ export async function recomputeOne(env: Env, row: RecomputeRow, ctx?: { sex?: An
 
 export const RECOMPUTE_COLS = `id, local_date, sport, sub_sport, duration_sec, moving_sec, distance_m, elevation_gain_m, avg_hr, max_hr,
   avg_power, weighted_power, max_power, avg_speed_mps, avg_cadence, rpe, load_manual, intensity_override, has_streams, laps,
-  strength_sets, zones`;
+  strength_sets, zones, swim_lengths, pool_length_m`;
 
 /** Persist recomputed columns for one activity (single statement). */
 export function recomputeStmt(db: D1Database, id: string, columns: Record<string, unknown>): D1PreparedStatement {

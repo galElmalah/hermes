@@ -243,6 +243,8 @@ function StepTip({ s, sport, centerPct, touch, onShow }: { s: ExecutionStep; spo
   const units = useUnits();
   const ref = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState<number | null>(null);
+  // touch prefers above the finger, but not under the sticky header / section nav
+  const [below, setBelow] = useState(!touch);
   useLayoutEffect(() => {
     const el = ref.current;
     const parent = el?.parentElement;
@@ -250,7 +252,11 @@ function StepTip({ s, sport, centerPct, touch, onShow }: { s: ExecutionStep; spo
     const pw = parent.clientWidth;
     const w = el.offsetWidth;
     setLeft(Math.max(0, Math.min(pw - w, (centerPct / 100) * pw - w / 2)));
-  }, [centerPct, s]);
+    if (touch) {
+      const stickyBottom = document.querySelector('nav[aria-label="Sections"]')?.getBoundingClientRect().bottom ?? 0;
+      setBelow(parent.getBoundingClientRect().top - el.offsetHeight - 8 < stickyBottom);
+    }
+  }, [centerPct, s, touch]);
   const sp = sport ?? 'run';
   const planned = s.planned ? [amountText(s, sp, units, 'planned'), s.planned.targetText].filter(Boolean).join(' @ ') : null;
   const actual = s.actual ? [amountText(s, sp, units, 'actual'), metricValue(s, sp, units)].filter(Boolean).join(' · ') : null;
@@ -261,7 +267,7 @@ function StepTip({ s, sport, centerPct, touch, onShow }: { s: ExecutionStep; spo
       aria-live="polite"
       data-step-tip
       // touch: above the finger; mouse: below the strip (clear of the sticky page header)
-      className={cn('pointer-events-none absolute z-(--z-popover) flex max-w-[min(22rem,100%)] flex-col gap-0.5 rounded-md bg-surface-3 px-2.5 py-1.5 text-body-sm', touch ? 'bottom-full mb-1' : 'top-full mt-1')}
+      className={cn('pointer-events-none absolute z-(--z-popover) flex max-w-[min(22rem,100%)] flex-col gap-0.5 rounded-md bg-surface-3 px-2.5 py-1.5 text-body-sm', below ? 'top-full mt-1' : 'bottom-full mb-1')}
       style={{ left: left ?? 0, visibility: left == null ? 'hidden' : 'visible', width: 'max-content' }}
     >
       <span className="flex items-center gap-2">

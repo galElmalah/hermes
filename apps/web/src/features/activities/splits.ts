@@ -78,8 +78,8 @@ export function computeSplits(s: ActivityStreams, meters: number): Lap[] {
   }
   const last = t.length - 1;
   const lastD = d.reduce<number>((m, v) => (v != null && v > m ? v : m), 0);
-  // keep a trailing partial split when it is at least 10 % of a split
-  if (cuts[cuts.length - 1]! < last && lastD - (cuts.length - 1) * meters >= meters * 0.1) cuts.push(last);
+  // keep the trailing partial split (so the splits add up to the activity); skip only a few metres
+  if (cuts[cuts.length - 1]! < last && lastD - (cuts.length - 1) * meters >= 20) cuts.push(last);
   const out: Lap[] = [];
   for (let k = 0; k + 1 < cuts.length; k++) {
     const a = t[cuts[k]!]!;

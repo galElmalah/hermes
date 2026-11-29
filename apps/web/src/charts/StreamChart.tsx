@@ -79,6 +79,9 @@ export interface StreamChartProps {
   tracksStorageKey?: string;
   /** run / swim / row / walk / hike show speed as pace. */
   sport?: Sport;
+  /** Averages for the selection (whole activity without one) to show in the readout while no
+   *  point is inspected — e.g. the page's summary figures, so the readout and the page agree. */
+  averages?: Partial<Record<StreamTrack, number | null>>;
   /** Critical-power model: enables the W′ balance track ('wbal'). */
   cpModel?: { cp: number; wPrime: number } | null;
   /** Display units (default metric). */
@@ -861,6 +864,8 @@ function StreamInner({
   zoomedRef.current = zoomed;
   const selRef = useRef(selection);
   selRef.current = selection;
+  const averagesRef = useRef(p.averages);
+  averagesRef.current = p.averages;
   /** Lap (position in `laps`) under the pointer in the ribbon — drawn by the overlay, detailed by the tip. */
   const lapHoverRef = useRef<number | null>(null);
   const [lapTip, setLapTip] = useState<number | null>(null);
@@ -994,6 +999,11 @@ function StreamInner({
       for (const tr of tracks) {
         const el = readouts[tr.key];
         if (!el) continue;
+        const given = averagesRef.current?.[tr.key];
+        if (given != null) {
+          el.textContent = tr.fmt(given);
+          continue;
+        }
         let sum = 0;
         let cnt = 0;
         for (let i = ia; i < ib; i++) {
@@ -1096,7 +1106,7 @@ function StreamInner({
   }, [requestDraw, drawMain, tk]);
   useEffect(() => {
     requestOverlay();
-  }, [selection, requestOverlay]);
+  }, [selection, requestOverlay, p.averages]);
   useEffect(() => {
     const u0 = v0.on('change', requestDraw);
     const u1 = v1.on('change', requestDraw);
@@ -1129,13 +1139,28 @@ function StreamInner({
     const b = v1.get();
     return a + ((Math.max(GUTTER, Math.min(GUTTER + plotW, px)) - GUTTER) / plotW) * (b - a);
   };
+  /** Stop inspecting a point (touch has no hover-out): the readout returns to the range averages. */
+  const clearCursor = useCallback(() => {
+    ptr.current = null;
+    cursor.set(Number.NaN);
+  }, [cursor]);
   const commitSel = useCallback(
     (s: StreamSelection | null) => {
       setSelS(s);
       onSelect?.(s);
+      clearCursor();
     },
-    [onSelect],
+    [onSelect, clearCursor],
   );
+  // touch: a tap outside the chart ends the inspection
+  useEffect(() => {
+    const off = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || surfRef.current?.contains(e.target as Node)) return;
+      if (Number.isFinite(cursor.get())) clearCursor();
+    };
+    document.addEventListener('pointerdown', off, true);
+    return () => document.removeEventListener('pointerdown', off, true);
+  }, [cursor, clearCursor]);
   const lapAtPx = (px: number) => (ribbonH ? lapAt(xToSec(pxToX(px))) : -1);
   const lapSpan = (l: Lap): StreamSelection => ({ startSec: l.startSec, endSec: l.startSec + l.durationSec });
   const isLapSelected = (l: Lap) => {
@@ -1456,7 +1481,7 @@ function StreamInner({
                 aria-pressed={showTargets}
                 title="Planned targets as bands on the chart"
                 onClick={() => setShowTargets((v) => !v)}
-                className={`h-6 rounded-md px-2.5 text-label transition-colors duration-(--dur-fast) ${showTargets ? 'bg-surface-active text-fg-1' : 'bg-surface-2 text-fg-2 hover:text-fg-1'}`}
+                className={`h-6 rounded-md px-2.5 text-label transition-colors duration-(--dur-fast) max-sm:h-9 max-sm:px-3 ${showTargets ? 'bg-surface-active text-fg-1' : 'bg-surface-2 text-fg-2 hover:text-fg-1'}`}
               >
                 Plan
               </button>
@@ -1467,19 +1492,19 @@ function StreamInner({
                 title="Shade each track by training zone"
                 aria-pressed={zoneShading}
                 onClick={() => setZonesS((z) => !z)}
-                className={`h-6 rounded-md px-2.5 text-label transition-colors duration-(--dur-fast) ${zoneShading ? 'bg-surface-active text-fg-1' : 'bg-surface-2 text-fg-2 hover:text-fg-1'}`}
+                className={`h-6 rounded-md px-2.5 text-label transition-colors duration-(--dur-fast) max-sm:h-9 max-sm:px-3 ${zoneShading ? 'bg-surface-active text-fg-1' : 'bg-surface-2 text-fg-2 hover:text-fg-1'}`}
               >
                 Zones
               </button>
             )}
           </div>
           <div className="flex items-center gap-2">
-            <span className="hidden text-label text-fg-3 lg:inline">Drag to select · ⌘ scroll to zoom</span>
+            <span className="hidden text-label text-fg-3 lg:inline">Drag to select · {typeof navigator !== 'undefined' && /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘' : 'Ctrl'} scroll to zoom</span>
             <button
               type="button"
               onClick={resetZoom}
               disabled={!zoomed}
-              className={`${zoomed ? '' : 'max-sm:hidden '}h-6 rounded-md px-2.5 text-label text-fg-2 transition-colors duration-(--dur-fast) enabled:hover:bg-surface-2 enabled:hover:text-fg-1 disabled:opacity-40`}
+              className={`${zoomed ? '' : 'max-sm:hidden '}h-6 max-sm:h-9 rounded-md px-2.5 text-label text-fg-2 transition-colors duration-(--dur-fast) enabled:hover:bg-surface-2 enabled:hover:text-fg-1 disabled:opacity-40`}
             >
               Reset zoom
             </button>
@@ -1494,7 +1519,7 @@ function StreamInner({
             Average · whole activity
           </span>
         </div>
-        <div className={cn(width < 640 ? 'grid gap-x-3' : 'contents')} style={width < 640 ? { gridTemplateColumns: `repeat(${tracks.length}, minmax(0, 1fr))` } : undefined}>
+        <div className={cn(width < 640 ? 'grid gap-x-3' : 'contents')} style={width < 640 ? { gridTemplateColumns: `repeat(${Math.min(3, tracks.length)}, minmax(0, 1fr))`, rowGap: 6 } : undefined}>
           {tracks.map((tr) => (
             <div key={tr.key} className="flex min-w-0 flex-col gap-0.5">
               <span className="flex items-center gap-1.5 truncate text-label text-fg-3">
@@ -1566,7 +1591,7 @@ function StreamInner({
             maxWidth={width}
           />
         )}
-        {selection && selStats && (
+        {selection && selStats && width >= 640 && (
           <div ref={chipRef} className="absolute left-0 z-(--z-popover) flex items-center gap-2 rounded-md bg-surface-3 py-1 pl-3 pr-1 opacity-0" style={{ top: ribbonH + 6, visibility: lapTip != null || selLapIdx >= 0 ? 'hidden' : undefined }} onPointerDown={(e) => e.stopPropagation()}>
             <span className="num whitespace-nowrap text-label text-fg-1">
               {fmtHMS(selStats.durationSec)}
@@ -1613,7 +1638,7 @@ function TrackPicker({ available, hidden, onChange }: { available: StreamTrack[]
         aria-expanded={open}
         aria-haspopup="true"
         onClick={() => setOpen((o) => !o)}
-        className="flex h-6 items-center gap-1 rounded-md bg-surface-2 px-2.5 text-label text-fg-2 transition-colors duration-(--dur-fast) hover:text-fg-1"
+        className="flex h-6 items-center gap-1 rounded-md bg-surface-2 px-2.5 text-label text-fg-2 transition-colors duration-(--dur-fast) hover:text-fg-1 max-sm:h-9 max-sm:px-3"
       >
         Tracks <span className="text-fg-3 tabular-nums">{shown}</span>
         <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden className={cn('transition-transform', open && 'rotate-180')}>
@@ -1657,7 +1682,7 @@ const LAP_KIND_LABEL: Record<LapKind, string | null> = { work: 'Work', rest: 'Ea
 function lapFigures(lap: Lap, U: StreamUnits): { v: string; u?: string }[] {
   return [
     { v: fmtHMS(lap.durationSec) },
-    ...(lap.distanceM ? [U.distUnit === 'km' && lap.distanceM < 1000 ? { v: fmtNum(lap.distanceM), u: 'm' } : { v: fmtDistU(lap.distanceM, U, 2), u: U.distUnit }] : []),
+    ...(lap.distanceM ? [U.paceUnit === '/100m' || U.paceUnit === '/500m' ? { v: fmtNum(lap.distanceM), u: 'm' } : { v: fmtDistU(lap.distanceM, U, 2), u: U.distUnit }] : []),
     ...(lap.avgSpeedMps ? [fmtSpeedU(lap.avgSpeedMps, U)] : []),
     ...(lap.avgPower != null ? [{ v: fmtNum(lap.avgPower), u: lap.maxPower != null ? `W (max ${fmtNum(lap.maxPower)})` : 'W' }] : []),
     ...(lap.avgHr != null ? [{ v: fmtNum(lap.avgHr), u: lap.maxHr != null ? `bpm (max ${fmtNum(lap.maxHr)})` : 'bpm' }] : []),
