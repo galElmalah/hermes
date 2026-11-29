@@ -36,15 +36,17 @@ const PACE_SPORTS = new Set<Sport>(['run', 'swim', 'row', 'walk', 'hike']);
 
 function tracksFor(sport: Sport, s: ActivityStreams): StreamTrack[] {
   const has = (k: keyof ActivityStreams) => !!s[k]?.some((v) => v != null);
-  const order: StreamTrack[] =
+  const order: Exclude<StreamTrack, 'wbal'>[] =
     sport === 'bike' ? ['power', 'hr', 'speed', 'cadence', 'altitude']
     : sport === 'row' ? ['power', 'speed', 'hr', 'cadence']
     : sport === 'swim' ? ['speed', 'hr', 'cadence']
     : sport === 'run' ? ['speed', 'hr', 'power', 'cadence', 'altitude']
     : sport === 'strength' || sport === 'yoga' ? ['hr']
     : ['hr', 'speed', 'altitude', 'cadence'];
-  // grade and temperature are offered too, hidden until switched on under "Tracks"
-  return [...order, 'grade' as const, 'temp' as const].filter((k) => has(k));
+  // grade, temperature (and W′ balance for rides) are offered too, hidden until switched on under "Tracks"
+  const out: StreamTrack[] = [...order.filter((k) => has(k)), ...(['grade', 'temp'] as const).filter((k) => has(k))];
+  if (sport === 'bike' && has('power')) out.push('wbal');
+  return out;
 }
 
 // ───────────────────────────── laps or splits ─────────────────────────────
@@ -102,6 +104,10 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
   const chartRef = useRef<HTMLDivElement>(null);
   const tracks = useMemo(() => (streams ? tracksFor(a.sport, streams) : []), [streams, a.sport]);
   const lapSet = useLapSet(a, streams);
+  // the athlete's CP / W′ (fitted over 90-day bests) for the W′ balance track
+  const peaks = usePeaks(a.sport, a.sport === 'bike' && a.hasStreams);
+  const cp = peaks.data?.estimate?.criticalPower;
+  const cpModel = useMemo(() => (cp?.valid ? { cp: cp.cp, wPrime: cp.wPrime } : null), [cp?.valid, cp?.cp, cp?.wPrime]);
   // zone upper bounds for the HR and pace tracks (power zones come from FTP in the chart)
   const trackZones = useMemo(() => {
     const ub = (z?: ZoneTime[]) => (z?.length ? z.map((x) => x.high).filter((h): h is number => h != null) : undefined);
@@ -152,7 +158,8 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
               tracks={tracks}
               units={units.system === 'imperial' ? 'imperial' : 'metric'}
               trackZones={trackZones}
-              defaultHiddenTracks={['grade', 'temp']}
+              defaultHiddenTracks={['grade', 'temp', 'wbal']}
+              cpModel={cpModel}
               tracksStorageKey={`hermes.streams.hidden.${a.sport}`}
               sport={a.sport}
               ftp={a.sport === 'bike' ? a.thresholdsUsed.ftp : undefined}

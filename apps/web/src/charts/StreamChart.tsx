@@ -26,7 +26,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { animate, useMotionValue, useReducedMotion, type MotionValue } from 'motion/react';
 import type { ActivityStreams, Lap, Sport } from '@cadence/core';
-import { decoupling as coreDecoupling } from '@cadence/core/metrics';
+import { decoupling as coreDecoupling, wPrimeBalance } from '@cadence/core/metrics';
 import { ChartFrame } from './core/ChartFrame';
 import { ChartSegmented } from './core/controls';
 import { useCanvasTokens, type CanvasTokens, type StreamMetric } from './core/tokens';
@@ -52,7 +52,7 @@ export interface StreamTarget {
   from?: number;
   to?: number;
 }
-export type StreamTrack = 'power' | 'hr' | 'speed' | 'cadence' | 'altitude' | 'grade' | 'temp';
+export type StreamTrack = 'power' | 'hr' | 'speed' | 'cadence' | 'altitude' | 'grade' | 'temp' | 'wbal';
 export interface StreamSelection {
   startSec: number;
   endSec: number;
@@ -79,6 +79,8 @@ export interface StreamChartProps {
   tracksStorageKey?: string;
   /** run / swim / row / walk / hike show speed as pace. */
   sport?: Sport;
+  /** Critical-power model: enables the W′ balance track ('wbal'). */
+  cpModel?: { cp: number; wPrime: number } | null;
   /** Display units (default metric). */
   units?: 'metric' | 'imperial';
   /** Threshold power for zone-density shading of the power track. */
@@ -420,9 +422,12 @@ function StreamInner({
       altitude: streams.altitude ? toF64(streams.altitude) : null,
       grade: streams.grade ? toF64(streams.grade.map((g) => (g == null ? null : g * 100))) : null,
       temp: streams.temp ? toF64(streams.temp) : null,
+      // W′ balance in kJ (Skiba), from power and the athlete's CP model
+      wbal: streams.power && p.cpModel ? Float64Array.from(wPrimeBalance(streams.power, p.cpModel.cp, p.cpModel.wPrime), (j) => j / 1000) : null,
       hasDist: !!streams.distance,
     };
-  }, [streams]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streams, p.cpModel?.cp, p.cpModel?.wPrime]);
 
   /** Tracks with data, in order — the "Tracks" picker lists these. */
   const available = useMemo(() => {
@@ -463,7 +468,7 @@ function StreamInner({
       let finite = 0;
       for (let i = 0; i < raw.length; i += 10) if (raw[i] === raw[i]) finite++;
       if (finite < 3) continue;
-      const y = k === 'altitude' || k === 'temp' ? raw : rollingMeanF64(raw, k === 'grade' ? Math.max(5, smoothing) : smoothing);
+      const y = k === 'altitude' || k === 'temp' || k === 'wbal' ? raw : rollingMeanF64(raw, k === 'grade' ? Math.max(5, smoothing) : smoothing);
       let lo = 0;
       let hi = 1;
       let fmt = (v: number) => fmtNum(v);
@@ -507,6 +512,13 @@ function StreamInner({
         label = 'Grade';
         unit = '%';
         fmt = (v) => fmtNum(v, 1);
+      } else if (k === 'wbal') {
+        const w = (p.cpModel?.wPrime ?? 20000) / 1000;
+        lo = Math.min(0, quantile(raw, 0)) - w * 0.05;
+        hi = w * 1.05;
+        label = 'W′ balance';
+        unit = 'kJ';
+        fmt = (v) => fmtNum(v, 1);
       } else if (k === 'temp') {
         const a = quantile(raw, 0);
         const b = quantile(raw, 1);
@@ -516,7 +528,7 @@ function StreamInner({
         unit = U.tempF ? '°F' : '°C';
         fmt = (v) => fmtNum(U.tempF ? (v * 9) / 5 + 32 : v);
       }
-      const h = k === 'power' ? Math.round(trackHeight * 1.33) : k === 'altitude' ? Math.round(trackHeight * 0.8) : k === 'grade' || k === 'temp' ? Math.round(trackHeight * 0.7) : trackHeight;
+      const h = k === 'power' ? Math.round(trackHeight * 1.33) : k === 'altitude' || k === 'wbal' ? Math.round(trackHeight * 0.8) : k === 'grade' || k === 'temp' ? Math.round(trackHeight * 0.7) : trackHeight;
       // One or two quiet reference values per track (DESIGN_V2: few gridlines).
       let ticks: number[] = [];
       for (const div of [1.6, 2.6, 3.6]) {
@@ -737,7 +749,7 @@ function StreamInner({
         }
         ctx.strokeStyle = tk.metrics[tr.key as StreamMetric] ?? tk.accent;
         ctx.lineWidth = 1.25;
-      } else if (tr.key === 'altitude') {
+      } else if (tr.key === 'altitude' || tr.key === 'wbal') {
         ctx.fillStyle = tk.s2;
         ctx.fill(fillPath);
         ctx.strokeStyle = tk.fg4;
@@ -1576,7 +1588,7 @@ function StreamInner({
   );
 }
 
-const TRACK_LABEL: Record<StreamTrack, string> = { power: 'Power', hr: 'Heart rate', speed: 'Pace / speed', cadence: 'Cadence', altitude: 'Elevation', grade: 'Grade', temp: 'Temperature' };
+const TRACK_LABEL: Record<StreamTrack, string> = { power: 'Power', hr: 'Heart rate', speed: 'Pace / speed', cadence: 'Cadence', altitude: 'Elevation', grade: 'Grade', temp: 'Temperature', wbal: 'W′ balance' };
 
 /** "Tracks ▾": switch any available track on or off (at least one stays on). */
 function TrackPicker({ available, hidden, onChange }: { available: StreamTrack[]; hidden: StreamTrack[]; onChange: (h: StreamTrack[]) => void }) {
