@@ -2,7 +2,7 @@
  * Per-sport summary stats (product.md §5.2), with plain-language explanations and the delta vs
  * the previous similar session. Values are numbers so they can tick; `format` renders them.
  */
-import type { Activity, ActivityDetail, LoadSource, Sport } from '@cadence/core/domain';
+import type { Activity, ActivityDetail, LoadSource, Sport, StrengthSet } from '@cadence/core/domain';
 import { formatDuration, formatNumber } from '@/lib/format';
 import { paceBasis, distanceUnit, type UnitPrefs } from '@/lib/units';
 
@@ -61,6 +61,9 @@ const mmss1 = (s: number) => {
   return `${m}:${(t - m * 60).toFixed(1).padStart(4, '0')}`;
 };
 
+/** Efficiency factor: power-based (bike, row) to 2 decimals, speed-based to 3 — everywhere it is shown. */
+export const fmtEf = (sport: Sport) => (v: number) => v.toFixed(sport === 'bike' || sport === 'row' ? 2 : 3);
+
 export const paceSec = (mps: number | null | undefined, sport: Sport, u: UnitPrefs) => (mps && mps > 0 ? paceBasis(sport, u).meters / mps : null);
 export const fmtPaceSec = (sport: Sport) => (sport === 'row' ? mmss1 : mmss);
 
@@ -76,6 +79,12 @@ function distStat(a: Activity, prev: Activity | undefined, u: UnitPrefs): Stat {
     unit,
   };
 }
+
+const isWarmup = (s: StrengthSet) => s.category === 'WARM_UP' || /^warm[\s-]?up\b/i.test(s.exercise);
+/** Working sets of a strength session: not rest, not the warm-up. Timed sets (Plank 3×45 s) count. */
+export const workingSets = (sets: StrengthSet[] | undefined) => (sets ?? []).filter((s) => !s.isRest && !isWarmup(s));
+/** Distinct exercises among the working sets. */
+export const exerciseCount = (sets: StrengthSet[] | undefined) => new Set(workingSets(sets).map((s) => s.exercise)).size;
 
 /** Moving time when it differs meaningfully, else elapsed. */
 const timeOf = (a: Activity) => (a.movingSec > 0 ? a.movingSec : a.durationSec);
@@ -123,7 +132,7 @@ export function statsFor(a: ActivityDetail, u: UnitPrefs, liveLoad?: number): St
         { key: 'speed', label: 'Speed', value: a.avgSpeedMps ? a.avgSpeedMps * (u.system === 'imperial' ? 2.23694 : 3.6) : null, prev: p?.avgSpeedMps ? p.avgSpeedMps * (u.system === 'imperial' ? 2.23694 : 3.6) : null, format: n1, unit: u.system === 'imperial' ? 'mph' : 'km/h' },
         elev,
         { key: 'vi', label: 'Variability', value: a.variability ?? null, format: n2, tip: TIPS.variability },
-        { key: 'ef', label: 'Efficiency', value: a.efficiency ?? null, prev: p?.efficiency, format: n2, tip: TIPS.efficiency, perf: true },
+        { key: 'ef', label: 'Efficiency', value: a.efficiency ?? null, prev: p?.efficiency, format: fmtEf(sport), tip: TIPS.efficiency, perf: true },
         dec,
       ];
       break;
@@ -141,7 +150,7 @@ export function statsFor(a: ActivityDetail, u: UnitPrefs, liveLoad?: number): St
         { key: 'cad', label: 'Cadence', value: a.avgCadence ?? null, format: n0, unit: 'spm' },
         elev,
         ...(a.avgPower ? [{ key: 'avgP', label: 'Run power', value: a.avgPower, prev: p?.avgPower, format: n0, unit: 'W' } as Stat] : []),
-        { key: 'ef', label: 'Efficiency', value: a.efficiency ?? null, prev: p?.efficiency, format: (v) => v.toFixed(3), tip: TIPS.efficiency, perf: true },
+        { key: 'ef', label: 'Efficiency', value: a.efficiency ?? null, prev: p?.efficiency, format: fmtEf(sport), tip: TIPS.efficiency, perf: true },
         dec,
         { key: 'cal', label: 'Calories', value: a.calories ?? null, format: n0, unit: 'kcal' },
       ];
@@ -176,17 +185,19 @@ export function statsFor(a: ActivityDetail, u: UnitPrefs, liveLoad?: number): St
         { key: 'wkg', label: 'W/kg', value: w && a.avgPower ? a.avgPower / w : null, format: n2, tip: TIPS.wkg },
         avgHr,
         maxHr,
-        { key: 'ef', label: 'Efficiency', value: a.efficiency ?? null, prev: p?.efficiency, format: n2, tip: TIPS.efficiency, perf: true },
+        { key: 'ef', label: 'Efficiency', value: a.efficiency ?? null, prev: p?.efficiency, format: fmtEf(sport), tip: TIPS.efficiency, perf: true },
         dec,
       ];
       break;
     case 'strength': {
-      const exercises = new Set((a.strengthSets ?? []).filter((s) => !s.isRest && s.reps).map((s) => s.exercise)).size;
+      // Value and previous value in the same unit, so the delta is unit-independent.
+      const mass = (kg: number | null | undefined) => (kg != null ? (u.system === 'imperial' ? kg / 0.4536 : kg) : null);
+      const exercises = exerciseCount(a.strengthSets);
       out = [
         dur,
         { key: 'sets', label: 'Sets', value: a.totalSets ?? null, prev: p?.totalSets, format: n0 },
         { key: 'reps', label: 'Reps', value: a.totalReps ?? null, prev: p?.totalReps, format: n0 },
-        { key: 'vol', label: 'Volume', value: a.volumeKg != null ? (u.system === 'imperial' ? a.volumeKg / 0.4536 : a.volumeKg) : null, prev: p?.volumeKg, format: n0, unit: u.system === 'imperial' ? 'lb' : 'kg', perf: true },
+        { key: 'vol', label: 'Volume', value: mass(a.volumeKg), prev: mass(p?.volumeKg), format: n0, unit: u.system === 'imperial' ? 'lb' : 'kg', perf: true },
         load,
         { key: 'ex', label: 'Exercises', value: exercises || null, format: n0 },
         avgHr,
