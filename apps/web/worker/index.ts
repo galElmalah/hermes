@@ -22,6 +22,7 @@ import { demoRoutes } from './routes/demo';
 import { devicesRoutes } from './routes/devices';
 import { mobileRoutes } from './routes/mobile';
 import { weightRoutes } from './routes/weight';
+import { gearRoutes } from './routes/gear';
 // ── MCP server for AI agents (worker/mcp, docs/MCP.md) ──
 import { createMcpApp, isMcpRequest } from './mcp';
 // ── OAuth 2.1 for MCP clients: discovery, registration, consent, token (worker/oauth) ──
@@ -54,7 +55,8 @@ const routes = app
   .route('/', demoRoutes)
   .route('/', devicesRoutes)
   .route('/', mobileRoutes)
-  .route('/', weightRoutes);
+  .route('/', weightRoutes)
+  .route('/', gearRoutes);
 
 export type AppType = typeof routes;
 

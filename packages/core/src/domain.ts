@@ -742,6 +742,86 @@ export const ManualActivityInput = z.object({
 });
 export type ManualActivityInput = z.infer<typeof ManualActivityInput>;
 
+// ───────────────────────────── gear ─────────────────────────────
+
+export const GEAR_KINDS = ['shoes', 'bike', 'other'] as const;
+export const GearKind = z.enum(GEAR_KINDS);
+export type GearKind = z.infer<typeof GearKind>;
+
+/** Shoes, bikes and other kit. Wear (distance, time) is the sum of the activities it was used for. */
+export const Gear = z.object({
+  id: z.string(),
+  name: z.string().min(1).max(80),
+  kind: GearKind,
+  brand: z.string().max(80).optional(),
+  model: z.string().max(80).optional(),
+  /**
+   * New activities of these sports get this item automatically. Shoes and bikes: at most one active
+   * item of the kind per sport (setting it moves the sport off the previous default). Other kit stacks.
+   */
+  defaultSports: z.array(Sport),
+  /** Distance already on the item before Hermes tracked it (m). */
+  startDistanceM: z.number().nonnegative(),
+  /** First day in use; earlier activities never get the item automatically. */
+  startDate: LocalDate.optional(),
+  /** Total distance (m, including startDistanceM) at which the item is due for retirement. */
+  retireAtM: z.number().positive().optional(),
+  retired: z.boolean(),
+  retiredOn: LocalDate.optional(),
+  notes: z.string().max(2000).optional(),
+  createdAt: IsoInstant,
+  updatedAt: IsoInstant,
+});
+export type Gear = z.infer<typeof Gear>;
+
+export const GearTotals = z.object({
+  /** startDistanceM + the distance of every linked (not deleted) activity, m. */
+  distanceM: z.number().nonnegative(),
+  movingSec: z.number().nonnegative(),
+  activityCount: z.number().int().nonnegative(),
+  lastUsed: LocalDate.optional(),
+});
+export type GearTotals = z.infer<typeof GearTotals>;
+
+/** ok · soon (≥ 90 % of retireAtM) · due (distance ≥ retireAtM). Always 'ok' without retireAtM or once retired. */
+export const GEAR_WEAR = ['ok', 'soon', 'due'] as const;
+export const GearWear = z.enum(GEAR_WEAR);
+export type GearWear = z.infer<typeof GearWear>;
+
+export const GearSummary = Gear.extend({ totals: GearTotals, wear: GearWear });
+export type GearSummary = z.infer<typeof GearSummary>;
+
+export const GearInput = z.object({
+  name: Gear.shape.name,
+  kind: GearKind,
+  brand: Gear.shape.brand,
+  model: Gear.shape.model,
+  defaultSports: z.array(Sport).max(SPORTS.length).optional(),
+  startDistanceM: z.number().nonnegative().max(1e8).optional(),
+  startDate: LocalDate.optional(),
+  retireAtM: z.number().positive().max(1e8).optional(),
+  notes: Gear.shape.notes,
+});
+export type GearInput = z.infer<typeof GearInput>;
+
+/** PATCH body: null clears an optional field; `retired: true` stamps retiredOn (today unless given) and drops the defaults. */
+export const GearPatch = z
+  .object({
+    name: Gear.shape.name,
+    kind: GearKind,
+    brand: z.string().max(80).nullable(),
+    model: z.string().max(80).nullable(),
+    defaultSports: z.array(Sport).max(SPORTS.length),
+    startDistanceM: z.number().nonnegative().max(1e8),
+    startDate: LocalDate.nullable(),
+    retireAtM: z.number().positive().max(1e8).nullable(),
+    retired: z.boolean(),
+    retiredOn: LocalDate,
+    notes: z.string().max(2000).nullable(),
+  })
+  .partial();
+export type GearPatch = z.infer<typeof GearPatch>;
+
 // ───────────────────────────── calendar furniture ─────────────────────────────
 
 export const Event = z.object({

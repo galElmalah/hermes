@@ -30,11 +30,13 @@ const BACKUP_TABLES = [
   'wellness_days',
   'activities',
   'workouts',
+  'gear',
+  'activity_gear', // after activities and gear (it references both)
 ] as const;
 type BackupTable = (typeof BACKUP_TABLES)[number];
 
 /** Tables that must be empty before an import (templates/settings are replaced instead). */
-const MUST_BE_EMPTY: BackupTable[] = ['thresholds', 'events', 'phases', 'day_markers', 'day_notes', 'week_notes', 'wellness_days', 'activities', 'workouts'];
+const MUST_BE_EMPTY: BackupTable[] = ['thresholds', 'events', 'phases', 'day_markers', 'day_notes', 'week_notes', 'wellness_days', 'activities', 'workouts', 'gear', 'activity_gear'];
 
 const ORDER_BY: Record<BackupTable, string> = {
   settings: 'id',
@@ -48,6 +50,8 @@ const ORDER_BY: Record<BackupTable, string> = {
   wellness_days: 'date',
   activities: 'started_at, id',
   workouts: 'date, id',
+  gear: 'id',
+  activity_gear: 'activity_id, gear_id',
 };
 
 const Backup = z.object({
