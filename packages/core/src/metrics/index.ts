@@ -19,3 +19,4 @@ export * from './wellness';
 export * from './facts';
 export * from './weight';
 export { roundHalfAway, type NumSeries } from './util';
+export * from './intervals';

@@ -27,10 +27,10 @@ import { cn } from '@/lib/cn';
 import { formatDuration, formatNumber, paceParts, parseDuration, speedParts } from '@/lib/format';
 import { paceBasis, useUnits, type UnitPrefs } from '@/lib/units';
 import { usePeaks, useStreams } from './data';
-import { canSplit, computeSplits, splitUnit } from './splits';
+import { canSplit, computeIntervals, computeSplits, splitUnit } from './splits';
 import { elevUnit, elevValue, tempParts, zoneBg } from './fmt';
 import { fmtPaceSec, paceSec } from './stats';
-import { useActivitySync } from './sync';
+import { useActivitySync, type LapMode } from './sync';
 
 const PACE_SPORTS = new Set<Sport>(['run', 'swim', 'row', 'walk', 'hike']);
 
@@ -51,22 +51,22 @@ function tracksFor(sport: Sport, s: ActivityStreams): StreamTrack[] {
 
 type LapKindT = 'work' | 'rest' | 'steady';
 export interface LapSet {
-  mode: 'laps' | 'splits';
+  mode: LapMode;
   laps: Lap[];
   /** Indexed by `lap.index`. */
   kinds: LapKindT[];
-  /** "Lap", "Km", "Mile" or "Split". */
+  /** "Lap", "Km", "Mile", "Split" or "Interval". */
   noun: string;
-  title: string;
-  /** Both device laps and splits exist: offer the toggle. */
-  canToggle: boolean;
+  /** The views on offer (device laps, distance splits, detected intervals), in toggle order. */
+  options: { value: LapMode; label: string }[];
   splitsTitle: string | null;
-  setMode: (m: 'laps' | 'splits') => void;
+  setMode: (m: LapMode) => void;
 }
 
 /**
- * Device laps, or distance splits from the streams when the session has no useful laps (no
- * auto-lap) or the user switched to splits. Shared by the chart, the lap bar and the laps table.
+ * Device laps, distance splits from the streams, or automatically detected intervals — one set
+ * shared by the chart's lap strip, the lap bar, the range figures and the laps table. Without
+ * device laps the page starts on detected intervals when there are any, else on splits.
  */
 export function useLapSet(a: ActivityDetail, streams?: ActivityStreams): LapSet {
   const units = useUnits();
@@ -74,13 +74,22 @@ export function useLapSet(a: ActivityDetail, streams?: ActivityStreams): LapSet 
   const unit = splitUnit(a.sport, units);
   const device = a.laps.length > 1;
   const splitsOk = !!unit && canSplit(a, units) && !!streams?.distance;
-  const mode: 'laps' | 'splits' = !device ? (splitsOk ? 'splits' : 'laps') : splitsOk ? lapMode : 'laps';
-  const splits = useMemo(() => (mode === 'splits' && unit && streams ? computeSplits(streams, unit.meters) : []), [mode, unit?.meters, streams]); // eslint-disable-line react-hooks/exhaustive-deps
+  const splits = useMemo(() => (splitsOk && unit && streams ? computeSplits(streams, unit.meters) : []), [splitsOk, unit?.meters, streams]); // eslint-disable-line react-hooks/exhaustive-deps
+  const intervals = useMemo(() => (streams ? computeIntervals(a, streams) : { laps: [], kinds: [] }), [a, streams]);
   const deviceKinds = useMemo(() => lapKindsOf(a), [a]);
   const splitKinds = useMemo(() => splits.map(() => 'steady' as const), [splits]);
-  return mode === 'splits'
-    ? { mode, laps: splits, kinds: splitKinds, noun: unit!.noun, title: 'Splits', canToggle: device && splitsOk, splitsTitle: unit!.title, setMode: setLapMode }
-    : { mode, laps: a.laps, kinds: deviceKinds, noun: 'Lap', title: 'Laps', canToggle: device && splitsOk, splitsTitle: unit?.title ?? null, setMode: setLapMode };
+  const nWork = intervals.kinds.filter((k) => k === 'work').length;
+  const options: { value: LapMode; label: string }[] = [
+    ...(device ? [{ value: 'laps' as const, label: `Device laps (${a.laps.length})` }] : []),
+    ...(splits.length > 1 ? [{ value: 'splits' as const, label: unit!.title }] : []),
+    ...(nWork ? [{ value: 'intervals' as const, label: `Intervals (${nWork})` }] : []),
+  ];
+  const fallback: LapMode = device ? 'laps' : nWork ? 'intervals' : 'splits';
+  const mode: LapMode = options.some((o) => o.value === lapMode) && (device || lapMode !== 'laps') ? lapMode : fallback;
+  const base = { options, splitsTitle: unit?.title ?? null, setMode: setLapMode };
+  if (mode === 'intervals') return { ...base, mode, laps: intervals.laps, kinds: intervals.kinds, noun: 'Interval' };
+  if (mode === 'splits') return { ...base, mode, laps: splits, kinds: splitKinds, noun: unit?.noun ?? 'Split' };
+  return { ...base, mode: 'laps', laps: a.laps, kinds: deviceKinds, noun: 'Lap' };
 }
 
 const sameSpan = (l: Lap, startSec: number, endSec: number) => Math.abs(l.startSec - startSec) < 1.5 && Math.abs(l.startSec + l.durationSec - endSec) < 1.5;
@@ -610,28 +619,20 @@ function LapTable({ a, set }: { a: ActivityDetail; set: LapSet }) {
     ...(workLaps.length >= 2 ? [{ key: 'work', name: `Work avg (${workLaps.length})`, lap: summarize(workLaps, true) }] : []),
     { key: 'total', name: 'Total', lap: summarize(laps, false) },
   ];
-  const what = set.mode === 'splits' ? 'splits' : 'laps';
+  const what = set.mode === 'splits' ? 'splits' : set.mode === 'intervals' ? 'intervals' : 'laps';
   return (
     <Section
       stagger={false}
       id="laps"
-      title={set.mode === 'splits' && !set.canToggle ? set.splitsTitle ?? 'Splits' : 'Laps'}
+      title={set.mode === 'laps' || set.options.length > 1 ? 'Laps' : set.mode === 'intervals' ? 'Intervals' : (set.splitsTitle ?? 'Splits')}
       collapsible={{ key: 'activity.laps' }}
       collapsedHint={`${laps.length} ${what}`}
-      description={`${laps.length} ${what}${set.mode === 'splits' && !set.canToggle ? ' (no device laps recorded)' : ''}. ${kinds.includes('work') ? 'Recoveries are dimmed. ' : ''}Tap or hover a row to see it on the chart and map.`}
+      description={`${laps.length} ${what}${set.mode !== 'laps' && !a.laps.length ? ' (no device laps recorded)' : ''}${set.mode === 'intervals' ? ', detected from the recording' : ''}. ${kinds.includes('work') ? 'Recoveries are dimmed. ' : ''}Tap or hover a row to see it on the chart and map.`}
     >
-      {set.canToggle && (
-        <Segmented
-          size="sm"
-          className="mb-3"
-          aria-label="Laps or splits"
-          value={set.mode}
-          onValueChange={(v) => set.setMode(v as 'laps' | 'splits')}
-          options={[
-            { value: 'laps', label: `Device laps (${a.laps.length})` },
-            { value: 'splits', label: set.splitsTitle ?? 'Splits' },
-          ]}
-        />
+      {set.options.length > 1 && (
+        <div className="-mx-4 mb-3 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
+          <Segmented size="sm" aria-label="Laps, splits or intervals" value={set.mode} onValueChange={(v) => set.setMode(v as LapMode)} options={set.options} />
+        </div>
       )}
       <TableScroll label="Laps table" maxHeight={520}>
         <table className="w-full min-w-max border-separate border-spacing-0 text-body">

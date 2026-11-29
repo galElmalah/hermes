@@ -1707,7 +1707,7 @@ function LapBar({ laps, sel, kind, noun, U, touch, onStep, onClear }: { laps: La
   );
   return (
     <div className={cn('mb-1 flex items-center gap-1', touch ? 'min-h-12' : 'min-h-9')} data-lap-bar>
-      <button type="button" className={btn} aria-label={`Previous ${noun === 'Lap' ? 'lap' : 'split'}`} disabled={sel === 0} onClick={() => onStep(-1)}>
+      <button type="button" className={btn} aria-label={`Previous ${noun === 'Lap' ? 'lap' : noun === 'Interval' ? 'interval' : 'split'}`} disabled={sel === 0} onClick={() => onStep(-1)}>
         {chevron('M8.5 3 4.5 7l4 4')}
       </button>
       <div className="min-w-0 flex-1 text-center" aria-live="polite">
@@ -1724,15 +1724,15 @@ function LapBar({ laps, sel, kind, noun, U, touch, onStep, onClear }: { laps: La
           </div>
         ) : (
           <span className="text-body-sm text-fg-3">
-            {laps.length} {noun === 'Lap' ? 'laps' : 'splits'} · {touch ? 'tap or slide along the bars' : 'hover or click a bar · [ ] to step'}
+            {laps.length} {noun === 'Lap' ? 'laps' : noun === 'Interval' ? 'intervals' : 'splits'} · {touch ? 'tap or slide along the bars' : 'hover or click a bar · [ ] to step'}
           </span>
         )}
       </div>
-      <button type="button" className={btn} aria-label={`Next ${noun === 'Lap' ? 'lap' : 'split'}`} disabled={sel === laps.length - 1} onClick={() => onStep(1)}>
+      <button type="button" className={btn} aria-label={`Next ${noun === 'Lap' ? 'lap' : noun === 'Interval' ? 'interval' : 'split'}`} disabled={sel === laps.length - 1} onClick={() => onStep(1)}>
         {chevron('M5.5 3l4 4-4 4')}
       </button>
       {lap && (
-        <button type="button" className={btn} aria-label={`Clear ${noun === 'Lap' ? 'lap' : 'split'} selection`} onClick={onClear}>
+        <button type="button" className={btn} aria-label={`Clear ${noun === 'Lap' ? 'lap' : noun === 'Interval' ? 'interval' : 'split'} selection`} onClick={onClear}>
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
             <path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           </svg>

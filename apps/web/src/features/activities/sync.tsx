@@ -7,6 +7,8 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import type { MotionValue } from 'motion/react';
 import { useStreamCursor, type StreamSelection } from '@/charts';
 
+export type LapMode = 'laps' | 'splits' | 'intervals';
+
 export interface ActivitySync {
   cursor: MotionValue<number>;
   selection: StreamSelection | null;
@@ -16,8 +18,8 @@ export interface ActivitySync {
   select: (s: StreamSelection | null, lap?: number | null) => void;
   setHover: (s: StreamSelection | null) => void;
   /** Device laps or distance splits — shared by the chart's lap strip, the lap bar and the table. */
-  lapMode: 'laps' | 'splits';
-  setLapMode: (m: 'laps' | 'splits') => void;
+  lapMode: LapMode;
+  setLapMode: (m: LapMode) => void;
 }
 
 const Ctx = createContext<ActivitySync | null>(null);
@@ -27,7 +29,7 @@ export function ActivitySyncProvider({ children }: { children: ReactNode }) {
   const [selection, setSelection] = useState<StreamSelection | null>(null);
   const [hover, setHover] = useState<StreamSelection | null>(null);
   const [selectedLap, setSelectedLap] = useState<number | null>(null);
-  const [lapMode, setLapModeS] = useState<'laps' | 'splits'>('laps');
+  const [lapMode, setLapModeS] = useState<LapMode>('laps');
   const value = useMemo<ActivitySync>(
     () => ({
       cursor,
