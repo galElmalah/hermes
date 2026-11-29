@@ -77,6 +77,10 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
               streams={streams}
               laps={a.laps.length > 1 ? a.laps : undefined}
               lapKinds={lapKinds}
+              lapThreshold={{
+                power: a.sport === 'row' ? a.thresholdsUsed.rowThresholdW : a.thresholdsUsed.ftp,
+                speedMps: a.sport === 'swim' ? a.thresholdsUsed.swimCssMps : a.sport === 'run' ? a.thresholdsUsed.runThresholdMps : undefined,
+              }}
               tracks={tracks}
               sport={a.sport}
               ftp={a.sport === 'bike' ? a.thresholdsUsed.ftp : undefined}

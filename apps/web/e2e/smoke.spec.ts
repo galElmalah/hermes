@@ -37,6 +37,33 @@ test.describe('signed in', () => {
     await expect(page.locator('main canvas').first()).toBeVisible({ timeout: 15_000 });
   });
 
+  test('activity: typed range, lap strip and lap bar select laps', async ({ page }) => {
+    await page.goto('/activities');
+    await page.locator('main a[href^="/activities/act_"]').filter({ hasText: /Cruise intervals|Tempo 3×15/ }).first().click();
+    await expect(page).toHaveURL(/\/activities\/act_/);
+    const from = page.getByLabel('From time');
+    await expect(from).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Whole activity', { exact: true })).toBeVisible();
+    // typing a range selects it
+    await from.fill('1:00');
+    await from.press('Enter');
+    await expect(page.getByText('Selection', { exact: true })).toBeVisible();
+    await expect(from).toHaveValue('1:00');
+    // ] on the chart steps to the first lap; the panel and lap bar name it, the fields follow
+    const chart = page.locator('[aria-roledescription="activity streams"]');
+    await chart.focus();
+    await chart.press(']');
+    const bar = page.locator('[data-lap-bar]');
+    await expect(bar).toContainText('Lap 1 of');
+    await expect(from).toHaveValue('0:00');
+    // the lap bar steps to the next lap
+    await bar.getByRole('button', { name: 'Next lap' }).click();
+    await expect(bar).toContainText('Lap 2 of');
+    await expect(from).not.toHaveValue('0:00');
+    await bar.getByRole('button', { name: 'Clear lap selection' }).click();
+    await expect(page.getByText('Whole activity', { exact: true })).toBeVisible();
+  });
+
   test('trends overview shows tiles and charts', async ({ page }) => {
     await page.goto('/trends');
     await expect(page.getByRole('heading', { name: 'Trends', level: 1 })).toBeVisible();
