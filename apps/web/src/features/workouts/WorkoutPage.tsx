@@ -122,7 +122,7 @@ function WorkoutView({ w, edit }: { w: PlannedWorkoutDetail; edit: boolean }) {
 
   const structure = edit ? draft : (w.structure ?? { steps: [] });
   const estimate = useMemo(() => estimateWorkout(structure, w.sport, thresholds), [structure, w.sport, thresholds]);
-  const { blocks, repeats } = useMemo(() => chartBlocks(estimate, structure), [estimate, structure]);
+  const { blocks, repeats } = useMemo(() => chartBlocks(estimate, structure, { sport: w.sport, units, thresholds }), [estimate, structure, w.sport, units, thresholds]);
   const structured = structure.steps.length > 0;
   const totals = structured
     ? { durationSec: estimate.durationSec, distanceM: estimate.distanceM, load: estimate.load, intensityFactor: estimate.intensityFactor }

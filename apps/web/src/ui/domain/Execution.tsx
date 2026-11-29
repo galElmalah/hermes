@@ -11,7 +11,7 @@
  * stays fg-* (DESIGN_V2 §8).
  */
 import type { ExecutionAnalysis, ExecutionStep, ExecutionVerdict, Sport } from '@cadence/core';
-import { useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { CollapseBody, CollapseToggle, useSectionOpen } from '../Section';
 import { cn } from '@/lib/cn';
 import { distanceParts, formatDuration, formatNumber, paceParts, speedParts } from '@/lib/format';
@@ -94,8 +94,27 @@ function misfit(s: ExecutionStep): number {
  * for under, a small mark on the line for on target, a hatched ghost for skipped, a dotted
  * outline for extra time. Hover / focus a column to read it; `onHover` syncs a list.
  */
-export function ExecutionStrip({ x, height = 80, hovered, onHover, className }: { x: ExecutionAnalysis; height?: number; hovered?: number | null; onHover?: (i: number | null) => void; className?: string }) {
+export function ExecutionStrip({ x, sport, height = 80, hovered, onHover, className }: { x: ExecutionAnalysis; sport?: Sport; height?: number; hovered?: number | null; onHover?: (i: number | null) => void; className?: string }) {
   const steps = x.steps;
+  // the column under the pointer (or pinned by a tap: touch has no hover) lifts and shows its details
+  const [tip, setTip] = useState<number | null>(null);
+  const pinned = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const show = (i: number | null) => {
+    setTip(i);
+    onHover?.(i);
+  };
+  useEffect(() => {
+    if (tip == null) return;
+    const off = (e: PointerEvent) => {
+      if (!pinned.current || rootRef.current?.contains(e.target as Node)) return;
+      pinned.current = false;
+      show(null);
+    };
+    document.addEventListener('pointerdown', off, true);
+    return () => document.removeEventListener('pointerdown', off, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tip]);
   if (!steps.length) return null;
   // √duration: long steady steps stay widest without squeezing short reps into slivers.
   const dur = (s: ExecutionStep) => Math.sqrt(Math.max(20, s.actual?.durationSec ?? s.planned?.durationSec ?? 60));
@@ -103,8 +122,14 @@ export function ExecutionStrip({ x, height = 80, hovered, onHover, className }: 
   const mid = height / 2;
   const amp = mid - 10;
   let acc = 0;
+  const cols = steps.map((s) => {
+    const w = (dur(s) / total) * 1000;
+    const x0 = acc;
+    acc += w;
+    return { x0, w };
+  });
   return (
-    <div className={cn('flex flex-col gap-1', className)}>
+    <div ref={rootRef} className={cn('relative flex flex-col gap-1', className)}>
       <div className="flex justify-between text-label text-fg-3">
         <span className="inline-flex items-center gap-1">
           <VerdictGlyph verdict="over" size={9} /> Harder or longer
@@ -118,20 +143,32 @@ export function ExecutionStrip({ x, height = 80, hovered, onHover, className }: 
         </defs>
         <line x1={0} x2={1000} y1={mid} y2={mid} stroke="var(--color-line-2)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
         {steps.map((s, i) => {
-          const w = (dur(s) / total) * 1000;
-          const x0 = acc;
-          acc += w;
+          const { x0, w } = cols[i]!;
           const gap = Math.min(4, w * 0.15);
           const bx = x0 + gap / 2;
           const bw = Math.max(1, w - gap);
           const m = misfit(s);
           const h = Math.abs(m) * amp;
-          const focus = hovered === i;
+          const focus = hovered === i || tip === i;
+          const lifted = tip === i;
           const color = VERDICT_COLOR[s.verdict];
           return (
-            <g key={i} onPointerEnter={() => onHover?.(i)} onPointerLeave={() => onHover?.(null)} opacity={hovered != null && !focus ? 0.45 : 1} style={{ transition: 'opacity var(--dur-fast)' }}>
-              <title>{`${s.label}: ${VERDICT_LABEL[s.verdict]}${s.deviation ? ` — ${s.deviation}` : ''}`}</title>
-              <rect x={x0} y={0} width={w} height={height} fill="transparent" />
+            <g
+              key={i}
+              onPointerEnter={(e) => e.pointerType !== 'touch' && !pinned.current && show(i)}
+              onPointerLeave={(e) => e.pointerType !== 'touch' && !pinned.current && show(null)}
+              onPointerDown={(e) => {
+                if (e.pointerType === 'mouse') return;
+                const again = pinned.current && tip === i;
+                pinned.current = !again;
+                show(again ? null : i);
+              }}
+              opacity={(hovered != null || tip != null) && !focus ? 0.45 : 1}
+              style={{ transition: 'opacity var(--dur-fast), transform var(--dur-fast) var(--ease-out, ease-out)', transform: lifted ? 'translateY(-4px)' : undefined, cursor: 'default' }}
+            >
+              {/* hit area reaches 4px below so the lifted column doesn't slip out from under the pointer */}
+              <rect x={x0} y={0} width={w} height={height + 4} fill="transparent" />
+              {lifted && <rect x={x0 + 0.5} y={2} width={Math.max(1, w - 1)} height={height - 2} rx={4} fill="var(--color-fg-1)" opacity={0.05} />}
               {s.verdict === 'skipped' && <rect x={bx} y={mid - amp * 0.5} width={bw} height={amp} fill="url(#exec-hatch)" rx={2} />}
               {s.verdict === 'extra' && <rect x={bx} y={mid - 6} width={bw} height={12} fill="none" stroke={color} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" rx={2} />}
               {s.verdict === 'on_target' && <rect x={bx} y={mid - 2} width={bw} height={4} fill={color} rx={1.5} />}
@@ -145,6 +182,55 @@ export function ExecutionStrip({ x, height = 80, hovered, onHover, className }: 
           <VerdictGlyph verdict="under" size={9} /> Easier or shorter
         </span>
       </div>
+      {tip != null && steps[tip] && <StepTip s={steps[tip]!} sport={sport} centerPct={(cols[tip]!.x0 + cols[tip]!.w / 2) / 10} touch={pinned.current} />}
+    </div>
+  );
+}
+
+/** Details of one step (planned → done, verdict, deviation) above the strip, centred on its column. */
+function StepTip({ s, sport, centerPct, touch }: { s: ExecutionStep; sport?: Sport; centerPct: number; touch: boolean }) {
+  const units = useUnits();
+  const ref = useRef<HTMLDivElement>(null);
+  const [left, setLeft] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const parent = el?.parentElement;
+    if (!el || !parent) return;
+    const pw = parent.clientWidth;
+    const w = el.offsetWidth;
+    setLeft(Math.max(0, Math.min(pw - w, (centerPct / 100) * pw - w / 2)));
+  }, [centerPct, s]);
+  const sp = sport ?? 'run';
+  const planned = s.planned ? [amountText(s, sp, units, 'planned'), s.planned.targetText].filter(Boolean).join(' @ ') : null;
+  const actual = s.actual ? [amountText(s, sp, units, 'actual'), metricValue(s, sp, units)].filter(Boolean).join(' · ') : null;
+  return (
+    <div
+      ref={ref}
+      role="status"
+      aria-live="polite"
+      data-step-tip
+      // touch: above the finger; mouse: below the strip (clear of the sticky page header)
+      className={cn('pointer-events-none absolute z-(--z-popover) flex max-w-[min(22rem,100%)] flex-col gap-0.5 rounded-md bg-surface-3 px-2.5 py-1.5 text-body-sm', touch ? 'bottom-full mb-1' : 'top-full mt-1')}
+      style={{ left: left ?? 0, visibility: left == null ? 'hidden' : 'visible', width: 'max-content' }}
+    >
+      <span className="flex items-center gap-2">
+        <span className="truncate font-medium text-fg-1">{s.label}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-fg-2">
+          <VerdictGlyph verdict={s.verdict} size={10} />
+          {VERDICT_LABEL[s.verdict]}
+          {s.score != null && <span className="text-fg-3 tabular-nums">· {s.score}</span>}
+        </span>
+      </span>
+      <span className="text-fg-3">
+        Planned <span className="text-fg-1">{planned || (s.planned ? '—' : 'not in the plan')}</span>
+      </span>
+      {actual && (
+        <span className="text-fg-3">
+          Done <span className="text-fg-1 tabular-nums">{actual}</span>
+        </span>
+      )}
+      {s.deviation && <span className="text-fg-2">{s.deviation}</span>}
+      {touch && <span className="text-label text-fg-3">Tap again to close</span>}
     </div>
   );
 }
@@ -268,7 +354,7 @@ export function StepByStep({ x, sport, storageKey, className }: { x: ExecutionAn
   const off = x.counts.over + x.counts.under + x.counts.skipped;
   return (
     <div className={cn('flex flex-col gap-4', className)}>
-      <ExecutionStrip x={x} hovered={hovered} onHover={setHovered} />
+      <ExecutionStrip x={x} sport={sport} hovered={hovered} onHover={setHovered} />
       <div>
         <div className="flex">
         <CollapseToggle open={open} onToggle={() => setOpen(!open)} controls={id}>

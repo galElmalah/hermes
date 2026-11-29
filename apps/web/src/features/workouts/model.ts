@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { SPORT_META, type LocalDate, type Sport, type Step, type StepRole, type SubSport, type Target, type Threshold, type ThresholdSnapshot, type WorkoutStructure, type StructureNode } from '@cadence/core';
 import { resolveThresholds } from '@cadence/core/metrics';
-import { makeRepeat, makeStep, type AnyNode, type ProfileBlock as CoreBlock, type WorkoutEstimate } from '@cadence/core/workout';
+import { describeStep, makeRepeat, makeStep, type AnyNode, type ProfileBlock as CoreBlock, type WorkoutEstimate } from '@cadence/core/workout';
 import type { ProfileBlock, ProfileRepeat } from '@/charts';
 import { api, call } from '@/lib/api';
 import { qk } from '@/lib/query';
@@ -43,8 +43,43 @@ const ROLE_LABEL: Record<StepRole, string> = {
 };
 export const roleLabel = (r: StepRole) => ROLE_LABEL[r];
 
-/** Chart blocks with keys stable across edits: `<stepId>#<occurrence>`, grouped by step id. */
-export function chartBlocks(est: Pick<WorkoutEstimate, 'profile'>, structure: WorkoutStructure): { blocks: ProfileBlock[]; repeats: ProfileRepeat[] } {
+/** Every step of a structure by id (repeat children included). */
+function stepsById(structure: WorkoutStructure): Map<string, Step> {
+  const out = new Map<string, Step>();
+  const walk = (nodes: readonly AnyNode[]) => {
+    for (const n of nodes) {
+      if (n.kind === 'repeat') walk(n.steps as AnyNode[]);
+      else out.set(n.id, n as Step);
+    }
+  };
+  walk(structure.steps as AnyNode[]);
+  return out;
+}
+
+/**
+ * Chart blocks with keys stable across edits: `<stepId>#<occurrence>`, grouped by step id. With
+ * `describe`, each block also carries its step's prescription ("8:00 @ 100% · 4:05 /km") and its
+ * rep number for the hover details.
+ */
+export function chartBlocks(
+  est: Pick<WorkoutEstimate, 'profile'>,
+  structure: WorkoutStructure,
+  describe?: { sport: Sport; units: UnitPrefs; thresholds?: ThresholdSnapshot },
+): { blocks: ProfileBlock[]; repeats: ProfileRepeat[] } {
+  const steps = describe ? stepsById(structure) : undefined;
+  const counts = new Map<string, number>();
+  for (const node of structure.steps) if (node.kind === 'repeat') counts.set(node.id, node.count);
+  const detailOf = (id: string) => {
+    const st = steps?.get(id);
+    if (!st || !describe) return undefined;
+    try {
+      const d = describeStep(st, describe.sport, describe.units.system, describe.thresholds);
+      // the step name is already the tip's title
+      return st.label && d.startsWith(`${st.label} · `) ? d.slice(st.label.length + 3) : d;
+    } catch {
+      return undefined;
+    }
+  };
   const seen = new Map<string, number>();
   const blocks: ProfileBlock[] = est.profile.map((b: CoreBlock) => {
     const n = seen.get(b.stepId) ?? 0;
@@ -59,6 +94,8 @@ export function chartBlocks(est: Pick<WorkoutEstimate, 'profile'>, structure: Wo
       ...(ramp ? { intensityEnd: b.rampTo } : {}),
       role: b.role,
       label: b.label ?? ROLE_LABEL[b.role],
+      ...(describe ? { detail: detailOf(b.stepId) } : {}),
+      ...(b.repeatId && b.iteration != null && counts.has(b.repeatId) ? { rep: { n: b.iteration + 1, of: counts.get(b.repeatId)! } } : {}),
     };
   });
   const repeats: ProfileRepeat[] = [];

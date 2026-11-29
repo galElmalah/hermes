@@ -213,7 +213,7 @@ export function Builder({ sport, subSport, structure, onChange, thresholds, esti
   };
 
   // ── derived ──
-  const { blocks, repeats } = useMemo(() => chartBlocks(estimate, structure), [estimate, structure]);
+  const { blocks, repeats } = useMemo(() => chartBlocks(estimate, structure, { sport, units, thresholds }), [estimate, structure, sport, units, thresholds]);
   const meta = useMemo(() => {
     const m = new Map<string, StepMeta>();
     for (const b of estimate.profile) if (!m.has(b.stepId)) m.set(b.stepId, { level: levelFor(b.rampTo !== undefined ? Math.max(b.rampFrom ?? 0, b.rampTo) : b.intensity), durationSec: b.durationSec });

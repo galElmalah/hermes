@@ -10,7 +10,7 @@
  * surface between steps. No edge lines (DESIGN_V2 rule 5). `ZoneFillDefs` + `zoneGradient` give
  * other step profiles (library cards) the same fill.
  */
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ChartDefs, useChartDefs } from './core/ChartDefs';
 import { ChartFrame } from './core/ChartFrame';
@@ -34,6 +34,10 @@ export interface ProfileBlock {
   /** Optional group key (e.g. the step id shared by every repeat iteration): hover / selection
    *  highlight every block of the group, and `selectedId` / `hoveredId` may name the group. */
   group?: string;
+  /** Extra line for the hover details (e.g. "8:00 @ 100–104% threshold · 4:05–4:10 /km"). */
+  detail?: string;
+  /** Position inside its repeat (1-based) — "Rep 2 of 4" in the hover details. */
+  rep?: { n: number; of: number };
 }
 export interface ProfileRepeat {
   id: string;
@@ -149,7 +153,6 @@ function CompactProfile({ blocks, width, height, maxIntensity = 1.4 }: Intensity
 function FullProfile({ blocks, repeats = [], width, height, maxIntensity = 1.5, selectedId, onSelect, hoveredId: ctlHover, onHover, showAxis = true, axisLabel = '%FTP' }: IntensityProfileProps & { width: number; height: number }) {
   const defs = useChartDefs();
   const reduce = useReducedMotion();
-  const uid = useId();
   const gid = useSvgId();
   const [hoverS, setHoverS] = useState<string | null>(null);
   // Stagger only the first draw; later updates (hover dim, edits) must respond immediately.
@@ -163,6 +166,20 @@ function FullProfile({ blocks, repeats = [], width, height, maxIntensity = 1.5, 
     setHoverS(id);
     onHover?.(id);
   };
+  // Touch has no hover: a tap pins a block's details until the next tap elsewhere.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const pinned = useRef(false);
+  useEffect(() => {
+    if (!hoverS) return;
+    const off = (e: PointerEvent) => {
+      if (!pinned.current || rootRef.current?.contains(e.target as Node)) return;
+      pinned.current = false;
+      setHover(null);
+    };
+    document.addEventListener('pointerdown', off, true);
+    return () => document.removeEventListener('pointerdown', off, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hoverS]);
   const L = { left: 36, right: 8, top: 18 };
   const plotW = Math.max(10, width - L.left - L.right);
   const base = L.top + height;
@@ -174,11 +191,14 @@ function FullProfile({ blocks, repeats = [], width, height, maxIntensity = 1.5, 
   const ticks = [0.5, 1].filter((t) => t < maxIntensity);
   const timeStep = [60, 300, 600, 900, 1200, 1800, 3600].find((s) => (plotW / total) * s >= 84) ?? 3600;
   const focusId = hovered ?? null;
+  /** The block whose details show and which lifts: the one under the pointer, else (hover from
+   *  outside, e.g. a step list) the first block of the hovered group. */
+  const tipBlock = (hoverS && blocks.find((b) => b.id === hoverS)) || (focusId ? blocks.find((b) => b.id === focusId) ?? blocks.find((b) => b.group === focusId) : undefined);
   const keyOf = (b: ProfileBlock) => b.group ?? b.id;
   const focusKey = focusId == null ? null : (blocks.find((b) => b.id === focusId) ? keyOf(blocks.find((b) => b.id === focusId)!) : focusId);
   const selKey = selectedId == null ? null : (blocks.find((b) => b.id === selectedId) ? keyOf(blocks.find((b) => b.id === selectedId)!) : selectedId);
   return (
-    <div className="relative">
+    <div ref={rootRef} className="relative">
       <svg width={width} height={axisY + (showAxis ? 16 : 0)} className="block select-none overflow-visible" role="list" aria-label="Workout steps">
         <ChartDefs ids={defs} />
         <ZoneFillDefs uid={gid} />
@@ -199,6 +219,8 @@ function FullProfile({ blocks, repeats = [], width, height, maxIntensity = 1.5, 
             const d = blockPath(x, w, y(b.intensity), y(b.intensityEnd ?? b.intensity), base, 3);
             const dim = focusKey != null && focusKey !== keyOf(b);
             const sel = selKey != null && selKey === keyOf(b);
+            // the hovered block lifts; when the hover comes from outside, its whole group does
+            const lifted = hoverS ? b.id === hoverS : focusKey != null && focusKey === keyOf(b);
             return (
               <motion.g
                 key={b.id}
@@ -206,14 +228,20 @@ function FullProfile({ blocks, repeats = [], width, height, maxIntensity = 1.5, 
                 aria-label={`${b.label ?? b.role}, ${fmtHMS(b.durationSec)} at ${Math.round(b.intensity * 100)}%${b.intensityEnd != null ? ` to ${Math.round(b.intensityEnd * 100)}%` : ''}`}
                 tabIndex={onSelect ? 0 : -1}
                 initial={reduce ? { opacity: 0 } : { opacity: 0, scaleY: 0 }}
-                animate={{ opacity: dim ? 0.4 : 1, scaleY: 1 }}
+                animate={{ opacity: dim ? 0.4 : 1, scaleY: 1, y: lifted && !reduce ? -LIFT : 0 }}
                 exit={reduce ? { opacity: 0 } : { opacity: 0, scaleY: 0, transition: { duration: 0.16, ease: [0.55, 0, 1, 0.45] } }}
                 transition={{ ...spring.smooth, delay: reduce || !firstDraw.current ? 0 : Math.min(i * 0.02, 0.24) }}
-                style={{ originY: 1, transformBox: 'fill-box', cursor: onSelect ? 'pointer' : 'default' }}
-                onPointerEnter={() => setHover(b.id)}
-                onPointerLeave={() => setHover(null)}
+                style={{ originY: 1, transformBox: 'fill-box', cursor: onSelect ? 'pointer' : 'default', filter: lifted ? 'drop-shadow(0 4px 6px rgb(0 0 0 / 0.28))' : undefined }}
+                onPointerEnter={(e) => e.pointerType !== 'touch' && setHover(b.id)}
+                onPointerLeave={(e) => e.pointerType !== 'touch' && !pinned.current && setHover(null)}
+                onPointerDown={(e) => {
+                  if (e.pointerType !== 'touch') return;
+                  const again = pinned.current && hoverS === b.id;
+                  pinned.current = !again;
+                  setHover(again ? null : b.id);
+                }}
                 onFocus={() => setHover(b.id)}
-                onBlur={() => setHover(null)}
+                onBlur={() => !pinned.current && setHover(null)}
                 onClick={() => onSelect?.(b.id)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -255,22 +283,58 @@ function FullProfile({ blocks, repeats = [], width, height, maxIntensity = 1.5, 
           {axisLabel}
         </text>
       </svg>
-      <ProfileTip blocks={blocks} id={focusId} k={k} left={L.left} width={width} y={y} uid={uid} />
+      <ProfileTip b={tipBlock} k={k} left={L.left} width={width} y={y} axisLabel={axisLabel} lifted={!reduce} />
     </div>
   );
 }
 
-function ProfileTip({ blocks, id, k, left, width, y }: { blocks: ProfileBlock[]; id: string | null; k: number; left: number; width: number; y: (v: number) => number; uid: string }) {
-  const b = blocks.find((x) => x.id === id) ?? blocks.find((x) => x.group === id);
+/** How far a hovered block rises, px. */
+const LIFT = 5;
+/** How far above the chart's own box the hover details may float, px. */
+const TIP_OVERHANG = 56;
+
+/** Details of the hovered block, just above it (it may float over the space above the chart; only a
+ *  very tall block drops the tip below its top edge). */
+function ProfileTip({ b, k, left, width, y, axisLabel, lifted }: { b: ProfileBlock | undefined; k: number; left: number; width: number; y: (v: number) => number; axisLabel: string; lifted: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const cx = b ? left + (b.startSec + b.durationSec / 2) * k : 0;
+  const topY = b ? y(Math.max(b.intensity, b.intensityEnd ?? 0)) - (lifted ? LIFT : 0) : 0;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !b) return setPos(null);
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const above = topY - h - 8;
+    setPos({ x: Math.max(0, Math.min(width - w, cx - w / 2)), y: above >= -TIP_OVERHANG ? above : topY + 10 });
+  }, [b, cx, topY, width]);
   if (!b) return null;
-  const cx = left + (b.startSec + b.durationSec / 2) * k;
-  const top = Math.max(0, y(Math.max(b.intensity, b.intensityEnd ?? 0)) - 34);
+  const pct = (v: number) => Math.round(v * 100);
+  const unit = axisLabel.replace(/^%\s*/, '');
   return (
-    <div className="pointer-events-none absolute z-(--z-popover) whitespace-nowrap rounded-md bg-surface-3 px-2.5 py-1 text-body-sm" style={{ left: Math.max(0, Math.min(width - 160, cx - 60)), top }}>
-      <span className="text-fg-1">{b.label ?? b.role}</span>
-      <span className="num ml-2 text-fg-2">
-        {fmtHMS(b.durationSec)} · {Math.round(b.intensity * 100)}
-        {b.intensityEnd != null ? `→${Math.round(b.intensityEnd * 100)}` : ''}%
+    <div
+      ref={ref}
+      role="status"
+      aria-live="polite"
+      data-profile-tip
+      className="pointer-events-none absolute left-0 top-0 z-(--z-popover) flex flex-col gap-0.5 rounded-md bg-surface-3 px-2.5 py-1.5 text-body-sm"
+      style={{ transform: pos ? `translate(${Math.round(pos.x)}px, ${Math.round(pos.y)}px)` : undefined, visibility: pos ? 'visible' : 'hidden', maxWidth: Math.max(180, width - 8), width: 'max-content' }}
+    >
+      <span className="flex items-baseline gap-2 whitespace-nowrap">
+        <span className="font-medium text-fg-1">{b.label ?? b.role}</span>
+        {b.rep && b.rep.of > 1 && <span className="text-fg-3">Rep {b.rep.n} of {b.rep.of}</span>}
+      </span>
+      {b.detail && <span className="text-fg-1">{b.detail}</span>}
+      <span className={`num whitespace-nowrap ${b.detail ? 'text-fg-2' : 'text-fg-1'}`}>
+        {!b.detail && (
+          <>
+            {fmtHMS(b.durationSec)}
+            <span className="text-fg-3"> · </span>
+          </>
+        )}
+        {pct(b.intensity)}
+        {b.intensityEnd != null ? `→${pct(b.intensityEnd)}` : ''}%<span className="text-fg-3"> {unit}</span>
+        <span className="text-fg-3"> · {fmtHMS(b.startSec)}–{fmtHMS(b.startSec + b.durationSec)}</span>
       </span>
     </div>
   );

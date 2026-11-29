@@ -23,7 +23,7 @@
  * neutral selection wash without edge lines.
  * product.md §5.1 item 6.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { animate, useMotionValue, useReducedMotion, type MotionValue } from 'motion/react';
 import type { ActivityStreams, Lap, Sport } from '@cadence/core';
 import { ChartFrame } from './core/ChartFrame';
@@ -36,6 +36,7 @@ import { useStreamCursor } from './core/hover';
 import { fmtHMS, fmtKm, fmtNum, fmtPace } from './format';
 import { spring } from './motion';
 
+export type LapKind = 'work' | 'rest' | 'steady';
 export type StreamTrack = 'power' | 'hr' | 'speed' | 'cadence' | 'altitude';
 export interface StreamSelection {
   startSec: number;
@@ -47,6 +48,8 @@ export type StreamSmoothing = 0 | 5 | 30;
 export interface StreamChartProps {
   streams: ActivityStreams;
   laps?: Lap[];
+  /** Per-lap kind (same order as `laps`): work laps read stronger in the lap ribbon, easy ones quieter. */
+  lapKinds?: LapKind[];
   /** Tracks to show, in order (default: every available of power, hr, speed, cadence, altitude). */
   tracks?: StreamTrack[];
   /** run / swim / row show speed as pace. */
@@ -95,6 +98,10 @@ const RIGHT = 12;
 const GAP = 14;
 const AXIS_H = 24;
 const OVERVIEW_H = 28;
+/** Lap ribbon above the tracks: one pill per lap (label, hover details, tap / click selects it). */
+const RIBBON = { h: 24, top: 2, pill: 18 };
+/** Phones: a taller ribbon so each lap is a comfortable tap target. */
+const RIBBON_TOUCH = { h: 32, top: 3, pill: 26 };
 /** Sideways movement (px) before a touch counts as a scrub; hold time (ms) for touch-select. */
 const TOUCH_SLOP = 4;
 const LONG_PRESS_MS = 450;
@@ -201,9 +208,12 @@ export function StreamChart(props: StreamChartProps) {
   );
 }
 
+const NO_LAPS: Lap[] = [];
+
 function StreamInner({
   streams,
-  laps = [],
+  laps: lapsIn = NO_LAPS,
+  lapKinds,
   tracks: trackKeys,
   sport = 'bike',
   ftp,
@@ -231,6 +241,29 @@ function StreamInner({
   const [zoomed, setZoomed] = useState(false);
   const paceSport = sport === 'run' || sport === 'swim' || sport === 'row';
   const pacePer = sport === 'swim' ? 100 : sport === 'row' ? 500 : 1000;
+  const laps = useMemo(() => [...lapsIn].sort((x, y) => x.startSec - y.startSec), [lapsIn]);
+  const rib = width < 640 ? RIBBON_TOUCH : RIBBON;
+  const ribbonH = laps.length > 1 ? rib.h : 0;
+  /** Lap (position in `laps`) containing `sec`, or -1. */
+  const lapAt = useCallback(
+    (sec: number) => {
+      let lo = 0;
+      let hi = laps.length - 1;
+      let hit = -1;
+      while (lo <= hi) {
+        const m = (lo + hi) >> 1;
+        if (laps[m].startSec <= sec) {
+          hit = m;
+          lo = m + 1;
+        } else hi = m - 1;
+      }
+      if (hit < 0) return -1;
+      const l = laps[hit];
+      return sec <= l.startSec + l.durationSec + 1 ? hit : -1;
+    },
+    [laps],
+  );
+  const lapKind = (i: number): LapKind => lapKinds?.[laps[i].index] ?? (laps[i].isRest ? 'rest' : 'steady');
 
   // ── data ──
   const base = useMemo(() => {
@@ -258,7 +291,7 @@ function StreamInner({
   const tracks: Track[] = useMemo(() => {
     const want = trackKeys ?? (['power', 'hr', 'speed', 'cadence', 'altitude'] as StreamTrack[]);
     const out: Track[] = [];
-    let top = 6;
+    let top = 6 + ribbonH;
     for (const k of want) {
       const raw = base[k];
       if (!raw) continue;
@@ -313,7 +346,7 @@ function StreamInner({
       top += h + GAP;
     }
     return out;
-  }, [base, trackKeys, smoothing, trackHeight, paceSport, pacePer, sport]);
+  }, [base, trackKeys, smoothing, trackHeight, paceSport, pacePer, sport, ribbonH]);
 
   /** The one accent track: power when present, else the first track (DESIGN_V2: one accent series). */
   const primaryKey: StreamTrack | undefined = tracks.find((t) => t.key === 'power')?.key ?? tracks.find((t) => t.key !== 'altitude')?.key ?? tracks[0]?.key;
@@ -412,7 +445,7 @@ function StreamInner({
       if (lap.index === 0) continue;
       const lx = Math.round(X(secToX(lap.startSec))) + 0.5;
       if (lx < GUTTER || lx > GUTTER + plotW) continue;
-      ctx.moveTo(lx, 4);
+      ctx.moveTo(lx, ribbonH + 2);
       ctx.lineTo(lx, tracksH);
     }
     ctx.stroke();
@@ -513,21 +546,6 @@ function StreamInner({
       ctx.fillText(tr.label, GUTTER + 8, top + 2);
     }
 
-    // lap numbers: small, fg-4, only where they have room
-    ctx.font = `400 11px ${tk.sans}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    let lastLapX = -Infinity;
-    for (const lap of laps) {
-      const lx = X(secToX(lap.startSec + lap.durationSec / 2));
-      if (lx < GUTTER + 84 || lx > GUTTER + plotW - 12 || lx - lastLapX < 36) continue;
-      const w = X(secToX(lap.startSec + lap.durationSec)) - X(secToX(lap.startSec));
-      if (w < 28) continue;
-      ctx.fillStyle = tk.fg4;
-      ctx.fillText(`${lap.index + 1}`, lx, tracks[0] ? tracks[0].top + 15 : 14);
-      lastLapX = lx;
-    }
-
     // x axis
     ctx.font = `400 12px ${tk.sans}`;
     ctx.textBaseline = 'top';
@@ -586,9 +604,10 @@ function StreamInner({
       }
     }
     positionChip();
+    positionLapTip();
     drawOverlay();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [width, H, tracks, xs, base, laps, tk, plotW, zoneShading, ftp, zoneBounds, secToX, tracksH, axisTop, ovTop, xMin, xMax, paceSport, pacePer, primaryKey]);
+  }, [width, H, tracks, xs, base, laps, tk, plotW, zoneShading, ftp, zoneBounds, secToX, tracksH, axisTop, ovTop, xMin, xMax, paceSport, pacePer, primaryKey, ribbonH]);
 
   const zoomedRef = useRef(false);
   // Background of the card the chart sits on (for the cursor-dot rings).
@@ -596,6 +615,17 @@ function StreamInner({
   zoomedRef.current = zoomed;
   const selRef = useRef(selection);
   selRef.current = selection;
+  /** Lap (position in `laps`) under the pointer in the ribbon — drawn by the overlay, detailed by the tip. */
+  const lapHoverRef = useRef<number | null>(null);
+  const [lapTip, setLapTip] = useState<number | null>(null);
+  const lapTipRef = useRef<HTMLDivElement>(null);
+  const setLapHover = (i: number | null) => {
+    if (lapHoverRef.current === i) return;
+    lapHoverRef.current = i;
+    setLapTip(i);
+    requestOverlayRef.current?.();
+  };
+  const requestOverlayRef = useRef<(() => void) | null>(null);
 
   const drawOverlay = useCallback(() => {
     const c = overRef.current;
@@ -607,26 +637,70 @@ function StreamInner({
     const X = (x: number) => xPx(x, a, b);
     // selection
     const sel = selRef.current;
-    const drawBand = (xa: number, xb: number, handles: boolean) => {
+    const drawBand = (xa: number, xb: number, handles: boolean, strength = 1) => {
       const l = Math.max(GUTTER, Math.min(xa, xb));
       const r = Math.min(GUTTER + plotW, Math.max(xa, xb));
       if (r <= l) return;
       // soft neutral wash, no edge lines (DESIGN_V2 rule 5)
       ctx.fillStyle = tk.fg1;
-      ctx.globalAlpha = tk.theme === 'light' ? 0.05 : 0.06;
-      roundRect(ctx, l, 0, r - l, tracksH, 4);
+      ctx.globalAlpha = (tk.theme === 'light' ? 0.05 : 0.06) * strength;
+      roundRect(ctx, l, ribbonH, r - l, tracksH - ribbonH, 4);
       ctx.fill();
       ctx.globalAlpha = 1;
       if (handles) {
+        const mid = (ribbonH + tracksH) / 2;
         ctx.fillStyle = tk.fg3;
         for (const hx of [l, r]) {
-          roundRect(ctx, hx - 1.5, tracksH / 2 - 10, 3, 20, 1.5);
+          roundRect(ctx, hx - 1.5, mid - 10, 3, 20, 1.5);
           ctx.fill();
         }
       }
     };
+    const selLap = sel ? laps.findIndex((l) => Math.abs(l.startSec - sel.startSec) < 1.5 && Math.abs(l.startSec + l.durationSec - sel.endSec) < 1.5) : -1;
+    const hovLap = lapHoverRef.current;
     if (sel) drawBand(X(secToX(sel.startSec)), X(secToX(sel.endSec)), true);
+    if (hovLap != null && hovLap !== selLap && laps[hovLap]) drawBand(X(secToX(laps[hovLap].startSec)), X(secToX(laps[hovLap].startSec + laps[hovLap].durationSec)), false, 0.8);
     if (brush.current) drawBand(X(brush.current.a), X(brush.current.b), false);
+
+    // lap ribbon: one pill per lap; work laps a step stronger, easy laps quieter; the hovered lap
+    // lifts a surface step, the selected lap inverts, the lap under the cursor gets ink text.
+    if (ribbonH) {
+      const cur = cursor.get();
+      const curLap = Number.isFinite(cur) ? lapAt(cur) : -1;
+      ctx.font = `500 ${rib === RIBBON_TOUCH ? 12 : 11}px ${tk.sans}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const { top: pt, pill: ph } = rib;
+      for (let i = 0; i < laps.length; i++) {
+        const lap = laps[i];
+        const la = X(secToX(lap.startSec));
+        const lb = X(secToX(lap.startSec + lap.durationSec));
+        const l = Math.max(GUTTER, la);
+        const r = Math.min(GUTTER + plotW, lb);
+        if (r - l < 0.5) continue;
+        const x0 = l + (la >= GUTTER ? 1 : 0);
+        const w = Math.max(1, r - x0 - (lb <= GUTTER + plotW ? 1 : 0));
+        const kind = lapKind(i);
+        const on = i === selLap;
+        const hov = i === hovLap;
+        const lift = hov && !on ? 1.5 : 0;
+        ctx.fillStyle = on ? tk.fg2 : hov ? tk.s3 : kind === 'work' ? tk.s3 : kind === 'rest' ? tk.s1 : tk.s2;
+        roundRect(ctx, x0, pt - lift, w, ph, Math.min(4, w / 2));
+        ctx.fill();
+        if (hov && !on) {
+          ctx.fillStyle = tk.fg1;
+          ctx.globalAlpha = 0.08;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        const n = lap.index + 1;
+        const label = w >= 56 ? `Lap ${n}` : w >= (n > 9 ? 20 : 14) ? `${n}` : '';
+        if (label) {
+          ctx.fillStyle = on ? tk.canvas : hov || i === curLap ? tk.fg1 : kind === 'rest' ? tk.fg4 : kind === 'work' ? tk.fg2 : tk.fg3;
+          ctx.fillText(label, x0 + w / 2, pt - lift + ph / 2 + 0.5);
+        }
+      }
+    }
 
     // cursor
     const sec = cursor.get();
@@ -640,7 +714,7 @@ function StreamInner({
         ctx.strokeStyle = tk.fg4;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(rx, 0);
+        ctx.moveTo(rx, ribbonH);
         ctx.lineTo(rx, tracksH);
         ctx.stroke();
         // overview tick
@@ -666,7 +740,8 @@ function StreamInner({
         const el = readouts[tr.key];
         if (el) el.textContent = tr.y[i] === tr.y[i] ? tr.fmt(tr.y[i]) : '—';
       }
-      const where = `${fmtHMS(base.t[i])}${base.hasDist ? ` · ${fmtKm(base.dist[i], 2)} km` : ''}`;
+      const li = ribbonH ? lapAt(base.t[i]) : -1;
+      const where = `${fmtHMS(base.t[i])}${base.hasDist ? ` · ${fmtKm(base.dist[i], 2)} km` : ''}${li >= 0 ? ` · Lap ${laps[li].index + 1}` : ''}`;
       if (timeRef.current) timeRef.current.textContent = where;
       placeLabels(i, px, where);
     } else {
@@ -692,7 +767,7 @@ function StreamInner({
       if (timeRef.current) timeRef.current.textContent = s ? `Average · ${fmtHMS(s.endSec - s.startSec)}` : 'Average · whole activity';
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [width, H, tk, tracks, xs, base, plotW, tracksH, secToX, cursor, xMin, xMax, ovTop, primaryKey]);
+  }, [width, H, tk, tracks, xs, base, plotW, tracksH, secToX, cursor, xMin, xMax, ovTop, primaryKey, laps, lapAt, ribbonH, lapKinds, rib]);
 
   /** In-plot labels at the cursor: write all, measure all, then position (one layout per frame). */
   const placeLabels = (i: number, px: number, where: string) => {
@@ -739,6 +814,24 @@ function StreamInner({
 
   const requestDraw = useRafCallback(drawMain);
   const requestOverlay = useRafCallback(drawOverlay);
+  requestOverlayRef.current = requestOverlay;
+
+  /** Lap tip: under the ribbon, centred on the visible part of the lap, kept inside the chart. */
+  const positionLapTip = () => {
+    const el = lapTipRef.current;
+    const i = lapHoverRef.current;
+    if (!el || i == null || !laps[i]) return;
+    const a = v0.get();
+    const b = v1.get();
+    const lap = laps[i];
+    const l = Math.max(GUTTER, xPx(secToX(lap.startSec), a, b));
+    const r = Math.min(GUTTER + plotW, xPx(secToX(lap.startSec + lap.durationSec), a, b));
+    const w = el.offsetWidth;
+    const x = Math.max(0, Math.min(width - w, (l + r) / 2 - w / 2));
+    el.style.transform = `translate(${Math.round(x)}px, ${ribbonH + 2}px)`;
+    el.style.opacity = r > l ? '1' : '0';
+  };
+  useLayoutEffect(positionLapTip);
 
   const positionChip = () => {
     const el = chipRef.current;
@@ -777,7 +870,7 @@ function StreamInner({
 
   // ── interaction ──
   const surfRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ mode: 'brush' | 'pan' | 'ov' | 'pending' | 'scrub'; startX: number; startY: number; a0: number; b0: number; moved: boolean } | null>(null);
+  const drag = useRef<{ mode: 'brush' | 'pan' | 'ov' | 'pending' | 'scrub' | 'lap'; startX: number; startY: number; a0: number; b0: number; moved: boolean } | null>(null);
   const longPress = useRef<number | undefined>(undefined);
   const lastType = useRef('mouse');
   const cancelLongPress = () => {
@@ -802,6 +895,18 @@ function StreamInner({
     },
     [onSelect],
   );
+  const lapAtPx = (px: number) => (ribbonH ? lapAt(xToSec(pxToX(px))) : -1);
+  const lapSpan = (l: Lap): StreamSelection => ({ startSec: l.startSec, endSec: l.startSec + l.durationSec });
+  const isLapSelected = (l: Lap) => {
+    const s = selRef.current;
+    return !!s && Math.abs(s.startSec - l.startSec) < 1.5 && Math.abs(s.endSec - (l.startSec + l.durationSec)) < 1.5;
+  };
+  /** Click / tap a lap pill: select that lap (again = clear). */
+  const toggleLap = (i: number) => {
+    const l = laps[i];
+    if (!l) return;
+    commitSel(isLapSelected(l) ? null : lapSpan(l));
+  };
 
   const onPointerDown = (e: React.PointerEvent) => {
     const x = relX(e);
@@ -827,6 +932,14 @@ function StreamInner({
       return;
     }
     if (y > tracksH) return;
+    if (ribbonH && y < ribbonH) {
+      // lap ribbon: tap / click selects the lap; on touch, sliding along it browses lap details
+      const li = lapAtPx(x);
+      drag.current = { mode: 'lap', startX: x, startY: y, a0: v0.get(), b0: v1.get(), moved: false };
+      setLapHover(li >= 0 ? li : null);
+      return;
+    }
+    if (e.pointerType === 'touch' && lapHoverRef.current != null) setLapHover(null);
     if (e.pointerType === 'touch') {
       // Undecided until the finger moves: sideways = scrub; vertical = the browser scrolls
       // (pointercancel); held still = long-press, then drag selects.
@@ -858,6 +971,22 @@ function StreamInner({
       return;
     }
     const d = drag.current;
+    if (d?.mode === 'lap') {
+      if (Math.abs(x - d.startX) > TOUCH_SLOP) d.moved = true;
+      if (d.moved && e.pointerType !== 'touch') {
+        // a mouse drag that starts on the ribbon selects a range like anywhere else
+        d.mode = 'brush';
+        setLapHover(null);
+      } else {
+        const li = lapAtPx(x);
+        if (li >= 0) setLapHover(li);
+        return;
+      }
+    }
+    if (!d && e.pointerType !== 'touch' && ribbonH) {
+      const li = y < ribbonH ? lapAtPx(x) : -1;
+      setLapHover(li >= 0 ? li : null);
+    }
     if (d?.mode === 'pending') {
       const dx = Math.abs(x - d.startX);
       if (dx < TOUCH_SLOP || dx < Math.abs(y - d.startY)) return; // vertical: leave it to the browser
@@ -876,8 +1005,12 @@ function StreamInner({
         brush.current = { a: pxToX(d.startX), b: pxToX(x) };
       }
     }
-    if (y <= tracksH + 2 || d?.mode === 'brush' || d?.mode === 'scrub') {
+    if (d?.mode === 'brush' || d?.mode === 'scrub' || (y <= tracksH + 2 && y >= ribbonH)) {
       cursor.set(xToSec(pxToX(x)));
+    } else if (ribbonH && y < ribbonH && !d) {
+      // the lap ribbon shows the lap's details instead of a scrub cursor
+      ptr.current = null;
+      cursor.set(Number.NaN);
     }
     requestOverlay();
   };
@@ -887,6 +1020,15 @@ function StreamInner({
     cancelLongPress();
     const d = drag.current;
     drag.current = null;
+    if (d?.mode === 'lap') {
+      if (!d.moved) {
+        const li = lapAtPx(relX(e));
+        if (li >= 0) toggleLap(li);
+      }
+      // touch keeps the lap's details up after lifting (there is no hover); mouse keeps hovering
+      requestOverlay();
+      return;
+    }
     if (d?.mode === 'pending') {
       // tap: inspect this point (kept after lifting; there is no hover on touch)
       ptr.current = { y: relY(e), touch: true };
@@ -908,11 +1050,13 @@ function StreamInner({
     drag.current = null;
     brush.current = null;
     ptr.current = null;
+    setLapHover(null);
     cursor.set(Number.NaN);
     requestOverlay();
   };
   const onPointerLeave = (e: React.PointerEvent) => {
     if (e.pointerType === 'touch' || drag.current) return;
+    setLapHover(null);
     ptr.current = null;
     cursor.set(Number.NaN);
   };
@@ -986,7 +1130,24 @@ function StreamInner({
       case 'Z':
         zoomToSel();
         break;
+      case '[':
+      case ']': {
+        if (!ribbonH) {
+          handled = false;
+          break;
+        }
+        const s0 = selRef.current;
+        const at = s0 ? laps.findIndex(isLapSelected) : Number.isFinite(cur) ? lapAt(cur) : -1;
+        const next = at < 0 ? (e.key === ']' ? 0 : laps.length - 1) : Math.max(0, Math.min(laps.length - 1, at + (e.key === ']' ? 1 : -1)));
+        commitSel(lapSpan(laps[next]));
+        setLapHover(next);
+        const la = secToX(laps[next].startSec);
+        const lb = secToX(laps[next].startSec + laps[next].durationSec);
+        if (la < a || lb > b) setView(Math.min(a, la), Math.max(b, lb));
+        break;
+      }
       case 'Escape':
+        setLapHover(null);
         if (selRef.current) commitSel(null);
         else cursor.set(Number.NaN);
         break;
@@ -1091,7 +1252,7 @@ function StreamInner({
         tabIndex={0}
         role="application"
         aria-roledescription="activity streams"
-        aria-label="Activity streams. Left and right arrows move the cursor, plus and minus zoom, Z zooms to the selection, 0 resets."
+        aria-label={`Activity streams. Left and right arrows move the cursor, plus and minus zoom, Z zooms to the selection, 0 resets.${ribbonH ? ' Square brackets select the previous or next lap.' : ''}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -1117,8 +1278,20 @@ function StreamInner({
             <span className="num block font-normal" />
           </div>
         ))}
+        {lapTip != null && laps[lapTip] && (
+          <LapTip
+            ref={lapTipRef}
+            lap={laps[lapTip]}
+            kind={lapKind(lapTip)}
+            selected={isLapSelected(laps[lapTip])}
+            touch={lastType.current === 'touch'}
+            paceSport={paceSport}
+            pacePer={pacePer}
+            maxWidth={width}
+          />
+        )}
         {selection && selStats && (
-          <div ref={chipRef} className="absolute left-0 top-1.5 z-(--z-popover) flex items-center gap-2 rounded-md bg-surface-3 py-1 pl-3 pr-1 opacity-0" onPointerDown={(e) => e.stopPropagation()}>
+          <div ref={chipRef} className="absolute left-0 z-(--z-popover) flex items-center gap-2 rounded-md bg-surface-3 py-1 pl-3 pr-1 opacity-0" style={{ top: ribbonH + 6, visibility: lapTip != null ? 'hidden' : undefined }} onPointerDown={(e) => e.stopPropagation()}>
             <span className="num whitespace-nowrap text-label text-fg-1">
               {fmtHMS(selStats.durationSec)}
               {selStats.avgPower != null && <span> · {fmtNum(selStats.avgPower)} W</span>}
@@ -1135,6 +1308,48 @@ function StreamInner({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+const LAP_KIND_LABEL: Record<LapKind, string | null> = { work: 'Work', rest: 'Easy', steady: null };
+
+/** Details of one lap, shown under the lap ribbon while a lap is hovered / tapped. */
+function LapTip({ ref, lap, kind, selected, touch, paceSport, pacePer, maxWidth }: { ref: React.Ref<HTMLDivElement>; lap: Lap; kind: LapKind; selected: boolean; touch: boolean; paceSport: boolean; pacePer: number; maxWidth: number }) {
+  const unit = pacePer === 1000 ? '/km' : pacePer === 100 ? '/100m' : '/500m';
+  const stats: { v: string; u?: string }[] = [
+    { v: fmtHMS(lap.durationSec) },
+    ...(lap.distanceM ? [lap.distanceM < 1000 ? { v: fmtNum(lap.distanceM), u: 'm' } : { v: fmtKm(lap.distanceM, 2), u: 'km' }] : []),
+    ...(lap.avgSpeedMps ? [paceSport ? { v: fmtPace(lap.avgSpeedMps, pacePer), u: unit } : { v: fmtNum(lap.avgSpeedMps * 3.6, 1), u: 'km/h' }] : []),
+    ...(lap.avgPower != null ? [{ v: fmtNum(lap.avgPower), u: 'W' }] : []),
+    ...(lap.avgHr != null ? [{ v: fmtNum(lap.avgHr), u: 'bpm' }] : []),
+  ];
+  const k = LAP_KIND_LABEL[kind];
+  return (
+    <div
+      ref={ref}
+      data-chart-lap-tip
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none absolute left-0 top-0 z-(--z-popover) flex flex-col gap-0.5 rounded-md bg-surface-3 px-2.5 py-1.5 text-label opacity-0"
+      style={{ maxWidth: Math.max(160, maxWidth - 8), width: 'max-content' }}
+    >
+      <span className="flex items-baseline gap-1.5 whitespace-nowrap">
+        <span className="font-medium text-fg-1">Lap {lap.index + 1}</span>
+        {k && <span className="text-fg-3">{k}</span>}
+        <span className="num text-fg-3">
+          {fmtHMS(lap.startSec)}–{fmtHMS(lap.startSec + lap.durationSec)}
+        </span>
+      </span>
+      <span className="flex flex-wrap gap-x-2.5 gap-y-0.5">
+        {stats.map((x, i) => (
+          <span key={i} className="num whitespace-nowrap text-fg-1">
+            {x.v}
+            {x.u && <span className="text-fg-3">{`\u2009${x.u}`}</span>}
+          </span>
+        ))}
+      </span>
+      <span className="text-fg-3">{selected ? (touch ? 'Tap again to clear' : 'Click again to clear') : touch ? 'Tap to select this lap' : 'Click to select this lap'}</span>
     </div>
   );
 }

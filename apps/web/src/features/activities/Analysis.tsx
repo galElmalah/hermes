@@ -50,6 +50,7 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
   const sync = useActivitySync();
   const chartRef = useRef<HTMLDivElement>(null);
   const tracks = useMemo(() => (streams ? tracksFor(a.sport, streams) : []), [streams, a.sport]);
+  const lapKinds = useMemo(() => lapKindsOf(a), [a]);
   const zoomToSel = () => {
     const el = chartRef.current?.querySelector('[role="application"]') as HTMLElement | null;
     el?.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true }));
@@ -75,12 +76,17 @@ export function StreamsSection({ a, streams, loading, error, onRetry }: { a: Act
             <StreamChart
               streams={streams}
               laps={a.laps.length > 1 ? a.laps : undefined}
+              lapKinds={lapKinds}
               tracks={tracks}
               sport={a.sport}
               ftp={a.sport === 'bike' ? a.thresholdsUsed.ftp : undefined}
               cursor={sync.cursor}
               selection={sync.hover ?? sync.selection}
-              onSelect={(x) => sync.select(x)}
+              onSelect={(x) => {
+                // a lap picked on the chart's lap ribbon reads as that lap everywhere (table, panel)
+                const lap = x ? a.laps.find((l) => Math.abs(l.startSec - x.startSec) < 1.5 && Math.abs(l.startSec + l.durationSec - x.endSec) < 1.5) : undefined;
+                sync.select(x, lap ? lap.index : null);
+              }}
               trackHeight={68}
             />
           </div>
@@ -275,9 +281,17 @@ const dash = <span className="text-fg-4">—</span>;
 /** Work / easy labels only make sense when the session was a planned interval workout. */
 const isIntervalPlan = (a: ActivityDetail) => !!a.plannedWorkout?.structure?.steps.some((n) => n.kind === 'repeat');
 
+/** Work / easy / steady per lap, indexed by `lap.index` (shared by the laps table and the chart's lap ribbon). */
+function lapKindsOf(a: ActivityDetail): ('work' | 'rest' | 'steady')[] {
+  const kinds = isIntervalPlan(a) ? workRest(a.laps, a.sport) : a.laps.map((l) => (l.isRest ? ('rest' as const) : ('steady' as const)));
+  const out: ('work' | 'rest' | 'steady')[] = [];
+  a.laps.forEach((l, i) => (out[l.index] = kinds[i]!));
+  return out;
+}
+
 function LapTable({ a }: { a: ActivityDetail }) {
   const u = useUnits();
-  const kinds = useMemo(() => (isIntervalPlan(a) ? workRest(a.laps, a.sport) : a.laps.map((l) => (l.isRest ? ('rest' as const) : ('steady' as const)))), [a]);
+  const kinds = useMemo(() => lapKindsOf(a), [a]);
   const rowProps = useLapRow();
   const any = (f: (l: Lap) => unknown) => a.laps.some((l) => f(l) != null && f(l) !== 0);
   const pace = PACE_SPORTS.has(a.sport);
