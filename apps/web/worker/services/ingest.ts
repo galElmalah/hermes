@@ -37,6 +37,7 @@ import { getSettings } from '../db/settings';
 import { thresholdsOn } from '../db/thresholds';
 import { parseJson } from '../db/sql';
 import { encodeStreams, getStreams, MAX_FILE_BYTES, putFileStmt, putStreamsStmt, roundStreams } from '../db/streams';
+import { defaultGearStmts } from '../db/gear';
 import { newId } from '../lib/ids';
 import { autoPairDates } from './pairing';
 import type { IngestActivity, IngestResult, IngestSummary, RecomputeActivities } from './ingest.types';
@@ -576,6 +577,8 @@ export const ingestActivity: IngestActivity = async (env, input) => {
   const stmts: D1PreparedStatement[] = [upsertStmt(db, id, upstream, !existing)];
   if (stored && !reuseStored) stmts.push(putStreamsStmt(db, id, await encodeStreams(stored), stored.t.length));
   if (fitBytes && fitBytes.byteLength < MAX_FILE_BYTES) stmts.push(putFileStmt(db, id, fitBytes));
+  // A new activity gets the default gear of its sport (shoes, bike, other kit in use on that day).
+  if (!existing) stmts.push(...(await defaultGearStmts(db, id, sport, localDate)));
   await db.batch(stmts);
 
   const dates = [localDate];

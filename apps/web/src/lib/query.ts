@@ -75,12 +75,17 @@ export const qk = {
     log: (filters?: unknown) => ['garmin', 'log', filters ?? null] as const,
   },
   search: (q: string) => ['search', q] as const,
+  gear: {
+    all: ['gear'] as const,
+    list: ['gear', 'list'] as const,
+    activity: (id: string) => ['gear', 'activity', id] as const,
+  },
 };
 
 /** Everything derived from workouts/activities/notes. Call after mutations of training data. */
 export function invalidateTraining(): Promise<unknown> {
   return Promise.all(
-    [qk.calendar.all, qk.today, qk.weeks.all, qk.trends.all, qk.workouts.all, qk.activities.all, qk.journal.all].map(
+    [qk.calendar.all, qk.today, qk.weeks.all, qk.trends.all, qk.workouts.all, qk.activities.all, qk.journal.all, qk.gear.all].map(
       (queryKey) => queryClient.invalidateQueries({ queryKey }),
     ),
   );

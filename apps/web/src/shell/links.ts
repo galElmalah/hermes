@@ -49,6 +49,7 @@ export const links = {
   settingsProfile: () => linkOptions({ to: '/settings/profile' }),
   settingsZones: () => linkOptions({ to: '/settings/zones' }),
   settingsSports: () => linkOptions({ to: '/settings/sports' }),
+  settingsGear: () => linkOptions({ to: '/settings/gear' }),
   settingsGarmin: () => linkOptions({ to: '/settings/garmin' }),
   settingsSync: () => linkOptions({ to: '/settings/sync' }),
   settingsAppearance: () => linkOptions({ to: '/settings/appearance' }),

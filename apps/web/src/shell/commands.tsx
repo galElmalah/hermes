@@ -8,6 +8,7 @@ import { SPORT_META, type Sport } from '@cadence/core';
 import type { AnyRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import {
+  Backpack,
   BookCopy,
   CalendarCheck,
   Bot,
@@ -119,6 +120,7 @@ export function installDefaultCommands(router: AnyRouter, opts: { toggleRail: ()
     { id: 'nav.journal', group: 'Navigate', title: 'Journal', icon: <NotebookPen />, kbd: 'g j', keywords: ['notes'], perform: go('/journal') },
     { id: 'nav.settings', group: 'Navigate', title: 'Settings', icon: <Settings />, kbd: 'g s', perform: go('/settings/profile') },
     { id: 'nav.zones', group: 'Navigate', title: 'Zones & thresholds', subtitle: 'Settings', icon: <Settings />, keywords: ['ftp', 'lthr', 'css'], perform: go('/settings/zones') },
+    { id: 'nav.gear', group: 'Navigate', title: 'Gear', subtitle: 'Settings', icon: <Backpack />, keywords: ['shoes', 'bike', 'kit', 'mileage', 'retire'], perform: go('/settings/gear') },
     { id: 'nav.garmin', group: 'Navigate', title: 'Garmin connection', subtitle: 'Settings', icon: <RefreshCw />, perform: go('/settings/garmin') },
     { id: 'nav.synclog', group: 'Navigate', title: 'Sync log', subtitle: 'Settings', icon: <RefreshCw />, perform: go('/settings/sync') },
     { id: 'nav.devices', group: 'Navigate', title: 'Devices', subtitle: 'Settings', icon: <Smartphone />, keywords: ['iphone', 'ios', 'app', 'mobile', 'phone', 'token', 'revoke'], perform: go('/settings/devices') },

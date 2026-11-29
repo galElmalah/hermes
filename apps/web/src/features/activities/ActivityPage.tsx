@@ -53,6 +53,7 @@ import { deltaOf, heroStats, type Stat } from './stats';
 import { hasPeaks, lapsTitle, LapsSection, PeaksSection, StreamsSection, ZonesSection } from './Analysis';
 import { PlanSection, PreviousSection } from './Context';
 import { FiguresSection } from './figures';
+import { GearMeta } from './GearMeta';
 import { SPORT_TEXT } from './fmt';
 import { hasRoute, MapSection, MapSkeleton } from './MapSection';
 import { canSplit } from './splits';
@@ -208,7 +209,7 @@ function ActivityBody({ a }: { a: ActivityDetail }) {
 
 type Setter = (p: Parameters<ReturnType<typeof usePatchActivity>['mutate']>[0]['patch']) => Promise<unknown>;
 
-/** Quiet meta row: source · key toggle · intensity (popover). No outlined pills. */
+/** Quiet meta row: source · key toggle · intensity (popover) · gear (popover). No outlined pills. */
 function HeaderMeta({ a, set }: { a: ActivityDetail; set: Setter }) {
   const overridden = !!a.intensityOverride;
   return (
@@ -247,6 +248,7 @@ function HeaderMeta({ a, set }: { a: ActivityDetail; set: Setter }) {
           </div>
         )}
       </Popover>
+      <GearMeta a={a} />
     </>
   );
 }

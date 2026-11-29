@@ -9,12 +9,13 @@
  * use, so seeding is a resumable job: `startDemoSeed` (plan + connect + backfill cursor), then
  * `demoSeedStep` repeatedly (bounded batches of activities), until `phase === 'done'`.
  */
-import type { DayMarker, Event, LocalDate, Phase, PlannedWorkout, PlannedWorkoutInput, Sport, Template, Threshold } from '@cadence/core/domain';
+import type { DayMarker, Event, Gear, LocalDate, Phase, PlannedWorkout, PlannedWorkoutInput, Sport, Template, Threshold } from '@cadence/core/domain';
 import { addDays, diffDays, todayIn } from '@cadence/core/time';
 import { STARTER_TEMPLATES } from '@cadence/core/workout';
 import type { NormalizedActivity } from '@cadence/garmin';
 import { getActivityByGarminId } from '../db/activities';
 import { insertEvents, insertMarkers, insertPhases, putDayNote, putWeekNote } from '../db/furniture';
+import { putGear } from '../db/gear';
 import { getSettings, updateSettings } from '../db/settings';
 import { all } from '../db/sql';
 import { getState, logSync, putState } from '../db/sync';
@@ -231,7 +232,20 @@ async function seedPlan(env: Env, athlete: DemoAthlete, seedToday: LocalDate): P
   await insertMarkers(db, athlete.markers.map((m, i) => ({ ...m, id: `mk_demo_${i}` }) satisfies DayMarker));
   for (const n of athlete.dayNotes) if (n.date <= seedToday) await putDayNote(db, n.date, n.body);
   for (const w of athlete.weekNotes) await putWeekNote(db, w);
+  // gear before the backfill, so the real ingest assigns each activity its default kit
+  await putGear(db, demoGear(seedToday, now));
   return { planned: workouts.length, skipped };
+}
+
+/** The athlete's kit: a retired and a current pair of road shoes, the road bike and power pedals. */
+function demoGear(seedToday: LocalDate, now: string): Gear[] {
+  const base = { retired: false, startDistanceM: 0, createdAt: now, updatedAt: now };
+  return [
+    { ...base, id: 'gear_demo_shoes_old', name: 'Pegasus 40', kind: 'shoes', brand: 'Nike', defaultSports: ['run'], startDate: addDays(seedToday, -330), retireAtM: 700_000, retired: true, retiredOn: addDays(seedToday, -150) },
+    { ...base, id: 'gear_demo_shoes', name: 'Pegasus 41', kind: 'shoes', brand: 'Nike', defaultSports: ['run'], startDate: addDays(seedToday, -150), retireAtM: 700_000 },
+    { ...base, id: 'gear_demo_bike', name: 'Ultimate CF SL', kind: 'bike', brand: 'Canyon', defaultSports: ['bike'], startDate: addDays(seedToday, -400), startDistanceM: 4_200_000 },
+    { ...base, id: 'gear_demo_pedals', name: 'Assioma Duo', kind: 'other', brand: 'Favero', defaultSports: ['bike'], startDate: addDays(seedToday, -400) },
+  ];
 }
 
 /** Events with `resultActivityId` mapped from Garmin ids to our activity ids (when ingested). */
