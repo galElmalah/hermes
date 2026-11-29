@@ -206,11 +206,8 @@ export function PowerCalculator() {
 const POWER_ROWS = [5, 15, 30, 60, 120, 300, 600, 1200, 3600];
 const durLabel = (s: number) => (s < 60 ? `${s} s` : s < 3600 ? `${s / 60} min` : `${s / 3600} h`);
 
-/** Background for a cell from how close it is to the all-time best (1 = the best). */
-const heat = (f: number) => {
-  const a = Math.max(0, Math.min(1, (f - 0.75) / 0.25));
-  return a > 0 ? { background: `color-mix(in oklab, var(--color-series-1) ${Math.round(a * 38)}%, transparent)` } : undefined;
-};
+/** Text tone from how close a month came to the all-time best (1 = the best). */
+const tone = (f: number) => (f >= 0.97 ? 'text-fg-1' : f >= 0.9 ? 'text-fg-2' : 'text-fg-3');
 
 function OverTimeTable({ title, description, months, rows, cell, unitToggle }: {
   title: string;
@@ -221,36 +218,44 @@ function OverTimeTable({ title, description, months, rows, cell, unitToggle }: {
   unitToggle?: React.ReactNode;
 }) {
   const cols = [...months, 'all'];
+  const colCls = (c: string, i: number) => cn('px-1', c === 'all' ? 'border-l border-line-1 pl-3' : i === months.length - 1 && 'pr-3');
   return (
     <Section title={title} description={description} actions={unitToggle}>
       <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:thin] md:mx-0 md:px-0">
-        <table className="w-full min-w-max border-separate border-spacing-0 text-body-sm">
+        <table className="min-w-max border-separate border-spacing-0 text-body-sm">
           <thead>
             <tr className="text-right text-label text-fg-3">
-              <th className="sticky left-0 z-[2] h-9 border-b border-line-1 bg-canvas pr-3 text-left font-medium shadow-[-16px_0_0_var(--color-canvas)] md:shadow-none" />
-              {cols.map((c) => (
-                <th key={c} className={cn('h-9 border-b border-line-1 px-2 font-medium', c === 'all' && 'text-fg-2')}>{c === 'all' ? 'All-time' : monthLabel(c)}</th>
+              <th className="sticky left-0 z-[2] h-9 min-w-20 border-b border-line-1 bg-canvas pr-4 text-left md:min-w-28 font-medium shadow-[-16px_0_0_var(--color-canvas)] md:shadow-none" />
+              {cols.map((c, i) => (
+                <th key={c} className={cn('h-9 border-b border-line-1 font-medium', colCls(c, i), c === 'all' && 'text-fg-2')}>
+                  <span className="block min-w-16 px-2.5">{c === 'all' ? 'All-time' : monthLabel(c)}</span>
+                </th>
               ))}
             </tr>
           </thead>
           <tbody className="tabular-nums">
-            {rows.map((r) => (
+            {rows.map((r, ri) => (
               <tr key={r.key} className="text-right">
-                <td className="sticky left-0 z-[1] h-10 border-b border-line-1 bg-canvas pr-3 text-left text-fg-2 shadow-[-16px_0_0_var(--color-canvas)] md:shadow-none">{r.label}</td>
-                {cols.map((c) => {
+                <td className={cn('sticky left-0 z-[1] h-11 bg-canvas pr-4 text-left text-fg-2 shadow-[-16px_0_0_var(--color-canvas)] md:shadow-none', ri < rows.length - 1 && 'border-b border-line-1')}>{r.label}</td>
+                {cols.map((c, i) => {
                   const v = cell(r.key, c);
+                  const isAll = c === 'all';
+                  const pill = cn(
+                    'inline-flex h-7 items-center rounded-full px-2.5',
+                    isAll ? 'font-medium text-fg-1' : v?.best ? 'bg-[color-mix(in_oklab,var(--color-series-1)_22%,transparent)] font-medium text-fg-1' : v ? tone(v.f) : 'text-fg-4',
+                  );
                   return (
-                    <td key={c} className="h-10 border-b border-line-1 p-0.5">
+                    <td key={c} className={cn('h-11', colCls(c, i), ri < rows.length - 1 && 'border-b border-line-1')}>
                       {v ? (
                         v.activityId ? (
-                          <Link to="/activities/$id" params={{ id: v.activityId }} className={cn('flex h-9 min-w-14 items-center justify-end rounded-sm px-2 transition-opacity hover:opacity-80', v.best ? 'font-medium text-fg-1' : 'text-fg-2', c === 'all' && 'text-fg-1')} style={c === 'all' ? undefined : heat(v.f)}>
+                          <Link to="/activities/$id" params={{ id: v.activityId }} className={cn(pill, 'transition-colors hover:bg-surface-2 hover:text-fg-1')} title={isAll || v.best ? 'All-time best' : `${Math.round(v.f * 100)}% of your best`}>
                             {v.text}
                           </Link>
                         ) : (
-                          <span className="flex h-9 min-w-14 items-center justify-end px-2 text-fg-2" style={heat(v.f)}>{v.text}</span>
+                          <span className={pill}>{v.text}</span>
                         )
                       ) : (
-                        <span className="flex h-9 min-w-14 items-center justify-end px-2 text-fg-4">—</span>
+                        <span className={pill}>—</span>
                       )}
                     </td>
                   );
@@ -260,7 +265,13 @@ function OverTimeTable({ title, description, months, rows, cell, unitToggle }: {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-label text-fg-3">Shaded by how close each month came to your all-time best; bold = the best itself. Tap a value to open the ride or run.</p>
+      <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-label text-fg-3">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-3 w-5 rounded-full bg-[color-mix(in_oklab,var(--color-series-1)_22%,transparent)]" aria-hidden />
+          Month you set your best
+        </span>
+        <span>Brighter = closer to your best · tap a value to open it</span>
+      </p>
     </Section>
   );
 }
