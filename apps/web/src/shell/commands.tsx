@@ -29,8 +29,7 @@ import {
   Smartphone,
   Sparkle,
   Scale,
-  Sunrise,
-} from 'lucide-react';
+  Sunrise, CircleUserRound } from 'lucide-react';
 import { api, call } from '@/lib/api';
 import { formatDateMedium, formatIsoWeekRange } from '@/lib/format';
 import { localToday } from '@/lib/hooks/useToday';
@@ -116,6 +115,7 @@ export function installDefaultCommands(router: AnyRouter, opts: { toggleRail: ()
     { id: 'nav.wellness', group: 'Navigate', title: 'Wellness', subtitle: 'Trends', icon: <ChartSpline />, keywords: ['hrv', 'sleep'], perform: go('/trends/wellness') },
     { id: 'nav.weight', group: 'Navigate', title: 'Weight', subtitle: 'Trends', icon: <Scale />, keywords: ['weight', 'body', 'kg', 'goal', 'scale'], perform: go('/trends/weight') },
     { id: 'nav.activities', group: 'Navigate', title: 'Activities', icon: <History />, kbd: 'g a', perform: go('/activities') },
+    { id: 'nav.athlete', group: 'Navigate', title: 'Athlete', icon: <CircleUserRound />, kbd: 'g p', keywords: ['profile', 'me', 'gear', 'shoes', 'bike', 'records', 'thresholds'], perform: go('/athlete') },
     { id: 'nav.library', group: 'Navigate', title: 'Library', icon: <BookCopy />, kbd: 'g l', keywords: ['templates'], perform: go('/library') },
     { id: 'nav.journal', group: 'Navigate', title: 'Journal', icon: <NotebookPen />, kbd: 'g j', keywords: ['notes'], perform: go('/journal') },
     { id: 'nav.settings', group: 'Navigate', title: 'Settings', icon: <Settings />, kbd: 'g s', perform: go('/settings/profile') },

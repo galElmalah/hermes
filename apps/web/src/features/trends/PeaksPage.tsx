@@ -209,7 +209,7 @@ function effortLabel(distanceM: number, sport: Sport, units: UnitPrefs): string 
  * comes from, plus the best VDOT. Hidden when the range has no effort long enough to go on
  * (`predictRaces` → null) or covers fewer than two of the four distances.
  */
-function RacePredictions({ efforts, range }: { efforts: Effort[]; range: string }) {
+export function RacePredictions({ efforts, range }: { efforts: Effort[]; range: string }) {
   const units = useUnits();
   const r = useMemo(() => predictRaces(efforts), [efforts]);
   if (!r || r.predictions.length < 2) return null;

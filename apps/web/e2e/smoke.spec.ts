@@ -64,6 +64,18 @@ test.describe('signed in', () => {
     await expect(page.getByText('Whole activity', { exact: true })).toBeVisible();
   });
 
+  test('athlete: profile, gear in use, and a per-sport view', async ({ page }) => {
+    await page.goto('/athlete');
+    await expect(page.getByRole('heading', { name: 'Athlete', level: 1 })).toBeVisible();
+    await expect(page.getByText(/so far$/).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Gear in use' })).toBeVisible();
+    // the demo athlete runs: the Run tab shows its records and race predictions
+    await page.getByRole('navigation', { name: 'Sports' }).getByRole('button', { name: 'Run' }).click();
+    await expect(page).toHaveURL(/sport=run/);
+    await expect(page.getByRole('heading', { name: 'Records' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'Recent sessions' })).toBeVisible();
+  });
+
   test('trends overview shows tiles and charts', async ({ page }) => {
     await page.goto('/trends');
     await expect(page.getByRole('heading', { name: 'Trends', level: 1 })).toBeVisible();

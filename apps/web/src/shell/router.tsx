@@ -28,8 +28,7 @@ import {
   loginSearch,
   newWorkoutSearch,
   syncLogSearch,
-  trendsSearch,
-} from './search';
+  trendsSearch, athleteSearch } from './search';
 
 // ───────────── lazy feature modules (one chunk per feature) ─────────────
 const calendar = () => import('@/features/calendar/pages');
@@ -41,6 +40,7 @@ const today = () => import('@/features/today/pages');
 const library = () => import('@/features/library/pages');
 const journal = () => import('@/features/journal/pages');
 const settings = () => import('@/features/settings/pages');
+const athlete = () => import('@/features/athlete/AthletePage');
 const welcome = () => import('@/features/welcome/pages');
 const dev = () => import('./dev/pages');
 
@@ -166,6 +166,8 @@ const trendsSportRoute = createRoute({
   component: lazyRouteComponent(trends, 'TrendsSportPage'),
 });
 
+const athleteRoute = createRoute({ getParentRoute: () => appRoute, path: '/athlete', validateSearch: athleteSearch, component: lazyRouteComponent(athlete, 'AthletePage') });
+
 const weekRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/week/$isoWeek',
@@ -231,6 +233,7 @@ export const routeTree = rootRoute.addChildren([
     trendsWellnessRoute,
     trendsWeightRoute,
     trendsSportRoute,
+    athleteRoute,
     weekRoute,
     journalRoute,
     settingsRoute.addChildren([

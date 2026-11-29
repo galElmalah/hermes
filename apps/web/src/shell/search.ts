@@ -51,6 +51,9 @@ export const librarySearch = z.object({
 export type LibrarySearch = z.infer<typeof librarySearch>;
 
 export const TREND_RANGES = ['6w', '12w', '3m', '6m', '1y', 'all'] as const;
+/** /athlete: the sport tab (absent = All). */
+export const athleteSearch = z.object({ sport: Sport.optional().catch(undefined) });
+
 export const trendsSearch = z.object({
   range: opt(z.enum(TREND_RANGES)),
   sport: opt(Sport),

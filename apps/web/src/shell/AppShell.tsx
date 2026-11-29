@@ -98,6 +98,7 @@ export function AppShell() {
   useShortcut('nav.calendar', () => void router.navigate({ to: '/calendar' }));
   useShortcut('nav.trends', () => void router.navigate({ to: '/trends' }));
   useShortcut('nav.activities', () => void router.navigate({ to: '/activities' }));
+  useShortcut('nav.athlete', () => void router.navigate({ to: '/athlete' }));
   useShortcut('nav.library', () => void router.navigate({ to: '/library' }));
   useShortcut('nav.journal', () => void router.navigate({ to: '/journal' }));
   useShortcut('nav.settings', () => void router.navigate({ to: '/settings/profile' }));

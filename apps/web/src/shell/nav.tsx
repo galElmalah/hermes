@@ -1,7 +1,7 @@
-import { BookCopy, CalendarDays, ChartSpline, History, NotebookPen, Settings, Sunrise, type LucideIcon } from 'lucide-react';
+import { BookCopy, CalendarDays, ChartSpline, CircleUserRound, History, NotebookPen, Settings, Sunrise, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
-  to: '/today' | '/calendar' | '/trends' | '/activities' | '/library' | '/journal' | '/settings/profile';
+  to: '/today' | '/calendar' | '/trends' | '/activities' | '/athlete' | '/library' | '/journal' | '/settings/profile';
   label: string;
   icon: LucideIcon;
   /** Shortcut id from the registry. */
@@ -16,6 +16,7 @@ export const NAV: NavItem[] = [
   { to: '/calendar', label: 'Calendar', icon: CalendarDays, shortcut: 'nav.calendar', match: ['/calendar', '/week', '/season', '/events', '/workouts'] },
   { to: '/trends', label: 'Trends', icon: ChartSpline, shortcut: 'nav.trends', match: ['/trends'] },
   { to: '/activities', label: 'Activities', icon: History, shortcut: 'nav.activities', match: ['/activities'] },
+  { to: '/athlete', label: 'Athlete', icon: CircleUserRound, shortcut: 'nav.athlete', match: ['/athlete'] },
   { to: '/library', label: 'Library', icon: BookCopy, shortcut: 'nav.library', match: ['/library'] },
   { to: '/journal', label: 'Journal', icon: NotebookPen, shortcut: 'nav.journal', match: ['/journal'] },
 ];

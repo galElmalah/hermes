@@ -55,6 +55,7 @@ defineShortcuts([
   { id: 'nav.calendar', keys: 'g c', label: 'Go to Calendar', group: 'Navigation' },
   { id: 'nav.trends', keys: 'g r', label: 'Go to Trends', group: 'Navigation' },
   { id: 'nav.activities', keys: 'g a', label: 'Go to Activities', group: 'Navigation' },
+  { id: 'nav.athlete', keys: 'g p', label: 'Go to Athlete (profile, gear, sports)', group: 'Navigation' },
   { id: 'nav.library', keys: 'g l', label: 'Go to Library', group: 'Navigation' },
   { id: 'nav.journal', keys: 'g j', label: 'Go to Journal', group: 'Navigation' },
   { id: 'nav.settings', keys: 'g s', label: 'Go to Settings', group: 'Navigation' },
