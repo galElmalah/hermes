@@ -3,6 +3,8 @@ import type { DayMarker } from '../../src/domain';
 import {
   chooseMetric,
   computeCompliance,
+  loadComparable,
+  makeStep,
   pairActivities,
   pairScore,
   sportsCompatible,
@@ -29,7 +31,9 @@ describe('stateForRatio (§3.6.3 bands)', () => {
 });
 
 describe('computeCompliance', () => {
-  const p = planned({ id: 'p', date: '2026-11-20', plannedLoad: 80, plannedDurationSec: 3600, plannedDistanceM: 10000 });
+  // A structured plan: its planned load comes from step targets, like a pace / power activity load.
+  const structure = { steps: [makeStep({ role: 'active', measure: { type: 'time', sec: 3600 }, target: { type: 'pace_pct', low: 75, high: 80 } })] };
+  const p = planned({ id: 'p', date: '2026-11-20', plannedLoad: 80, plannedDurationSec: 3600, plannedDistanceM: 10000, structure });
   it('metric precedence: load → duration → distance', () => {
     expect(computeCompliance(p, activity({ id: 'a', localDate: '2026-11-20', load: 72 }), { today })).toEqual({ metric: 'load', ratio: 0.9, state: 'on_target' });
     // activity without load → duration (moving time)
@@ -46,6 +50,22 @@ describe('computeCompliance', () => {
     });
     expect(chooseMetric(p, undefined, ['distance', 'load'])).toBe('distance');
     expect(computeCompliance(p, activity({ id: 'a', localDate: '2026-11-20', distanceM: 13000 }), { today, metricOrder: ['distance'] }).state).toBe('partial_long');
+  });
+  it('load is only compared with a comparable load (structured plan, power / pace load)', () => {
+    // Yoga planned for 45′ without steps, done for 45′ with an HR load of 10 against an estimated 32.
+    const yoga = planned({ id: 'y', date: '2026-11-20', sport: 'other', plannedDurationSec: 2700, plannedLoad: 32 });
+    const done = activity({ id: 'a', localDate: '2026-11-20', sport: 'other', durationSec: 2700, movingSec: 2700, load: 10, loadSource: 'hr' });
+    expect(computeCompliance(yoga, done, { today })).toEqual({ metric: 'duration', ratio: 1, state: 'on_target' });
+    // A 4 h hike done in 4 h: duration, whatever the load says.
+    const hike = planned({ id: 'h', date: '2026-11-20', sport: 'hike', plannedDurationSec: 14400, plannedLoad: 185 });
+    expect(computeCompliance(hike, activity({ id: 'a', localDate: '2026-11-20', sport: 'hike', durationSec: 14400, movingSec: 14400, load: 84, loadSource: 'hr' }), { today }).state).toBe('on_target');
+    // A structured plan with an HR-based actual load: duration too.
+    expect(computeCompliance(p, activity({ id: 'a', localDate: '2026-11-20', load: 40, loadSource: 'hr' }), { today }).metric).toBe('duration');
+    // Load alone (nothing else planned) is still used.
+    const loadOnly = planned({ id: 'l', date: '2026-11-20', plannedLoad: 50 });
+    expect(computeCompliance(loadOnly, activity({ id: 'a', localDate: '2026-11-20', load: 50, loadSource: 'hr' }), { today }).metric).toBe('load');
+    expect(loadComparable(p, { loadSource: 'power' })).toBe(true);
+    expect(loadComparable(yoga, { loadSource: 'power' })).toBe(false);
   });
   it('ratio is rounded to whole % before banding', () => {
     expect(computeCompliance(p, activity({ id: 'a', localDate: '2026-11-20', load: 63.6 }), { today })).toEqual({ metric: 'load', ratio: 0.8, state: 'on_target' });

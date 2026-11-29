@@ -9,7 +9,8 @@
  *
  * Alignment, in order of preference:
  *  1. laps — the recording has one lap per planned step (watch-guided workout or manual lap
- *     presses) and the lap durations follow the plan → 1:1, confidence high;
+ *     presses) and the lap durations follow the plan → 1:1, confidence high. Rest laps (a pool
+ *     swim's wall rests) are dropped first when the plan has no step for them;
  *  2. streams — the recording is cut into homogeneous segments on the target metric (binary
  *     segmentation + merging, with lap marks and pauses as extra cut points) and the planned steps
  *     are aligned to runs of consecutive segments by dynamic programming. A step may span several
@@ -18,7 +19,9 @@
  *     whether hard steps really were harder than the recoveries next to them, and how much was
  *     skipped / extra;
  *  3. session — no structure, nothing measurable, or no trustworthy alignment: totals only, with no
- *     per-step numbers.
+ *     per-step numbers (structured plans: plus how much of the planned hard work the recording shows).
+ *
+ * Scoring: see "scoring model" below.
  */
 import type {
   Activity,
@@ -45,28 +48,85 @@ import { flattenStructure, type FlatStep } from './structure';
 import { HR_ZONE_PCT_LTHR, POWER_ZONE_PCT, rowSpeedFromPower } from './tables';
 import { targetShort } from './title';
 
-export const EXECUTION_VERSION = 1;
+export const EXECUTION_VERSION = 2;
 
-/** Role weights for the overall score (× planned seconds). */
-export const ROLE_WEIGHT: Record<StepRole, number> = {
+// ───────────────────────────── scoring model ─────────────────────────────
+//
+// A coach's reading of a session, in numbers (docs/MOBILE_API.md §4 "Score"):
+//
+//  step score   S = 100 · I · V
+//    I (intensity fit, 0–1): how close to the target band the step was: the fit of its average,
+//      lowered (never raised) by the fit of its smoothed samples — min(avg, 0.4·avg + 0.6·samples)
+//      — so a rep that faded in its last third loses credit even when its average still scrapes
+//      into the band, while normal second-to-second noise costs nothing. Credit for a relative
+//      deviation d outside the band is fit(d, h) = exp(−ln2 · (d/h)^1.5): 1 at the band edge, ½ at
+//      the half-credit deviation h, no cliff anywhere. h depends on the metric and on what the
+//      step is for (HALF_* below): reps are judged tightly both ways, easy steps going harder
+//      loosely and going easier hardly at all; short steps (strides) more loosely still.
+//    V (volume fit, 0–1): planned vs actual time (or distance) with a tolerance of
+//      ±max(10 s, 8 %) (±max(20 m, 5 %) for distance). Short: (r / (1 − tol))^1.4 for key steps,
+//      linear for the others — doing 60 % of a tempo is worth ~50 %. Long: fit(ln r − ln(1 + tol), h)
+//      with h = 0.3 for key steps and 0.7 for the others (a long warm-up costs little).
+//  weights      w = planned load of the step (≈ seconds × IF², the training stress it was meant to
+//      give) × role factor (ROLE_FACTOR). Reps dominate; warm-up / cool-down / recoveries count
+//      a little; accents (key steps < 1 min next to ≥ 5 min of key work: strides) count half.
+//  session      score = Σ w·S / (Σ w·m + Σ w_extra)
+//      m = 1.5 for a skipped key step (active / other, not an accent), else 1: missing a rep costs more than its
+//      share of the plan. Extra blocks of ≥ 3 min harder than the plan's easy steps add
+//      w_extra = 0.2 × their load with S = 0 (extra easy time is free).
+//  sub-scores   completion = Σ_done w / Σ w·m · intensity = mean I · volume = mean V (w-weighted over
+//      the steps done), so score ≈ completion × intensity × volume.
+//  session method (no trustworthy alignment): the totals score (sessionScore of the compliance
+//      ratio), less the share of the plan's hard work that the recording does not show at its
+//      target (hardWork) — a steady jog instead of 5 × 4′ does not score on its totals.
+
+/** Role factor on a step's planned load for its weight in the score. */
+export const ROLE_FACTOR: Record<StepRole, number> = {
   active: 1,
-  other: 0.75,
+  other: 1,
   warmup: 0.4,
   cooldown: 0.4,
-  recovery: 0.4,
+  recovery: 0.5,
   rest: 0.25,
 };
 
+const KEY_ROLES: ReadonlySet<StepRole> = new Set(['active', 'other']);
 const EASY_ROLES: ReadonlySet<StepRole> = new Set(['warmup', 'cooldown', 'recovery', 'rest']);
+
+/** Skipped key steps count this many times their weight. */
+const SKIP_KEY_FACTOR = 1.5;
+
+/** Half-credit deviation outside the band (fraction) for key work (reps, tempo, a main set). */
+const HALF_KEY: Record<ExecutionMetric, number> = { speed: 0.045, power: 0.08, hr: 0.05, cadence: 0.08 };
+/** Easy work (warm-up, cool-down, an easy main set) going harder than planned. */
+const HALF_EASY_OVER: Record<ExecutionMetric, number> = { speed: 0.25, power: 0.3, hr: 0.09, cadence: 0.15 };
+/** Recoveries / rests between reps going harder than planned (it costs the next rep). */
+const HALF_RECOVERY_OVER: Record<ExecutionMetric, number> = { speed: 0.15, power: 0.2, hr: 0.07, cadence: 0.15 };
+/** Any easy step going easier than planned (walking a recovery is fine). */
+const HALF_EASY_UNDER: Record<ExecutionMetric, number> = { speed: 0.6, power: 0.6, hr: 0.2, cadence: 0.3 };
+/** Share of the intensity fit taken from the step's samples (the rest from its average). */
+const SAMPLE_SHARE = 0.6;
+
+/** Smooth credit 0–1 for a relative deviation d ≥ 0 outside a band: 1 at 0, ½ at h, no cliff. */
+export function fitCurve(d: number, h: number): number {
+  if (!(d > 0)) return 1;
+  return Math.exp(-Math.LN2 * Math.pow(d / h, 1.5));
+}
+
+/**
+ * Volume fit 0–1 for actual ÷ planned `r`, flat within ±tol, then smooth: short → (r/(1−tol))^k
+ * (k = 1.4 for key work, 1 otherwise), long → fitCurve on the log excess with half credit at h.
+ */
+export function volumeFit(r: number, tol: number, key: boolean, longHalf = key ? 0.3 : 0.7): number {
+  if (!(r > 0)) return 0;
+  if (r < 1 - tol) return Math.pow(r / (1 - tol), key ? 1.4 : 1);
+  return fitCurve(Math.log(r) - Math.log(1 + tol), longHalf);
+}
 
 /** Point targets are widened by this tolerance (fraction, or bpm for HR). */
 const POINT_TOL: Record<ExecutionMetric, number> = { speed: 0.025, power: 0.03, hr: 3, cadence: 0.025 };
 /** Grace on range edges for the "on" verdict (fraction). */
 const RANGE_GRACE = 0.01;
-/** Deviation outside the band (fraction) at which the intensity score reaches 0. */
-const ZERO_AT: Record<ExecutionMetric, number> = { speed: 0.08, power: 0.12, hr: 0.08, cadence: 0.1 };
-/** Same, for easy steps going easier than planned (gentler). */
-const EASY_UNDER_ZERO_AT = 0.4;
 /** Minimum meaningful level change per metric (segment merging, heterogeneity). */
 const DELTA_MIN: Record<ExecutionMetric, number> = { speed: 0.12, power: 15, hr: 6, cadence: 5 };
 
@@ -105,7 +165,16 @@ interface PlanStep {
   /** True when the planned target is a single value (widened band). */
   point: boolean;
   ramp: boolean;
+  /** Easy by role (warm-up, cool-down, recovery, rest) — drives the alignment's hard/easy classes. */
   easy: boolean;
+  /** Key work: active / other. */
+  key: boolean;
+  /** Easy by its target (endurance or easier, e.g. the main set of an easy run) or by role. */
+  easyTarget: boolean;
+  /** Weight in the score: planned load × role factor (× ½ for an accent). */
+  weight: number;
+  /** A key step under a minute in a plan with long key work (strides): half weight, no skip penalty. */
+  accent: boolean;
 }
 
 const ROLE_LABEL: Record<StepRole, string> = {
@@ -281,9 +350,13 @@ function buildPlan(input: ExecutionInput, units: Units): PlanStep[] {
   const seen = new Map<string, number>();
   const activeTop = flat.filter((f) => f.step.role === 'active' && f.repeatIds.length === 0).length;
   let topActive = 0;
+  const secOf = (step: Step) => (step.measure.type === 'time' ? step.measure.sec : estimateStep(step, sport, thresholds).durationSec);
+  // Short accents (strides, sprints < 1 min) next to long key work (≥ 5 min) are garnish.
+  const longKey = flat.some((f) => KEY_ROLES.has(f.step.role) && secOf(f.step) >= 300);
   return flat.map((f, index) => {
     const step = f.step;
     const est = estimateStep(step, sport, thresholds);
+    const accent = longKey && KEY_ROLES.has(step.role) && Math.max(1, est.durationSec) < 60;
     const occ = (seen.get(step.id) ?? 0) + 1;
     seen.set(step.id, occ);
     const total = occurrences.get(step.id) ?? 1;
@@ -313,6 +386,11 @@ function buildPlan(input: ExecutionInput, units: Units): PlanStep[] {
       point: r.point,
       ramp: r.ramp,
       easy: EASY_ROLES.has(step.role),
+      key: KEY_ROLES.has(step.role),
+      easyTarget: EASY_ROLES.has(step.role) || (est.intensity.source === 'target' && est.intensity.level <= 2),
+      // Planned load (≈ h × IF² × 100), floored so an open rest still has a little weight.
+      weight: (accent ? 0.5 : 1) * ROLE_FACTOR[step.role] * Math.max(est.load, (Math.max(1, est.durationSec) / 3600) * 0.25 * 100),
+      accent,
     };
   });
 }
@@ -426,6 +504,8 @@ interface Seg {
   startSec: number;
   endSec: number;
   sec: number;
+  /** Seconds moving (speed above MOVING_MPS; = sec without a speed stream) — swim pace excludes wall rest. */
+  movingSec: number;
   distM: number | null;
   sum: Record<ExecutionMetric, number>;
   cnt: Record<ExecutionMetric, number>;
@@ -437,9 +517,17 @@ function zeroRec(): Record<ExecutionMetric, number> {
   return { speed: 0, power: 0, hr: 0, cadence: 0 };
 }
 
+/** Below this speed (m/s) a sample is standing / resting at the wall. */
+const MOVING_MPS = 0.3;
+
 function segOf(rec: Rec, a: number, b: number): Seg {
   const sum = zeroRec();
   const cnt = zeroRec();
+  let movingSec = b - a;
+  if (rec.ch.speed) {
+    movingSec = 0;
+    for (let i = a; i < b; i++) if (rec.ch.speed[i] > MOVING_MPS) movingSec++;
+  }
   for (const m of METRICS) {
     const x = rec.ch[m];
     if (!x) continue;
@@ -459,7 +547,7 @@ function segOf(rec: Rec, a: number, b: number): Seg {
     if (Number.isFinite(d0) && Number.isFinite(d1)) distM = Math.max(0, d1 - d0);
   }
   if (distM === null && cnt.speed > 0) distM = (sum.speed / cnt.speed) * (b - a);
-  return { a, b, startSec: rec.t[a], endSec: rec.t[b - 1] + 1, sec: b - a, distM, sum, cnt };
+  return { a, b, startSec: rec.t[a], endSec: rec.t[b - 1] + 1, sec: b - a, movingSec, distM, sum, cnt };
 }
 
 function segMean(s: Pick<Seg, 'sum' | 'cnt'>, m: ExecutionMetric): number {
@@ -553,12 +641,16 @@ function segmentStreams(rec: Rec, metric: ExecutionMetric, laps: readonly Lap[],
   return segs.map((s) => segOf(rec, s.a, s.b));
 }
 
-function lapSegments(laps: readonly Lap[], rec: Rec | null): Seg[] {
+/**
+ * One segment per lap. `ownEnd`: a lap ends at its own start + duration rather than at the next
+ * lap's start (rest laps were dropped: the wall rest between two swim laps belongs to neither).
+ */
+function lapSegments(laps: readonly Lap[], rec: Rec | null, ownEnd = false): Seg[] {
   const out: Seg[] = [];
   laps.forEach((l, i) => {
     const next = laps[i + 1];
     if (rec) {
-      const endT = next ? next.startSec : l.startSec + l.durationSec;
+      const endT = next && !ownEnd ? next.startSec : l.startSec + l.durationSec;
       let a = 0;
       while (a < rec.n && rec.t[a] < l.startSec) a++;
       let b = a;
@@ -577,7 +669,7 @@ function lapSegments(laps: readonly Lap[], rec: Rec | null): Seg[] {
     put('power', l.avgPower);
     put('hr', l.avgHr);
     put('cadence', l.avgCadence);
-    out.push({ a: i, b: i + 1, startSec: l.startSec, endSec: l.startSec + l.durationSec, sec, distM: l.distanceM ?? null, sum, cnt });
+    out.push({ a: i, b: i + 1, startSec: l.startSec, endSec: l.startSec + l.durationSec, sec, movingSec: sec, distM: l.distanceM ?? null, sum, cnt });
   });
   return out;
 }
@@ -655,7 +747,8 @@ function alignDP(ctx: AlignContext, opts: { allowMulti: boolean }): Assignment {
     if (p.target && p.target.metric === boundary) own = (p.target.low + p.target.high) / 2;
     else if (p.easy) own = easyLevel;
     else if (p.role === 'active') own = ctx.hardRef;
-    const opp = p.easy ? ctx.hardRef : p.role === 'active' ? easyLevel : null;
+    // An easy main set (an easy run) has no easier class to be confused with.
+    const opp = p.easy ? ctx.hardRef : p.role === 'active' && !p.easyTarget ? easyLevel : null;
     return own !== null && opp !== null && Math.abs(own - opp) > dMin ? { own, opp } : null;
   });
   const conflicting = (i: number, j: number): number => {
@@ -809,28 +902,107 @@ function unionSeg(segs: Seg[], j0: number, j1: number): Seg {
   const sum = zeroRec();
   const cnt = zeroRec();
   let secs = 0;
+  let moving = 0;
   let distM: number | null = 0;
   for (let j = j0; j < j1; j++) {
     const s = segs[j];
     for (const m of METRICS) (sum[m] += s.sum[m]), (cnt[m] += s.cnt[m]);
     secs += s.sec;
+    moving += s.movingSec;
     distM = distM !== null && s.distM !== null ? distM + s.distM : null;
   }
-  return { a: segs[j0].a, b: segs[j1 - 1].b, startSec: segs[j0].startSec, endSec: segs[j1 - 1].endSec, sec: secs, distM, sum, cnt };
+  return { a: segs[j0].a, b: segs[j1 - 1].b, startSec: segs[j0].startSec, endSec: segs[j1 - 1].endSec, sec: secs, movingSec: moving, distM, sum, cnt };
 }
+
+/** Rolling mean of x[a, b) over a centred window w, restricted to the window (NaN-aware). */
+function windowSmooth(x: Float64Array, a: number, b: number, w: number): Float64Array {
+  const n = b - a;
+  const out = new Float64Array(n);
+  const h = Math.floor(w / 2);
+  let sum = 0;
+  let cnt = 0;
+  let lo = a;
+  let hi = a - 1;
+  for (let i = a; i < b; i++) {
+    const l = Math.max(a, i - h);
+    const r = Math.min(b - 1, i + h);
+    while (hi < r) {
+      hi++;
+      if (Number.isFinite(x[hi])) (sum += x[hi]), cnt++;
+    }
+    while (lo < l) {
+      if (Number.isFinite(x[lo])) (sum -= x[lo]), cnt--;
+      lo++;
+    }
+    out[i - a] = cnt ? sum / cnt : NaN;
+  }
+  return out;
+}
+
+/** Smoothing window (s) for judging samples, and the extra width of the band for them (normal
+ * second-to-second variability: terrain, gusts, gears — not an execution error). */
+const SAMPLE_SMOOTH: Record<ExecutionMetric, number> = { speed: 31, power: 61, hr: 15, cadence: 15 };
+const SAMPLE_TOL: Record<ExecutionMetric, number> = { speed: 0.01, power: 0.04, hr: 0.005, cadence: 0.02 };
+
+/** Samples ignored at the start of a step while the effort (or, much slower, HR) settles. */
+function settleSamples(m: ExecutionMetric, n: number): number {
+  return m === 'hr' ? Math.min(45, Math.floor(n * 0.25)) : Math.min(10, Math.floor(n * 0.1));
+}
+
+/** Seconds over which a short step's average is unreliable (GPS lag, getting up to speed, HR lag). */
+const SHORT_STEP_SEC: Record<ExecutionMetric, number> = { speed: 20, power: 10, hr: 60, cadence: 15 };
+
+/** Half-credit deviation for a step going over (harder) / under (easier) its band. */
+function halfFor(p: PlanStep, m: ExecutionMetric, over: boolean): number {
+  // Short steps are judged more loosely: × (1 + k / seconds), e.g. ×2 for a 20″ stride on pace.
+  const short = 1 + SHORT_STEP_SEC[m] / Math.max(10, p.plannedSec ?? p.estSec);
+  if (!over) return short * (p.easyTarget ? HALF_EASY_UNDER[m] : HALF_KEY[m]);
+  if (p.role === 'recovery' || p.role === 'rest') return short * HALF_RECOVERY_OVER[m];
+  return short * (p.easyTarget ? HALF_EASY_OVER[m] : HALF_KEY[m]);
+}
+
+/** Credit for a value against a band [lo, hi]. */
+function bandFit(p: PlanStep, m: ExecutionMetric, v: number, lo: number, hi: number): number {
+  if (v < lo) return fitCurve((lo - v) / lo, halfFor(p, m, false));
+  if (v > hi) return fitCurve((v - hi) / hi, halfFor(p, m, true));
+  return 1;
+}
+
+/** A hard step whose last third dropped below its band and clearly below its first two thirds. */
+interface Fade {
+  /** Average of the last third (native units). */
+  value: number;
+  sec: number;
+}
+
+/** Minimum drop (fraction) of the last third vs the first two thirds to call a fade. */
+const FADE_MIN: Record<ExecutionMetric, number> = { speed: 0.02, power: 0.04, hr: Infinity, cadence: 0.04 };
 
 function round(x: number, dp = 0): number {
   const f = 10 ** dp;
   return Math.round(x * f) / f;
 }
 
-function measure(p: PlanStep | null, w: Window, rec: Rec | null, sport: Sport, units: Units) {
+interface Measured {
+  actual: NonNullable<ExecutionStep['actual']>;
+  intensity: ExecutionStep['intensity'];
+  duration: ExecutionStep['duration'];
+  /** Intensity fit 0–1 (null: no measurable target or no data). */
+  fI: number | null;
+  /** Volume fit 0–1 (null: lap-button / reps step, or no distance for a distance step). */
+  fV: number | null;
+  fade: Fade | null;
+}
+
+function measure(p: PlanStep | null, w: Window, rec: Rec | null, sport: Sport, units: Units): Measured {
   const s = w.seg;
   const avg = (m: ExecutionMetric) => {
     const v = segMean(s, m);
     return Number.isFinite(v) ? v : null;
   };
-  const avgSpeed = s.distM !== null && s.sec > 0 && s.distM > 0 ? s.distM / s.sec : avg('speed');
+  // Swim pace is over the time swimming (wall rest inside a rep's window is not pace).
+  const paceSec = sport === 'swim' && s.movingSec > 0.5 * s.sec ? s.movingSec : s.sec;
+  const avgSpeed = s.distM !== null && paceSec > 0 && s.distM > 0 ? s.distM / paceSec : avg('speed');
   const actual: NonNullable<ExecutionStep['actual']> = {
     startSec: round(s.startSec, 1),
     endSec: round(s.endSec, 1),
@@ -841,11 +1013,12 @@ function measure(p: PlanStep | null, w: Window, rec: Rec | null, sport: Sport, u
     avgPower: avg('power') !== null ? round(avg('power')!) : null,
     avgCadence: avg('cadence') !== null ? round(avg('cadence')!) : null,
   };
-  if (!p) return { actual, intensity: null, duration: null, sI: null as number | null, sD: null as number | null };
+  if (!p) return { actual, intensity: null, duration: null, fI: null, fV: null, fade: null };
 
   // ── intensity
   let intensity: ExecutionStep['intensity'] = null;
-  let sI: number | null = null;
+  let fI: number | null = null;
+  let fade: Fade | null = null;
   const t = p.target;
   if (t) {
     const m = t.metric;
@@ -854,13 +1027,15 @@ function measure(p: PlanStep | null, w: Window, rec: Rec | null, sport: Sport, u
       let delta: number;
       let deltaPct: number;
       let verdict: 'on' | 'over' | 'under';
-      let dev: number; // fraction outside the band, for the score
+      let fAvg: number;
       let actualStart: number | undefined;
       let actualEnd: number | undefined;
       let ref: number;
-      const hasSamples = rec && w.a !== undefined && w.b !== undefined && rec.ch[m];
-      if (p.ramp && t.from !== undefined && t.to !== undefined) {
-        const series = hasSamples ? rec!.ch[m]! : null;
+      const series = rec && w.a !== undefined && w.b !== undefined ? rec.ch[m] : undefined;
+      const isRamp = p.ramp && t.from !== undefined && t.to !== undefined;
+      // Ramps are judged against their line ± twice the point tolerance (nobody holds a ramp exactly).
+      const rampTol = (mid: number) => 2 * (m === 'hr' ? POINT_TOL.hr : mid * POINT_TOL[m]);
+      if (isRamp) {
         if (series) {
           const n = w.b! - w.a!;
           const k = Math.max(1, Math.round(n * 0.2));
@@ -876,15 +1051,22 @@ function measure(p: PlanStep | null, w: Window, rec: Rec | null, sport: Sport, u
           actualStart = v;
           actualEnd = v;
         }
-        const tol = m === 'hr' ? POINT_TOL.hr / ((t.from + t.to) / 2) : POINT_TOL[m];
-        const ds = (actualStart - t.from) / t.from;
-        const de = (actualEnd - t.to) / t.to;
+        // Start and end, each against its own end of the ramp (± tolerance; the first / last 20 %
+        // average sits 10 % into the ramp, so that end's target moves accordingly).
+        const at = (f: number) => t.from! + (t.to! - t.from!) * f;
+        const devOf = (x: number, target: number) => {
+          const tol = rampTol(target);
+          return x < target - tol ? (x - (target - tol)) / target : x > target + tol ? (x - (target + tol)) / target : 0;
+        };
+        const ds = devOf(actualStart, at(0.1));
+        const de = devOf(actualEnd, at(0.9));
         const avgDev = (ds + de) / 2;
-        ref = (t.from + t.to) / 2;
-        deltaPct = Math.abs(avgDev) <= tol ? 0 : avgDev;
+        ref = (t.from! + t.to!) / 2;
+        deltaPct = avgDev;
         delta = deltaPct * ref;
-        verdict = deltaPct === 0 ? 'on' : deltaPct > 0 ? 'over' : 'under';
-        dev = Math.max(0, Math.abs(avgDev) - tol);
+        verdict = Math.abs(deltaPct) < 1e-9 ? 'on' : deltaPct > 0 ? 'over' : 'under';
+        const fs = (d: number) => fitCurve(Math.abs(d), halfFor(p, m, d > 0));
+        fAvg = (fs(ds) + fs(de)) / 2;
       } else {
         const loG = t.low * (1 - RANGE_GRACE);
         const hiG = t.high * (1 + RANGE_GRACE);
@@ -892,7 +1074,6 @@ function measure(p: PlanStep | null, w: Window, rec: Rec | null, sport: Sport, u
           verdict = 'on';
           delta = 0;
           deltaPct = 0;
-          dev = 0;
           ref = v;
         } else {
           const over = v > hiG;
@@ -901,38 +1082,72 @@ function measure(p: PlanStep | null, w: Window, rec: Rec | null, sport: Sport, u
           ref = p.point ? t.plannedLow : over ? t.plannedHigh : t.plannedLow;
           delta = v - ref;
           deltaPct = delta / ref;
-          dev = outsideRel(v, t.low, t.high).dev;
         }
+        fAvg = bandFit(p, m, v, t.low, t.high);
       }
-      // time in target
+      // Samples: time in target (raw band, as reported) and the sample fit (smoothed, settled).
       let inTargetPct: number | null = null;
-      if (hasSamples) {
-        const raw = rec!.ch[m]!;
-        const x = m === 'hr' ? raw : smooth(raw, 5);
+      let fSamples: number | null = null;
+      if (series) {
+        const a = w.a!;
+        const b = w.b!;
+        const n = b - a;
+        const raw = m === 'hr' ? series : smooth(series, 5);
+        // Swims: judge the swimming, not the wall (resting samples are left out of the smoothing).
+        const src = sport === 'swim' && m === 'speed' ? series.map((x) => (x > MOVING_MPS ? x : NaN)) : series;
+        const sm = windowSmooth(src, a, b, SAMPLE_SMOOTH[m]);
+        const settle = settleSamples(m, n);
         let inside = 0;
         let c = 0;
-        const n = w.b! - w.a!;
-        for (let i = w.a!; i < w.b!; i++) {
-          const xv = x[i];
-          if (!Number.isFinite(xv)) continue;
-          c++;
+        let fitSum = 0;
+        let fitN = 0;
+        for (let i = a; i < b; i++) {
           let lo = t.low;
           let hi = t.high;
-          if (p.ramp && t.from !== undefined && t.to !== undefined) {
-            const f = n > 1 ? (i - w.a!) / (n - 1) : 0.5;
-            const mid = t.from + (t.to - t.from) * f;
-            const tol = m === 'hr' ? POINT_TOL.hr : mid * POINT_TOL[m];
-            lo = mid - tol;
-            hi = mid + tol;
+          if (isRamp) {
+            const f = n > 1 ? (i - a) / (n - 1) : 0.5;
+            const mid = t.from! + (t.to! - t.from!) * f;
+            lo = mid - rampTol(mid) / 2;
+            hi = mid + rampTol(mid) / 2;
           }
-          if (xv >= lo * (1 - RANGE_GRACE) && xv <= hi * (1 + RANGE_GRACE)) inside++;
+          const xv = raw[i];
+          if (Number.isFinite(xv)) {
+            c++;
+            if (xv >= lo * (1 - RANGE_GRACE) && xv <= hi * (1 + RANGE_GRACE)) inside++;
+          }
+          const sv = sm[i - a];
+          const resting = sport === 'swim' && m === 'speed' && !(series[i] > MOVING_MPS);
+          if (i - a >= settle && Number.isFinite(sv) && !resting) {
+            // Ramps: the sample band is the line ± the full ramp tolerance.
+            fitSum += isRamp ? bandFit(p, m, sv, 2 * lo - (lo + hi) / 2, 2 * hi - (lo + hi) / 2) : bandFit(p, m, sv, lo * (1 - SAMPLE_TOL[m]), hi * (1 + SAMPLE_TOL[m]));
+            fitN++;
+          }
         }
         inTargetPct = c ? round((100 * inside) / c) : null;
+        fSamples = fitN >= 10 ? fitSum / fitN : null;
+        // Fade: the last third of a hard step (≥ 2:30) below its band and below the rest of it.
+        if (!p.easyTarget && !isRamp && n >= 150 && FADE_MIN[m] < Infinity) {
+          const cut = a + Math.floor((2 * n) / 3);
+          let s1 = 0;
+          let c1 = 0;
+          let s2 = 0;
+          let c2 = 0;
+          for (let i = a + settle; i < b; i++) {
+            const x = series[i];
+            if (!Number.isFinite(x)) continue;
+            if (i < cut) (s1 += x), c1++;
+            else (s2 += x), c2++;
+          }
+          if (c1 > 20 && c2 > 20) {
+            const first = s1 / c1;
+            const last = s2 / c2;
+            if (last < t.low * (1 - RANGE_GRACE) && last < first * (1 - FADE_MIN[m])) fade = { value: last, sec: b - cut };
+          }
+        }
       }
-      const easyUnder = p.easy && verdict === 'under';
-      const zeroAt = easyUnder ? EASY_UNDER_ZERO_AT : ZERO_AT[m];
-      const sAvg = 100 * Math.max(0, 1 - dev / zeroAt);
-      sI = inTargetPct !== null && !easyUnder ? 0.6 * sAvg + 0.4 * inTargetPct : sAvg;
+      // Samples can only lower the credit (a fade, a surge, a blown half): the average decides how
+      // far off the step was as a whole.
+      fI = fSamples !== null ? Math.min(fAvg, (1 - SAMPLE_SHARE) * fAvg + SAMPLE_SHARE * fSamples) : fAvg;
       intensity = {
         metric: m,
         actual: round(v, m === 'speed' ? 3 : 0),
@@ -947,31 +1162,28 @@ function measure(p: PlanStep | null, w: Window, rec: Rec | null, sport: Sport, u
       }
       if (m === 'speed' && verdict !== 'on' && v > 0 && ref > 0) {
         const unitM = PACE_UNIT_M[paceUnitFor(sport, units, sport === 'swim' && units === 'imperial')];
-        intensity.deltaPaceSec = round(unitM / ref - unitM / v);
+        intensity.deltaPaceSec = round(unitM / ref - unitM / (isRamp ? ref * (1 + deltaPct) : v));
       }
     }
   }
 
-  // ── duration
+  // ── duration / distance
   let duration: ExecutionStep['duration'] = null;
-  let sD: number | null = null;
+  let fV: number | null = null;
   if (p.plannedSec !== null) {
     const a = s.sec;
     const d = a - p.plannedSec;
     const tol = Math.max(10, 0.08 * p.plannedSec);
     duration = { basis: 'time', planned: p.plannedSec, actual: round(a), delta: round(d), verdict: Math.abs(d) <= tol ? 'on' : d > 0 ? 'long' : 'short' };
+    fV = volumeFit(a / p.plannedSec, tol / p.plannedSec, p.key && !p.easyTarget);
   } else if (p.plannedM !== null && s.distM !== null) {
     const a = s.distM;
     const d = a - p.plannedM;
     const tol = Math.max(20, 0.05 * p.plannedM);
     duration = { basis: 'distance', planned: p.plannedM, actual: round(a, 1), delta: round(d, 1), verdict: Math.abs(d) <= tol ? 'on' : d > 0 ? 'long' : 'short' };
+    fV = volumeFit(a / p.plannedM, tol / p.plannedM, p.key && !p.easyTarget);
   }
-  if (duration) {
-    const r = duration.actual / duration.planned;
-    const lr = r > 0 ? Math.abs(Math.log(r)) : 3;
-    sD = duration.verdict === 'on' ? 100 : 100 * Math.max(0, 1 - Math.max(0, lr - 0.05) / 0.6);
-  }
-  return { actual, intensity, duration, sI, sD };
+  return { actual, intensity, duration, fI, fV, fade };
 }
 
 // ───────────────────────────── text ─────────────────────────────
@@ -981,30 +1193,72 @@ function signedPaceText(sec: number): string {
   return a >= 60 ? fmtClock(a) : `${a} s`;
 }
 
-function intensityText(i: NonNullable<ExecutionStep['intensity']>, p: PlanStep, sport: Sport, units: Units): string {
-  const harder = i.delta > 0;
-  if (i.metric === 'speed') {
-    const what = p.ramp ? 'the ramp' : p.point ? 'target' : harder ? 'the fast end of the range' : 'the slow end of the range';
-    const ps = i.deltaPaceSec ?? 0;
-    // A minute or more off (a walked recovery): the actual pace reads better than the difference.
-    if (Math.abs(ps) >= 60 && i.actual > 0 && p.target) return `${paceText(i.actual, sport, units)}/${paceUnit(sport, units)} vs ${nativeText('speed', p.target.plannedLow, p.target.plannedHigh, sport, units)}`;
-    return `${signedPaceText(ps)}/${paceUnit(sport, units)} ${harder ? 'faster' : 'slower'} than ${what}`;
-  }
-  const what = p.ramp ? 'the ramp' : p.point ? 'target' : harder ? 'the top of the range' : 'the bottom of the range';
-  const unit = i.metric === 'power' ? 'W' : i.metric === 'hr' ? 'bpm' : sport === 'run' ? 'spm' : 'rpm';
-  return `${Math.abs(Math.round(i.delta))} ${unit} ${harder ? 'above' : 'below'} ${what}`;
+function metricUnit(m: ExecutionMetric, sport: Sport): string {
+  return m === 'power' ? 'W' : m === 'hr' ? 'bpm' : sport === 'run' || sport === 'walk' || sport === 'hike' ? 'spm' : 'rpm';
 }
 
+/** One value in a metric, display-ready: "4:48/km", "226 W", "167 bpm". */
+function valueText(m: ExecutionMetric, v: number, sport: Sport, units: Units): string {
+  if (m === 'speed') return `${paceText(v, sport, units)}/${paceUnit(sport, units)}`;
+  return `${fmtNum(Math.round(v))} ${metricUnit(m, sport)}`;
+}
+
+/** A spread of values: "4:41–4:45/km", "226–231 W". */
+function valuesText(m: ExecutionMetric, vs: number[], sport: Sport, units: Units): string {
+  const lo = Math.min(...vs);
+  const hi = Math.max(...vs);
+  if (m === 'speed') {
+    const a = paceText(hi, sport, units);
+    const b = paceText(lo, sport, units);
+    return `${a === b ? a : fmtRange(a, b)}/${paceUnit(sport, units)}`;
+  }
+  const a = fmtNum(Math.round(lo));
+  const b = fmtNum(Math.round(hi));
+  return `${a === b ? a : fmtRange(a, b)} ${metricUnit(m, sport)}`;
+}
+
+/** The planned target in native units, without the relative prefix: "5:00/km", "238–250 W", "125→188 W". */
+function targetPlain(t: ExecutionTarget, sport: Sport, units: Units): string {
+  if (t.from !== undefined && t.to !== undefined) {
+    const f = (x: number) => (t.metric === 'speed' ? paceText(x, sport, units) : fmtNum(Math.round(x)));
+    return `${f(t.from)}→${f(t.to)}${t.metric === 'speed' ? `/${paceUnit(sport, units)}` : ` ${metricUnit(t.metric, sport)}`}`;
+  }
+  return nativeText(t.metric, t.plannedLow, t.plannedHigh, sport, units);
+}
+
+/** The gap to the band in words: "12 s/km fast", "1:20/km slow", "12 W low", "6 bpm high". */
+function gapText(metric: ExecutionMetric, delta: number, deltaPaceSec: number | undefined, sport: Sport, units: Units): string {
+  const harder = delta > 0;
+  if (metric === 'speed') return `${signedPaceText(deltaPaceSec ?? 0)}/${paceUnit(sport, units)} ${harder ? 'fast' : 'slow'}`;
+  return `${fmtNum(Math.abs(Math.round(delta)))} ${metricUnit(metric, sport)} ${harder ? 'high' : 'low'}`;
+}
+
+/** "4:48/km vs 5:00/km (12 s/km fast)" · ramps: "ramped 140→160 W vs 125→188 W (low)". */
+function intensityText(i: NonNullable<ExecutionStep['intensity']>, p: PlanStep, sport: Sport, units: Units): string {
+  const t = p.target!;
+  if (p.ramp && i.actualStart !== undefined && i.actualEnd !== undefined) {
+    const f = (x: number) => (i.metric === 'speed' ? paceText(x, sport, units) : fmtNum(Math.round(x)));
+    const unit = i.metric === 'speed' ? `/${paceUnit(sport, units)}` : ` ${metricUnit(i.metric, sport)}`;
+    return `ramped ${f(i.actualStart)}→${f(i.actualEnd)}${unit} vs ${targetPlain(t, sport, units)} (${i.delta > 0 ? 'too hard' : 'too easy'})`;
+  }
+  return `${valueText(i.metric, i.actual, sport, units)} vs ${targetPlain(t, sport, units)} (${gapText(i.metric, i.delta, i.deltaPaceSec, sport, units)})`;
+}
+
+function fadeText(f: Fade, m: ExecutionMetric, sport: Sport, units: Units): string {
+  return `faded to ${valueText(m, f.value, sport, units)} over the last ${fmtClock(f.sec)}`;
+}
+
+/** "3:12 of 4:00" / "720 m of 800 m". */
 function durationText(d: NonNullable<ExecutionStep['duration']>, sport: Sport, units: Units): string {
-  if (d.basis === 'time') return d.delta < 0 ? `ended ${fmtClock(-d.delta)} early` : `${fmtClock(d.delta)} long`;
-  return `${fmtDistance(Math.abs(d.delta), sport, units)} ${d.delta < 0 ? 'short' : 'long'}`;
+  if (d.basis === 'time') return `${fmtClock(d.actual)} of ${fmtClock(d.planned)}`;
+  return `${fmtDistance(d.actual, sport, units)} of ${fmtDistance(d.planned, sport, units)}`;
 }
 
 // ───────────────────────────── main ─────────────────────────────
 
-function sessionScore(ratio: number): number {
-  if (!(ratio > 0)) return 0;
-  return Math.round(100 * Math.max(0, Math.min(1, 1 - Math.max(0, Math.abs(Math.log(ratio)) - 0.05) / 0.65)));
+/** Totals-only score: 100 within ±8 %, then the volume curve (≈ 74 at 75 %, 40 at half, 49 at double). */
+export function sessionScore(ratio: number): number {
+  return Math.round(100 * volumeFit(ratio, 0.08, true, 0.6));
 }
 
 function totalsOf(input: ExecutionInput) {
@@ -1016,13 +1270,71 @@ function totalsOf(input: ExecutionInput) {
   };
 }
 
-function sessionResult(input: ExecutionInput, note: string, plannedCount: number): ExecutionAnalysis {
+interface HardWork {
+  metric: ExecutionMetric;
+  /** Share of the plan's weight in that hard work (0–1). */
+  share: number;
+  /** Planned seconds of hard key work in that metric. */
+  plannedSec: number;
+  /** Recorded seconds at (or above) the easiest of those targets; seconds below it count partly. */
+  actualSec: number;
+  /** The easiest hard target, for the summary. */
+  target: ExecutionTarget;
+}
+
+/**
+ * Session fallback with a structured plan and a recording: how much of the planned hard work
+ * (key steps above endurance) shows up in the recording at its intensity, whatever the order.
+ * Keeps a blown session (reps jogged, a steady run instead of intervals) from scoring on its
+ * totals alone.
+ */
+function hardWork(plan: PlanStep[], rec: Rec | null): HardWork | null {
+  if (!rec) return null;
+  const hard = plan.filter((p) => p.key && !p.easyTarget && p.target && !p.ramp && coverage(rec.ch[p.target.metric]) >= 0.5);
+  if (!hard.length) return null;
+  const secOf = (p: PlanStep) => p.plannedSec ?? p.estSec;
+  const byMetric = new Map<ExecutionMetric, number>();
+  for (const p of hard) byMetric.set(p.target!.metric, (byMetric.get(p.target!.metric) ?? 0) + secOf(p));
+  const metric = [...byMetric.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const steps = hard.filter((p) => p.target!.metric === metric);
+  const easiest = steps.reduce((a, b) => (b.target!.low < a.target!.low ? b : a));
+  const lo = easiest.target!.low;
+  const x = windowSmooth(rec.ch[metric]!, 0, rec.n, 9);
+  // Seconds at the target count fully, seconds below it with the key-step credit (no cliff).
+  let actualSec = 0;
+  for (let i = 0; i < rec.n; i++) {
+    if (!Number.isFinite(x[i])) continue;
+    const dt = i + 1 < rec.n ? Math.min(3, Math.max(0, rec.t[i + 1] - rec.t[i])) : 1;
+    actualSec += dt * (x[i] >= lo ? 1 : fitCurve((lo - x[i]) / lo, HALF_KEY[metric]));
+  }
+  const share = steps.reduce((s, p) => s + p.weight, 0) / Math.max(1e-9, plan.reduce((s, p) => s + p.weight, 0));
+  return { metric, share, plannedSec: steps.reduce((s, p) => s + secOf(p), 0), actualSec, target: easiest.target! };
+}
+
+function sessionResult(input: ExecutionInput, note: string, plannedCount: number, hard: HardWork | null = null): ExecutionAnalysis {
   const c = input.compliance;
+  const units = input.units ?? 'metric';
   const pct = Math.round(c.ratio * 100);
   const hasPlan = (input.workout.plannedLoad ?? 0) > 0 || (input.workout.plannedDurationSec ?? 0) > 0 || (input.workout.plannedDistanceM ?? 0) > 0;
   const word = c.metric === 'load' ? 'load' : c.metric === 'duration' ? 'time' : 'distance';
-  const summary = hasPlan ? `Did ${pct}% of the planned ${word}` : 'No planned totals to compare';
-  const state: ComplianceState = ['planned', 'missed', 'excused', 'unplanned'].includes(c.state) ? stateForRatio(c.ratio) : c.state;
+  const totals = hasPlan ? sessionScore(c.ratio) : 100;
+  let summary = hasPlan ? `Did ${pct}% of the planned ${word}` : 'No planned totals to compare';
+  let state: ComplianceState = ['planned', 'missed', 'excused', 'unplanned'].includes(c.state) ? stateForRatio(c.ratio) : c.state;
+  let score = totals;
+  let intensity: number | null = null;
+  if (hard && hard.plannedSec > 0) {
+    // Hard work found ÷ planned; more than planned is no penalty here (it is what the totals say).
+    const fit = volumeFit(Math.min(1, hard.actualSec / hard.plannedSec), 0.15, true);
+    intensity = Math.round(100 * fit);
+    // The missing hard work costs its share of the plan.
+    score = Math.round(totals * (1 - hard.share * (1 - fit)));
+    if (fit < 0.9 && hard.share >= 0.2) {
+      const tt = targetPlain(hard.target, input.workout.sport, units);
+      const at = `at ${tt}${hard.target.metric === 'speed' ? ' or faster' : ' or more'}`;
+      summary += hard.actualSec < 30 ? `; none of the planned ${fmtClock(hard.plannedSec)} ${at}` : `; only ${fmtClock(hard.actualSec)} of the planned ${fmtClock(hard.plannedSec)} ${at}`;
+      if (score < 80) state = score >= 50 ? 'partial_short' : 'off_short';
+    }
+  }
   return {
     version: EXECUTION_VERSION,
     workoutId: input.workout.id,
@@ -1030,9 +1342,10 @@ function sessionResult(input: ExecutionInput, note: string, plannedCount: number
     method: 'session',
     confidence: 'low',
     note,
-    score: hasPlan ? sessionScore(c.ratio) : 100,
+    score,
     state,
     summary,
+    ...(hasPlan ? { subScores: { completion: totals, intensity, volume: null } } : {}),
     counts: { planned: plannedCount, onTarget: 0, over: 0, under: 0, skipped: 0, extra: 0 },
     ...totalsOf(input),
     steps: [],
@@ -1074,13 +1387,43 @@ function pickBoundary(plan: PlanStep[], rec: Rec): ExecutionMetric | null {
 function refs(plan: PlanStep[], boundary: ExecutionMetric | null): { hardRef: number | null; easyRef: number | null } {
   let hardRef: number | null = null;
   let easyRef: number | null = null;
+  // Hard steps: active steps above endurance (all active steps when every one is easy).
+  const anyHard = plan.some((p) => p.role === 'active' && !p.easyTarget && p.target?.metric === boundary);
   for (const p of plan) {
     if (!p.target || p.target.metric !== boundary) continue;
-    if (p.role === 'active') hardRef = hardRef === null ? p.target.low : Math.min(hardRef, p.target.low);
-    else if (p.easy) easyRef = easyRef === null ? p.target.high : Math.max(easyRef, p.target.high);
+    if (p.role === 'active') {
+      if (!anyHard || !p.easyTarget) hardRef = hardRef === null ? p.target.low : Math.min(hardRef, p.target.low);
+    } else if (p.easy) easyRef = easyRef === null ? p.target.high : Math.max(easyRef, p.target.high);
   }
   if (hardRef !== null && easyRef !== null && easyRef >= hardRef) easyRef = null;
   return { hardRef, easyRef };
+}
+
+/** Old-style role weights (× planned seconds), used only for the alignment confidence. */
+const CONF_ROLE_WEIGHT: Record<StepRole, number> = { active: 1, other: 0.75, warmup: 0.4, cooldown: 0.4, recovery: 0.4, rest: 0.25 };
+
+/** Threshold of a metric for a sport (IF of an extra block), or undefined. */
+function metricThreshold(m: ExecutionMetric, sport: Sport, th: ThresholdSnapshot): number | undefined {
+  return m === 'speed' ? speedThreshold(sport, th) : m === 'power' ? powerThreshold(sport, th) : m === 'hr' ? lthrOf(th) : undefined;
+}
+
+interface Row {
+  out: ExecutionStep;
+  p: PlanStep | null;
+  /** Weight in the score (PlanStep.weight; extras: 0.2 × their load, or 0). */
+  w: number;
+  /** Weight multiplier: SKIP_KEY_FACTOR for a skipped key step, else 1. */
+  m: number;
+  /** Step score 0–100 (null: not scored). */
+  s: number | null;
+  fI: number | null;
+  fV: number | null;
+  fade: Fade | null;
+  /** Confidence weight (role × seconds). */
+  cw: number;
+  sortKey: number;
+  dir: number; // +1 over/long, −1 under/short
+  bMean: number | null;
 }
 
 /** Plan-vs-actual analysis. Pure; see the module comment and docs/MOBILE_API.md §4. */
@@ -1093,7 +1436,17 @@ export function analyzeExecution(input: ExecutionInput): ExecutionAnalysis {
     return sessionResult(input, 'Strength sets are compared on totals only', plan.length);
 
   const rec = buildRec(input.streams);
-  const laps = cleanLaps(input.laps ?? []);
+  let laps = cleanLaps(input.laps ?? []);
+  // Rest laps (pool swims record one per wall rest) when the plan has no step for them: a swim
+  // set "3 × 400 r20" is three steps, not six.
+  let ownEnd = false;
+  if (!lapsMatch(plan, laps)) {
+    const moving = laps.filter((l) => !l.isRest && !(l.distanceM === 0 && sport === 'swim'));
+    if (moving.length < laps.length && lapsMatch(plan, moving)) {
+      laps = moving;
+      ownEnd = true;
+    }
+  }
   let segs: Seg[];
   let assign: Assignment;
   let method: 'laps' | 'streams';
@@ -1102,7 +1455,7 @@ export function analyzeExecution(input: ExecutionInput): ExecutionAnalysis {
   let capMedium = false;
 
   if (lapsMatch(plan, laps)) {
-    segs = lapSegments(laps, rec);
+    segs = lapSegments(laps, rec, ownEnd);
     if (segs.length !== plan.length) return sessionResult(input, 'Laps could not be read', plan.length);
     assign = { runs: plan.map((_, i) => ({ j0: i, j1: i + 1 })), extra: segs.map(() => false) };
     method = 'laps';
@@ -1140,15 +1493,6 @@ export function analyzeExecution(input: ExecutionInput): ExecutionAnalysis {
     const seg = unionSeg(segs, j0, j1);
     return rec ? { a: seg.a, b: seg.b, seg } : { seg };
   };
-  interface Row {
-    out: ExecutionStep;
-    p: PlanStep | null;
-    w: number;
-    s: number | null;
-    sortKey: number;
-    dir: number; // +1 over/long, −1 under/short
-    bMean: number | null;
-  }
   const rows: Row[] = [];
   plan.forEach((p, i) => {
     const run = assign.runs[i];
@@ -1173,9 +1517,9 @@ export function analyzeExecution(input: ExecutionInput): ExecutionAnalysis {
       deviation: 'Not done',
       score: 0,
     };
-    const w = ROLE_WEIGHT[p.role] * (p.plannedSec ?? p.estSec);
+    const cw = CONF_ROLE_WEIGHT[p.role] * (p.plannedSec ?? p.estSec);
     if (!run) {
-      rows.push({ out: base, p, w, s: 0, sortKey: Infinity, dir: -1, bMean: null });
+      rows.push({ out: base, p, w: p.weight, m: p.key && !p.accent ? SKIP_KEY_FACTOR : 1, s: 0, fI: null, fV: null, fade: null, cw, sortKey: Infinity, dir: -1, bMean: null });
       return;
     }
     const win = windowOf(run.j0, run.j1);
@@ -1183,27 +1527,41 @@ export function analyzeExecution(input: ExecutionInput): ExecutionAnalysis {
     base.actual = m.actual;
     base.intensity = m.intensity;
     base.duration = m.duration;
-    const sI = m.sI;
-    const sD = m.sD;
-    const score = sI !== null && sD !== null ? 0.6 * sI + 0.4 * sD : (sI ?? sD ?? 100);
+    const fI = m.fI ?? 1;
+    const fV = m.fV ?? 1;
+    const score = 100 * fI * fV;
     const iv = m.intensity?.verdict ?? 'on';
     const dv = m.duration?.verdict ?? 'on';
     let verdict: ExecutionVerdict = 'on_target';
     const iDir = iv === 'over' ? 1 : iv === 'under' ? -1 : 0;
     const dDir = dv === 'long' ? 1 : dv === 'short' ? -1 : 0;
-    if (iDir && dDir && iDir !== dDir) {
-      const iPen = (100 - (sI ?? 100)) * 0.6;
-      const dPen = (100 - (sD ?? 100)) * 0.4;
-      verdict = (iPen >= dPen ? iDir : dDir) > 0 ? 'over' : 'under';
-    } else if (iDir || dDir) verdict = (iDir || dDir) > 0 ? 'over' : 'under';
+    // A fade on an otherwise "on" hard step that cost real credit reads as under.
+    const fDir = !iDir && m.fade && fI < 0.9 ? -1 : 0;
+    if (iDir && dDir && iDir !== dDir) verdict = (1 - fI >= 1 - fV ? iDir : dDir) > 0 ? 'over' : 'under';
+    else if (iDir || dDir || fDir) verdict = (iDir || dDir || fDir) > 0 ? 'over' : 'under';
     base.verdict = verdict;
     const parts: string[] = [];
     if (m.intensity && iv !== 'on') parts.push(intensityText(m.intensity, p, sport, units));
+    else if (m.intensity && m.fade) parts.push(fadeText(m.fade, m.intensity.metric, sport, units));
     if (m.duration && dv !== 'on') parts.push(durationText(m.duration, sport, units));
     base.deviation = parts.length ? parts.join(' · ') : null;
     base.score = Math.round(score);
+    base.subScores = { intensity: m.fI !== null ? Math.round(100 * m.fI) : null, volume: m.fV !== null ? Math.round(100 * m.fV) : null };
     const bm = boundary ? segMean(win.seg, boundary) : NaN;
-    rows.push({ out: base, p, w, s: score, sortKey: win.seg.startSec, dir: verdict === 'over' ? 1 : verdict === 'under' ? -1 : 0, bMean: Number.isFinite(bm) ? bm : null });
+    rows.push({
+      out: base,
+      p,
+      w: p.weight,
+      m: 1,
+      s: score,
+      fI: m.fI,
+      fV: m.fV,
+      fade: m.fade,
+      cw,
+      sortKey: win.seg.startSec,
+      dir: verdict === 'over' ? 1 : verdict === 'under' ? -1 : 0,
+      bMean: Number.isFinite(bm) ? bm : null,
+    });
   });
   // Skipped steps sort right after the previous step in plan order.
   for (let i = 0; i < rows.length; i++) if (rows[i].sortKey === Infinity) rows[i].sortKey = i > 0 ? rows[i - 1].sortKey + 0.001 : -1;
@@ -1219,6 +1577,10 @@ export function analyzeExecution(input: ExecutionInput): ExecutionAnalysis {
     const bm = boundary ? segMean(win.seg, boundary) : NaN;
     const easy = Number.isFinite(bm) && ((easyRef !== null && bm <= easyRef * 1.02) || (easyRef === null && hardRef !== null && bm < hardRef * 0.85));
     const counts = win.seg.sec >= 180 && !easy && Number.isFinite(bm);
+    // Extra hard time costs a little: 0.2 × its load (≈ h × IF² × 100).
+    const thr = boundary ? metricThreshold(boundary, sport, input.thresholds) : undefined;
+    const ifx = thr && Number.isFinite(bm) ? Math.min(1.3, bm / thr) : 0.85;
+    const what = boundary && Number.isFinite(bm) ? ` · ${valueText(boundary, bm, sport, units)}` : '';
     rows.push({
       out: {
         plannedIndex: null,
@@ -1232,12 +1594,17 @@ export function analyzeExecution(input: ExecutionInput): ExecutionAnalysis {
         intensity: null,
         duration: null,
         verdict: 'extra',
-        deviation: `${fmtClock(win.seg.sec)} not in the plan`,
+        deviation: `${fmtClock(win.seg.sec)} not in the plan${what}`,
         score: null,
       },
       p: null,
-      w: counts ? 0.3 * win.seg.sec : 0,
+      w: counts ? 0.2 * (win.seg.sec / 3600) * 100 * ifx * ifx : 0,
+      m: 1,
       s: counts ? 0 : null,
+      fI: null,
+      fV: null,
+      fade: null,
+      cw: counts ? 0.3 * win.seg.sec : 0,
       sortKey: win.seg.startSec,
       dir: 1,
       bMean: Number.isFinite(bm) ? bm : null,
@@ -1269,24 +1636,37 @@ export function analyzeExecution(input: ExecutionInput): ExecutionAnalysis {
       if (a.bMean !== null && b.bMean !== null && a.out.actual && b.out.actual && a.bMean > b.bMean * 1.03) good++;
     }
     const contrast = pairs ? good / pairs : 1;
-    const totalPlan = planned.reduce((s, r) => s + r.w, 0);
-    const skipped = planned.filter((r) => !r.out.actual).reduce((s, r) => s + r.w, 0);
+    const totalPlan = planned.reduce((s, r) => s + r.cw, 0);
+    const skipped = planned.filter((r) => !r.out.actual).reduce((s, r) => s + r.cw, 0);
     const totalRec = segs.reduce((s, g) => s + g.sec, 0);
-    const extraSec = rows.filter((r) => !r.p).reduce((s, r) => s + (r.out.actual?.durationSec ?? 0) * (r.w > 0 ? 1 : 0.5), 0);
+    const extraSec = rows.filter((r) => !r.p).reduce((s, r) => s + (r.out.actual?.durationSec ?? 0) * (r.cw > 0 ? 1 : 0.5), 0);
     const c = 1 - 0.35 * Math.min(1, medDur / 0.7) - 0.35 * (1 - contrast) - 0.3 * Math.min(1, skipped / Math.max(1, totalPlan) + extraSec / Math.max(1, totalRec));
     confidence = c >= 0.75 ? 'high' : c >= 0.5 ? 'medium' : 'low';
     if (capMedium && confidence === 'high') confidence = 'medium';
-    if (confidence === 'low') return sessionResult(input, "The recording doesn't line up with the plan's steps well enough to judge them one by one", plan.length);
+    if (confidence === 'low') return sessionResult(input, "The recording doesn't line up with the plan's steps well enough to judge them one by one", plan.length, hardWork(plan, rec));
   }
 
-  // ── score, state
+  // ── score, state, sub-scores
   const scored = rows.filter((r) => r.s !== null && r.w > 0);
-  const W = scored.reduce((s, r) => s + r.w, 0);
-  const score = W > 0 ? Math.round(scored.reduce((s, r) => s + r.w * r.s!, 0) / W) : 100;
-  for (const r of rows) r.out.weight = W > 0 && r.s !== null ? round(r.w / W, 3) : 0;
+  const D = scored.reduce((s, r) => s + r.w * r.m, 0);
+  const score = D > 0 ? Math.round(scored.reduce((s, r) => s + r.w * r.s!, 0) / D) : 100;
+  for (const r of rows) r.out.weight = D > 0 && r.s !== null ? round((r.w * r.m) / D, 3) : 0;
+  const plannedRows = rows.filter((r) => r.p);
+  const Dp = plannedRows.reduce((s, r) => s + r.w * r.m, 0);
+  const done = plannedRows.filter((r) => r.out.actual);
+  const mean = (list: Row[], f: (r: Row) => number | null): number | null => {
+    const xs = list.filter((r) => f(r) !== null);
+    const ws = xs.reduce((s, r) => s + r.w, 0);
+    return ws > 0 ? Math.round((100 * xs.reduce((s, r) => s + r.w * f(r)!, 0)) / ws) : null;
+  };
+  const subScores = {
+    completion: Dp > 0 ? Math.round((100 * done.reduce((s, r) => s + r.w, 0)) / Dp) : 100,
+    intensity: mean(done, (r) => r.fI),
+    volume: mean(done, (r) => r.fV),
+  };
   let state: ComplianceState = 'on_target';
   if (score < 80) {
-    const dir = scored.reduce((s, r) => s + r.w * (100 - r.s!) * r.dir, 0);
+    const dir = scored.reduce((s, r) => s + r.w * r.m * (100 - r.s!) * r.dir, 0);
     const long = dir > 0;
     state = score >= 50 ? (long ? 'partial_long' : 'partial_short') : long ? 'off_long' : 'off_short';
   }
@@ -1309,7 +1689,8 @@ export function analyzeExecution(input: ExecutionInput): ExecutionAnalysis {
     note,
     score,
     state,
-    summary: summarize(plan, rows, sport, units),
+    summary: summarize(rows, sport, units),
+    subScores,
     counts,
     ...totalsOf(input),
     steps,
@@ -1402,6 +1783,15 @@ function splitShared(plan: PlanStep[], segs: Seg[], assign: Assignment, rec: Rec
   }
 }
 
+/** "rep 2", "reps 3–4", "reps 1, 3 and 5", "7 reps" (scattered and many). */
+function repsLabel(iters: number[]): string {
+  const v = [...iters].sort((a, b) => a - b);
+  if (v.length === 1) return `rep ${v[0]}`;
+  if (v.every((x, i) => i === 0 || x === v[i - 1] + 1)) return `reps ${v[0]}–${v[v.length - 1]}`;
+  if (v.length > 3) return `${v.length} reps`;
+  return `reps ${v.slice(0, -1).join(', ')} and ${v[v.length - 1]}`;
+}
+
 function rangeText(values: number[], unit: string): string {
   const v = values.map((x) => Math.abs(Math.round(x))).sort((a, b) => a - b);
   const lo = v[0];
@@ -1410,71 +1800,136 @@ function rangeText(values: number[], unit: string): string {
   return lo === hi ? `${f(lo)} ${unit}` : `${f(lo)}–${f(hi)} ${unit}`;
 }
 
-function summarize(plan: PlanStep[], rows: { out: ExecutionStep; p: PlanStep | null; w: number }[], sport: Sport, units: Units): string {
+/** Credit below which a support step (warm-up, cool-down, recoveries) is worth a mention. */
+const MENTION_FIT = 0.9;
+
+/**
+ * The one-line summary, most important first (at most three phrases): the main set's reps (done,
+ * hit, which ones were off and by how much, in the athlete's units), other key steps, then
+ * warm-up / cool-down, recoveries and extra time.
+ */
+function summarize(rows: Row[], sport: Sport, units: Units): string {
   const phrases: string[] = [];
   const byPlan = rows.filter((r) => r.p);
-  // The main set: the repeat block with the most planned active time.
-  const activeInRepeat = byPlan.filter((r) => r.p!.role === 'active' && r.p!.inRepeat);
+  const keyW = byPlan.filter((r) => r.p!.key).reduce((s, r) => s + r.w, 0);
+  // The main set: the repeat block with the most planned active time (accents such as strides
+  // are not a main set).
+  const activeInRepeat = byPlan.filter((r) => r.p!.role === 'active' && r.p!.inRepeat && r.p!.repeat && !r.p!.accent);
   const groupSec = new Map<string, number>();
-  for (const r of activeInRepeat) groupSec.set(r.p!.flat.repeatIds[0], (groupSec.get(r.p!.flat.repeatIds[0]) ?? 0) + (r.p!.plannedSec ?? r.p!.estSec));
+  const groupW = new Map<string, number>();
+  for (const r of activeInRepeat) {
+    const g = r.p!.flat.repeatIds[0];
+    groupSec.set(g, (groupSec.get(g) ?? 0) + (r.p!.plannedSec ?? r.p!.estSec));
+    groupW.set(g, (groupW.get(g) ?? 0) + r.w);
+  }
   const mainGroup = [...groupSec.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
   const reps = activeInRepeat.filter((r) => r.p!.flat.repeatIds[0] === mainGroup);
-  const otherSkipped = byPlan.filter((r) => !r.out.actual && (r.p!.role === 'active' || r.p!.role === 'other') && !reps.includes(r)).length;
-  const directionPhrase = (subject: string, list: typeof byPlan): string | null => {
-    const withI = list.filter((r) => r.out.intensity && r.out.intensity.verdict !== 'on');
-    const half = Math.max(1, Math.ceil(list.length / 2));
-    const over = withI.filter((r) => r.out.intensity!.verdict === 'over');
-    const under = withI.filter((r) => r.out.intensity!.verdict === 'under');
-    const pick = over.length >= half ? { l: over, up: true } : under.length >= half ? { l: under, up: false } : null;
-    if (!pick) return null;
-    const m = pick.l[0].out.intensity!.metric;
-    if (m === 'speed') return `${subject} ran ${rangeText(pick.l.map((r) => r.out.intensity!.deltaPaceSec ?? 0), `s/${paceUnit(sport, units)}`)} ${pick.up ? 'fast' : 'slow'}`;
-    const unit = m === 'power' ? 'W' : m === 'hr' ? 'bpm' : sport === 'run' ? 'spm' : 'rpm';
-    return `${subject} ran ${rangeText(pick.l.map((r) => r.out.intensity!.delta), unit)} ${pick.up ? 'high' : 'low'}`;
+  const accents = byPlan.filter((r) => r.p!.accent);
+  const iter = (r: Row) => r.p!.repeat!.iteration;
+  const otherSkipped = byPlan.filter((r) => !r.out.actual && r.p!.key && !r.p!.accent && !reps.includes(r)).length;
+  const verb = (m: ExecutionMetric, harder: boolean) => (m === 'speed' ? (harder ? 'fast' : 'slow') : harder ? 'high' : 'low');
+  const all = (n: number) => (n === 2 ? 'both' : `all ${n}`);
+
+  /** "reps 3–4 faded: 5:15–5:18/km vs 5:00/km" for one direction's reps. */
+  const groupPhrase = (subject: string, list: Row[], word: string, value: (r: Row) => number): string => {
+    const m = list[0].out.intensity!.metric;
+    const targets = new Set(list.map((r) => targetPlain(r.p!.target!, sport, units)));
+    if (targets.size === 1) return `${subject} ${word}: ${valuesText(m, list.map(value), sport, units)} vs ${[...targets][0]}`;
+    const gaps = list.filter((r) => r.out.intensity!.verdict !== 'on');
+    if (!gaps.length) return `${subject} ${word}`;
+    return m === 'speed'
+      ? `${subject} ${word} by ${rangeText(gaps.map((r) => r.out.intensity!.deltaPaceSec ?? 0), `s/${paceUnit(sport, units)}`)}`
+      : `${subject} ${word} by ${rangeText(gaps.map((r) => r.out.intensity!.delta), metricUnit(m, sport))}`;
   };
-  const durationPhrase = (subject: string, list: typeof byPlan): string | null => {
-    const half = Math.max(1, Math.ceil(list.length / 2));
-    const short = list.filter((r) => r.out.duration?.verdict === 'short').length;
-    const long = list.filter((r) => r.out.duration?.verdict === 'long').length;
-    if (short >= half) return `${subject} cut short`;
-    if (long >= half) return `${subject} ran long`;
-    return null;
-  };
-  if (reps.length >= 2) {
+
+  // Reps lead the summary when they carry a fair part of the key work (not 2 × 20″ in a long run).
+  const mainIsReps = reps.length >= 2 && groupW.get(mainGroup!)! >= 0.25 * keyW;
+  if (mainIsReps) {
     const n = reps.length;
     const done = reps.filter((r) => r.out.actual);
-    const hit = reps.filter((r) => r.out.verdict === 'on_target').length;
-    phrases.push(done.length < n ? `Did ${done.length} of ${n} reps` : hit === n ? `Hit all ${n} reps` : `Hit ${hit} of ${n} reps`);
-    if (done.length) {
-      const d = directionPhrase('reps', done);
-      const t = durationPhrase('reps', done);
-      if (d && t) phrases.push(`${d} and ${t.endsWith('cut short') ? 'short' : 'long'}`);
-      else if (d ?? t) phrases.push((d ?? t)!);
+    const skippedIters = reps.filter((r) => !r.out.actual).map(iter);
+    const withI = done.filter((r) => r.out.intensity);
+    const over = withI.filter((r) => r.out.intensity!.verdict === 'over');
+    const under = withI.filter((r) => r.out.intensity!.verdict === 'under');
+    const faded = withI.filter((r) => r.out.intensity!.verdict === 'on' && r.fade && (r.fI ?? 1) < 0.9);
+    const hit = done.filter((r) => r.out.verdict === 'on_target').length;
+    const sameDir = done.length >= 2 && (over.length === done.length || under.length === done.length);
+    if (!done.length) phrases.push(`skipped ${all(n)} reps`);
+    else if (done.length < n) {
+      const trailing = skippedIters.every((k, i, a) => k === n - a.length + 1 + i);
+      phrases.push(`did ${done.length} of ${n} reps (${trailing ? `stopped after rep ${done.length}` : `skipped ${repsLabel(skippedIters)}`})`);
+    } else if (hit === n) phrases.push(`hit ${all(n)} reps`);
+    else if (withI.length === n && withI.every((r) => r.out.intensity!.verdict === 'on' && !faded.includes(r))) {
+      const m = withI[0].out.intensity!.metric;
+      phrases.push(`${all(n)} reps on ${m === 'speed' ? 'pace' : m === 'hr' ? 'heart rate' : m}`);
+    } else if (!sameDir) phrases.push(`hit ${hit} of ${n} reps`);
+    if (sameDir) {
+      const l = over.length === done.length ? over : under;
+      const subject = done.length === n ? `${all(n)} reps` : 'reps';
+      phrases.push(groupPhrase(subject, l, verb(l[0].out.intensity!.metric, l === over), (r) => r.out.intensity!.actual));
+    } else {
+      // Slow reps all in the second half of the set, after on-target ones: a fade.
+      const slow = [...under, ...faded].sort((a, b) => iter(a) - iter(b));
+      const fade = slow.length > 0 && over.length === 0 && slow.every((r) => iter(r) > n / 2);
+      if (slow.length) {
+        const word = fade ? 'faded' : verb(slow[0].out.intensity!.metric, false);
+        phrases.push(groupPhrase(repsLabel(slow.map(iter)), slow, word, (r) => (r.out.intensity!.verdict === 'on' && r.fade ? r.fade.value : r.out.intensity!.actual)));
+      }
+      if (over.length) phrases.push(groupPhrase(repsLabel(over.map(iter)), over, verb(over[0].out.intensity!.metric, true), (r) => r.out.intensity!.actual));
     }
-  } else {
-    for (const r of byPlan.filter((x) => x.p!.role === 'active' || x.p!.role === 'other')) {
-      const name = r.p!.label.toLowerCase() === 'main set' ? 'main set' : r.p!.label;
-      if (!r.out.actual) phrases.push(`skipped the ${name}`);
-      else if (r.out.deviation) phrases.push(`${name} ${r.out.deviation}`);
+    // Rep length, when most reps were off on it.
+    const half = Math.max(1, Math.ceil(done.length / 2));
+    for (const dv of ['short', 'long'] as const) {
+      const l = done.filter((r) => r.out.duration?.verdict === dv);
+      if (l.length < half) continue;
+      const d = l[0].out.duration!;
+      const fmt = (x: number) => (d.basis === 'time' ? fmtClock(x) : fmtDistance(x, sport, units));
+      const lo = fmt(Math.min(...l.map((r) => r.out.duration!.actual)));
+      const hi = fmt(Math.max(...l.map((r) => r.out.duration!.actual)));
+      const planned = new Set(l.map((r) => r.out.duration!.planned)).size === 1 ? ` of ${fmt(d.planned)}` : '';
+      phrases.push(`reps ${dv === 'short' ? 'cut short' : 'ran long'}: ${lo === hi ? lo : fmtRange(lo, hi)}${planned}`);
     }
   }
-  if (reps.length >= 2 && otherSkipped) phrases.push(`skipped ${otherSkipped} other ${otherSkipped === 1 ? 'step' : 'steps'}`);
+  // Other key steps one by one (a single main set, a tempo block, the steps of a long run).
+  for (const r of byPlan.filter((x) => x.p!.key && !x.p!.accent && !(mainIsReps && reps.includes(x)))) {
+    if (mainIsReps && r.p!.inRepeat) continue; // other repeat blocks: counted below
+    const name = r.p!.label.toLowerCase() === 'main set' ? 'main set' : r.p!.label;
+    if (!r.out.actual) phrases.push(`skipped the ${name}`);
+    else if (r.out.deviation && (r.s ?? 100) < 95) phrases.push(`${name}: ${r.out.deviation}`);
+  }
+  if (mainIsReps && otherSkipped) {
+    const k = byPlan.filter((r) => !r.out.actual && r.p!.key && !r.p!.accent && !reps.includes(r) && r.p!.inRepeat).length;
+    if (k) phrases.push(`skipped ${k} other ${k === 1 ? 'step' : 'steps'}`);
+  }
+  // Accents (strides): only when several were missed or clearly off.
+  if (accents.length) {
+    const done = accents.filter((r) => r.out.actual);
+    const meanFit = done.length ? done.reduce((s, r) => s + (r.fI ?? 1), 0) / done.length : 1;
+    if (done.length < accents.length) phrases.push(`did ${done.length} of ${accents.length} short reps`);
+    else if (meanFit < 0.75) {
+      const off = done.filter((r) => r.out.intensity && r.out.intensity.verdict !== 'on');
+      const under = off.filter((r) => r.out.intensity!.verdict === 'under');
+      const l = under.length >= off.length / 2 ? under : off.filter((r) => r.out.intensity!.verdict === 'over');
+      if (l.length) phrases.push(groupPhrase('short reps', l, verb(l[0].out.intensity!.metric, l !== under), (r) => r.out.intensity!.actual));
+    }
+  }
   for (const role of ['warmup', 'cooldown'] as const) {
     const list = byPlan.filter((r) => r.p!.role === role);
     if (!list.length) continue;
     const name = role === 'warmup' ? 'warm-up' : 'cool-down';
+    const short = list.find((r) => r.out.duration?.verdict === 'short' && (r.fV ?? 1) < MENTION_FIT);
+    const hard = list.find((r) => r.out.intensity?.verdict === 'over' && (r.fI ?? 1) < MENTION_FIT);
+    const long = list.find((r) => r.out.duration?.verdict === 'long' && (r.fV ?? 1) < MENTION_FIT);
     if (list.every((r) => !r.out.actual)) phrases.push(`skipped the ${name}`);
-    else if (list.some((r) => r.out.duration?.verdict === 'short')) phrases.push(`cut the ${name} short`);
-    else if (list.some((r) => r.out.intensity?.verdict === 'over')) phrases.push(`${name} too hard`);
-    else if (list.some((r) => r.out.duration?.verdict === 'long')) phrases.push(`${name} ran long`);
+    else if (short) phrases.push(`cut the ${name} short (${durationText(short.out.duration!, sport, units)})`);
+    else if (hard) phrases.push(hard.p!.ramp ? `${name} ${hard.out.deviation}` : `${name} too hard: ${valueText(hard.out.intensity!.metric, hard.out.intensity!.actual, sport, units)} vs ${targetPlain(hard.p!.target!, sport, units)}`);
+    else if (long) phrases.push(`${name} ran long (${durationText(long.out.duration!, sport, units)})`);
   }
+  const recs = byPlan.filter((r) => r.p!.role === 'recovery' && r.out.actual);
+  const recsOver = recs.filter((r) => r.out.intensity?.verdict === 'over' && (r.fI ?? 1) < MENTION_FIT);
+  if (recs.length >= 2 && recsOver.length >= Math.ceil(recs.length / 2)) phrases.push(groupPhrase('recoveries', recsOver, 'too hard', (r) => r.out.intensity!.actual));
   const extras = rows.filter((r) => !r.p && r.w > 0);
   if (extras.length) phrases.push(`added ${fmtClock(extras.reduce((s, r) => s + (r.out.actual?.durationSec ?? 0), 0))} not in the plan`);
-  const recs = byPlan.filter((r) => r.p!.role === 'recovery' && r.out.actual);
-  if (recs.length >= 2) {
-    const over = recs.filter((r) => r.out.intensity?.verdict === 'over').length;
-    if (over >= Math.ceil(recs.length / 2)) phrases.push('recoveries too hard');
-  }
   if (!phrases.length) return 'Executed as planned';
   const text = phrases.slice(0, 3).join('; ');
   return text.charAt(0).toUpperCase() + text.slice(1);

@@ -288,7 +288,7 @@ type ExecutionMetric = 'speed' | 'power' | 'hr' | 'cadence';
 type ExecutionVerdict = 'on_target' | 'over' | 'under' | 'skipped' | 'extra';
 
 type ExecutionAnalysis = {
-  version: number;                 // 1; bump = semantics changed
+  version: number;                 // 2 (scoring model of Nov 2026); bump = semantics changed
   workoutId: string;
   activityId: string;
   method: 'laps' | 'streams' | 'session';
@@ -296,7 +296,12 @@ type ExecutionAnalysis = {
   note: string;                    // why this method/confidence, small print
   score: number;                   // adherence 0–100 (integer)
   state: ComplianceState;          // 'on_target' | 'partial_short' | 'partial_long' | 'off_short' | 'off_long'
-  summary: string;                 // "Hit 4 of 5 reps; reps ran 6–10 s/km fast; cut the cool-down short"
+  summary: string;                 // "Hit 3 of 5 reps; reps 4–5 faded: 5:12–5:18/km vs 5:00/km; cut the cool-down short (4:10 of 10:00)"
+  subScores?: {                    // added in version 2; absent when nothing was planned
+    completion: number;            // 0–100 weighted share of the planned steps done (skipped key step counts 1.5×)
+    intensity: number | null;      // 0–100 target fit of the steps done (null: no measurable target)
+    volume: number | null;         // 0–100 time/distance fit of the steps done (null: nothing to compare)
+  };
   counts: { planned: number; onTarget: number; over: number; under: number; skipped: number; extra: number };
   planned: ExecutionTotals;        // planned totals of the workout
   actual: ExecutionTotals;         // the activity's totals (duration = moving time)
@@ -342,8 +347,9 @@ type ExecutionStep = {
     verdict: 'on' | 'long' | 'short';
   } | null;                        // null for lap-button / reps steps, skipped and extra steps
   verdict: ExecutionVerdict;
-  deviation: string | null;        // "12 s/km faster than target · ended 0:40 early"; null when on target
-  score: number | null;            // 0–100 for planned steps (skipped = 0); null for extras
+  deviation: string | null;        // "4:48/km vs 5:00/km (12 s/km fast) · 3:20 of 4:00"; null when on target
+  score: number | null;            // 0–100 for planned steps (skipped = 0); null for extras; = intensity × volume / 100
+  subScores?: { intensity: number | null; volume: number | null };  // version 2; the step score's parts, 0–100
 };
 
 type ExecutionTarget = {
@@ -368,13 +374,37 @@ type ExecutionTarget = {
   stream speed (treadmill runs use the watch's speed). Ramps compare `actualStart`→`actualEnd` with
   `from`→`to`.
 - **Duration verdict.** `on` within ±max(10 s, 8 %) for time steps, ±max(20 m, 5 %) for distance steps.
-- **Score.** Step score = 60 % intensity (average deviation, with time-in-target) + 40 % duration;
-  only the available part when one is missing; easy steps (warm-up, cool-down, recovery, rest) going
-  *easier* than their band are penalised at a gentler rate. Overall `score` = weighted mean of step
-  scores, weight = planned duration × role weight (active 1.0, other 0.75, warm-up/cool-down/recovery
-  0.4, rest 0.25); skipped steps score 0; an extra block of ≥ 3 min that is harder than the plan's easy
-  steps counts as a 0-score step with weight 0.3 × its duration. `method === 'session'`: score from the
-  totals ratio of `compliance.metric` (100 within ±5 %, 0 at half or double).
+  Pool swims: pace is over the time swimming (wall rest inside a rep is not pace), and rest laps
+  (`isRest` / 0 m) are dropped before lap matching when the plan has no step for them.
+- **Score (version 2).** What a coach would say, in numbers:
+  - *Step score* = 100 × intensity fit × volume fit (a missing part counts 1).
+  - *Intensity fit*: credit for a relative deviation `d` outside the band is `exp(−ln2 · (d/h)^1.5)` —
+    1 at the band edge, ½ at the half-credit deviation `h`, no cliff. `h` by what the step is for:
+    reps / key work 4.5 % pace, 8 % power, 5 % HR; easy work going harder 25 % pace, 30 % power,
+    9 % HR (recoveries 15 % / 20 % / 7 %); easy work going easier 60 % pace / power, 20 % HR. Short
+    steps are judged more loosely (× 1 + 20 s ÷ duration for pace: a 20″ stride ×2). With streams,
+    the fit is the lower of the average's fit and 40 % average + 60 % per-sample fit (30 s-smoothed
+    pace, 60 s power), so a rep or tempo that faded late loses credit even when its average scrapes
+    into the band (`deviation` "faded to 5:18/km over the last 6:40"). Ramps: start and end each
+    against their end of the ramp, samples against the ramp line.
+  - *Volume fit*: 1 within the duration tolerance; short → `(r ÷ (1 − tol))^1.4` for key work
+    (linear for warm-up, cool-down, recoveries, and easy main sets); long → the same curve as
+    intensity on `ln r − ln(1 + tol)` with `h` 0.3 for key work, 0.7 otherwise.
+  - *Weights*: the step's planned load (≈ hours × IF² × 100) × role factor (active / other 1,
+    recovery 0.5, warm-up / cool-down 0.4, rest 0.25); key steps under 1 min in a plan with ≥ 5 min of
+    key work (strides) count half. `weight` = share of the score.
+  - *Session*: `score = Σ w·S ÷ (Σ w·m + Σ w_extra)`, `m` = 1.5 for a skipped key (active / other)
+    step, else 1; an extra block of ≥ 3 min harder than the plan's easy steps adds 0.2 × its load
+    with score 0 (extra easy time is free). `subScores`: completion = Σ w (done) ÷ Σ w·m,
+    intensity / volume = w-weighted means over the steps done; score ≈ completion × intensity × volume.
+  - *Session method*: the totals ratio of `compliance.metric` (100 within ±8 %, ≈ 75 at 75 %, ≈ 40 at
+    half, ≈ 50 at double). With a structured plan and a recording, the planned hard work (key steps
+    above endurance) is looked for in the recording at its target; the missing share costs its share
+    of the plan (a steady jog instead of 5 × 4′ scores ≈ 25 although its totals match).
+    `subScores` = { completion: totals score, intensity: hard work found (or null), volume: null }.
+  - Load is compared only when comparable: `compliance.metric` is `load` only for a structured plan
+    and a power / pace / swim-pace activity load (else duration, then distance; load when it is the
+    only planned value) — an HR-load yoga hour done for its planned 45′ is 100, not "10 of 32".
 - **State.** With a structured analysis (`laps`/`streams`): score ≥ 80 → `on_target`; else the
   weighted direction of the misses picks long vs short, and score ≥ 50 → `partial_*`, < 50 → `off_*`.
   `session`: the existing totals ratio bands (80/120, 50/150).
@@ -393,11 +423,12 @@ type ExecutionTarget = {
 
 ```json
 {
-  "version": 1, "workoutId": "wk_m6o6z2bkjo", "activityId": "act_0ut8lqp7mo",
+  "version": 2, "workoutId": "wk_m6o6z2bkjo", "activityId": "act_0ut8lqp7mo",
   "method": "streams", "confidence": "medium",
   "note": "Laps don't line up with the plan's 12 steps; aligned on the pace stream",
   "score": 38, "state": "off_short",
-  "summary": "Hit 0 of 5 reps; reps ran 17 s/km slow and short; warm-up too hard",
+  "summary": "All 5 reps slow: 5:17–5:22/km vs 5:00/km; warm-up too hard: 5:31/km vs 6:00/km",
+  "subScores": { "completion": 100, "intensity": 52, "volume": 81 },
   "counts": { "planned": 12, "onTarget": 0, "over": 1, "under": 11, "skipped": 0, "extra": 2 },
   "planned": { "durationSec": 3300, "distanceM": 8619, "load": 93.3 },
   "actual": { "durationSec": 3558, "distanceM": 8460, "load": 103 },
@@ -410,7 +441,8 @@ type ExecutionTarget = {
       "actual": { "startSec": 1920, "endSec": 2220, "durationSec": 300, "distanceM": 930, "avgSpeedMps": 3.1, "avgHr": 145, "avgPower": null, "avgCadence": 170 },
       "intensity": { "metric": "speed", "actual": 3.1, "delta": -0.233, "deltaPct": -0.07, "deltaPaceSec": -22, "inTargetPct": 3, "verdict": "under" },
       "duration": { "basis": "time", "planned": 240, "actual": 300, "delta": 60, "verdict": "long" },
-      "verdict": "under", "deviation": "22 s/km slower than target · 1:00 long", "score": 38 },
+      "verdict": "under", "deviation": "5:23/km vs 5:00/km (23 s/km slow) · 5:00 of 4:00", "score": 38,
+      "subScores": { "intensity": 45, "volume": 84 } },
     { "plannedIndex": null, "stepId": null, "role": null, "label": "Extra", "repeat": null, "weight": 0,
       "planned": null,
       "actual": { "startSec": 0, "endSec": 540, "durationSec": 540, "distanceM": 663, "avgSpeedMps": 1.23, "avgHr": 131, "avgPower": null, "avgCadence": 102 },

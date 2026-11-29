@@ -2,7 +2,7 @@
  * Workout execution (plan vs actual, step by step) — shared by the activity page and the planned
  * workout page. Data: `ExecutionAnalysis` (docs/MOBILE_API.md §4).
  *
- *   <ExecutionSummary x={a.execution} />          score · state · one-line summary · method note
+ *   <ExecutionSummary x={a.execution} />          score · its parts · state · one-line summary · method note
  *   <ExecutionStrip x={a.execution} />            per-step deviation bars (up = harder/longer, down = easier/shorter)
  *   <ExecutionSteps x={a.execution} sport="run" /> the per-step list
  *
@@ -59,13 +59,48 @@ const METHOD_NOTE: Record<ExecutionAnalysis['method'], string> = {
   session: 'Totals only',
 };
 
-/** Score, state, summary and the honest small print (method + confidence). */
+/** What each sub-score means, for its tooltip. */
+const SUB_SCORE_HINT = {
+  completion: 'Share of the planned steps done (a skipped rep counts 1.5×)',
+  intensity: 'How close the steps done were to their targets',
+  volume: 'How close the steps done were to their planned time or distance',
+} as const;
+
+/**
+ * The score's parts in one quiet row: "Done 79 · Intensity 100 · Duration 99" (absent parts are
+ * left out). Session analyses: "Done" is the totals score, "Hard work" the planned hard work
+ * found in the recording.
+ */
+export function ExecutionSubScores({ x, className }: { x: ExecutionAnalysis; className?: string }) {
+  const sub = x.subScores;
+  if (!sub) return null;
+  const session = x.method === 'session';
+  const parts: { key: keyof typeof SUB_SCORE_HINT; label: string; value: number }[] = [{ key: 'completion', label: session ? 'Totals' : 'Done', value: sub.completion }];
+  if (sub.intensity != null) parts.push({ key: 'intensity', label: session ? 'Hard work' : 'Intensity', value: sub.intensity });
+  if (sub.volume != null) parts.push({ key: 'volume', label: 'Duration', value: sub.volume });
+  if (parts.length < 2) return null;
+  return (
+    <dl className={cn('flex flex-wrap gap-x-4 gap-y-1 text-body-sm', className)}>
+      {parts.map((p) => (
+        <div key={p.key} className="flex items-baseline gap-1.5" title={session && p.key === 'intensity' ? 'Share of the planned hard work found in the recording at its target' : SUB_SCORE_HINT[p.key]}>
+          <dt className="text-fg-3">{p.label}</dt>
+          <dd className="text-fg-1 tabular-nums">{p.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Score (and its parts), state, summary and the honest small print (method + confidence). */
 export function ExecutionSummary({ x, className }: { x: ExecutionAnalysis; className?: string }) {
   return (
     <div className={cn('flex flex-col gap-4 md:flex-row md:items-start md:gap-8', className)}>
-      <div className="flex shrink-0 items-baseline gap-1.5" aria-label={`Adherence ${x.score} out of 100`}>
-        <span className="text-stat-lg text-fg-1 tabular-nums">{x.score}</span>
-        <span className="text-body text-fg-3">/ 100 adherence</span>
+      <div className="flex shrink-0 flex-col gap-1.5">
+        <div className="flex items-baseline gap-1.5" aria-label={`Adherence ${x.score} out of 100`}>
+          <span className="text-stat-lg text-fg-1 tabular-nums">{x.score}</span>
+          <span className="text-body text-fg-3">/ 100 adherence</span>
+        </div>
+        <ExecutionSubScores x={x} />
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
         <span className="inline-flex items-center gap-2 text-body-sm">
@@ -222,7 +257,12 @@ export function ExecutionSteps({ x, sport, hovered, onHover, className }: { x: E
                 </span>
               )}
             </div>
-            <div className="hidden text-right text-body-sm text-fg-3 tabular-nums md:block">{s.score ?? ''}</div>
+            <div
+              className="hidden text-right text-body-sm text-fg-3 tabular-nums md:block"
+              title={s.subScores ? [s.subScores.intensity != null && `Intensity ${s.subScores.intensity}`, s.subScores.volume != null && `Duration ${s.subScores.volume}`].filter(Boolean).join(' · ') || undefined : undefined}
+            >
+              {s.score ?? ''}
+            </div>
           </li>
         );
       })}

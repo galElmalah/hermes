@@ -95,8 +95,9 @@ describe('calendar & week summaries', () => {
     expect(w.projectedSec).toBe(w.doneSec); // past week: nothing remaining
     expect(w.keyPlanned).toBe(1);
     expect(w.keyDone).toBe(1);
-    // run 55/50 → capped 1.0; bike 70/80 = 0.875 → rounded to whole % = 0.88; swim missed = 0 → 62.67 %
-    expect(w.compliancePct).toBe(62.7);
+    // Plans without steps compare on time (their planned load is an estimate on another scale):
+    // run 3600/3600 = 1.0; bike 5000/5400 = 0.926 → rounded to whole % = 0.93; swim missed = 0 → 64.33 %
+    expect(w.compliancePct).toBe(64.3);
     expect(w.dailyLoad).toEqual([55, 0, 70, 0, 0, 20, 0]);
     expect(w.wowSec).toBeCloseTo((12200 - 3000) / 3000, 3);
     expect(w.wowLoad).toBeCloseTo((145 - 40) / 40, 3);

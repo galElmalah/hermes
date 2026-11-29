@@ -134,7 +134,7 @@ describe('pairing & compliance', () => {
     await json(`/activities/${a.activityId}/restore`, { method: 'POST' });
     const w = await workout(plan.id);
     expect(w.pairedActivityId).toBe(a.activityId);
-    expect(w.compliance?.metric).toBe('load');
+    expect(w.compliance?.metric).toBe('duration'); // no steps: time, not the estimated load
   });
 
   it('re-pairs when the sport of an activity is corrected', async () => {
