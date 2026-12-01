@@ -22,6 +22,8 @@ struct RouteMap: View {
     let route: RouteShape
     let sport: Sport
     var marker: GeoPoint? = nil
+    /// the selected span of the route (a lap, a peak, a step): drawn over the line
+    var highlight: [GeoPoint] = []
     var interactive: Bool = false
     @State private var position: MapCameraPosition = .automatic
     @Environment(\.hermesAccent) private var accent
@@ -32,6 +34,10 @@ struct RouteMap: View {
         Map(position: $position, interactionModes: interactive ? .all : []) {
             MapPolyline(coordinates: route.coordinates.map(\.coordinate))
                 .stroke(line, lineWidth: 4)
+            if highlight.count >= 2 {
+                MapPolyline(coordinates: highlight.map(\.coordinate))
+                    .stroke(c.fg1, lineWidth: 6)
+            }
             if let start = route.coordinates.first {
                 Annotation("Start", coordinate: start.coordinate, anchor: .center) {
                     Circle()
@@ -85,7 +91,8 @@ struct ActivityRouteSection: View {
         let c = Theme.colors(accent)
         CollapsibleSection(.activityMap, title: "Route") {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                RouteMap(route: route, sport: sport, marker: store.readout?.routeCoordinate)
+                RouteMap(route: route, sport: sport, marker: store.readout?.routeCoordinate,
+                         highlight: store.range.map { route.coordinates(in: $0) } ?? [])
                     .frame(height: 220)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
                     .allowsHitTesting(false)

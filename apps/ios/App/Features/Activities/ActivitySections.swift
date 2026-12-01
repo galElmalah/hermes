@@ -10,6 +10,8 @@ import CadenceKit
 @MainActor
 struct ActivityHero: View {
     let vm: ActivityDetailModel
+    var gear: GearPickerModel? = nil
+    var onGear: (() -> Void)? = nil
     @Environment(\.hermesAccent) private var accent
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -43,6 +45,9 @@ struct ActivityHero: View {
                         .font(Theme.Typography.bodySmall)
                         .foregroundStyle(c.fg2)
                         .lineLimit(1)
+                }
+                if let gear, let onGear {
+                    GearHeaderItem(gear: gear, action: onGear)
                 }
             }
             LazyVGrid(columns: columns, alignment: .leading, spacing: Theme.Space.l) {
@@ -116,102 +121,6 @@ func toneColor(_ tone: AnalysisTone, _ c: ThemeColors) -> Color {
     case .serious: return DataColor.serious
     case .critical: return DataColor.critical
     case .neutral: return c.fg3
-    }
-}
-
-// MARK: - Charts
-
-@MainActor
-struct ActivityChartsSection: View {
-    let store: ActivityStore
-    let chart: StreamChartModel
-    @Environment(\.hermesAccent) private var accent
-
-    var body: some View {
-        let c = Theme.colors(accent)
-        VStack(alignment: .leading, spacing: Theme.Space.xl) {
-            // the primary track is the essential chart; the others fold away under "More charts"
-            ScreenSection("Charts") {
-                VStack(alignment: .leading, spacing: Theme.Space.m) {
-                    readoutLine(c)
-                    if let primary = chart.primary {
-                        trackView(primary, c, showsXAxis: true)
-                    }
-                    if chart.primary != nil, let e = chart.elevation, let s = e.summary {
-                        HStack(spacing: Theme.Space.xs) {
-                            ChartKey(color: Theme.colors(accent).fg4, label: "Elevation (shaded)")
-                            Text(s)
-                                .font(Theme.Typography.caption.monospacedDigit())
-                                .foregroundStyle(c.fg3)
-                        }
-                    }
-                }
-            }
-            if !chart.secondary.isEmpty {
-                CollapsibleSection(.activityMoreCharts, title: "More charts",
-                                   summary: chart.secondary.map(\.label).joined(separator: ", ")) {
-                    VStack(alignment: .leading, spacing: Theme.Space.m) {
-                        ForEach(chart.secondary) { track in
-                            trackView(track, c, showsXAxis: track.id == chart.secondary.last?.id)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func trackView(_ track: StreamTrack, _ c: ThemeColors, showsXAxis: Bool) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
-                ChartKey(color: StreamColor.color(track.metric, accent: accent), label: track.label)
-                if let s = track.summary {
-                    Text(s)
-                        .font(Theme.Typography.caption.monospacedDigit())
-                        .foregroundStyle(c.fg3)
-                }
-                Spacer(minLength: 0)
-            }
-            TrackChart(model: chart, track: track,
-                       height: track.isPrimary ? 180 : 110,
-                       showsXAxis: showsXAxis,
-                       showsElevation: track.isPrimary && chart.elevation != nil,
-                       selection: Binding(get: { store.selection }, set: { store.selection = $0 }))
-        }
-    }
-
-    /// Fixed-height readout: the hint until the athlete scrubs, then the values at that point.
-    @ViewBuilder
-    private func readoutLine(_ c: ThemeColors) -> some View {
-        Group {
-            if let r = store.readout {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(r.timeText).font(Theme.Typography.statSmall).foregroundStyle(c.fg1)
-                            Text(r.distanceText ?? " ").font(Theme.Typography.caption.monospacedDigit()).foregroundStyle(c.fg3)
-                        }
-                        ForEach(r.items) { item in
-                            VStack(alignment: .leading, spacing: 0) {
-                                HStack(alignment: .firstTextBaseline, spacing: 2) {
-                                    Text(item.value).font(Theme.Typography.statSmall).foregroundStyle(c.fg1)
-                                    Text(item.unit).font(Theme.Typography.caption).foregroundStyle(c.fg3)
-                                }
-                                Text(item.label).font(Theme.Typography.caption).foregroundStyle(c.fg3)
-                            }
-                        }
-                    }
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(r.accessibilityText))
-            } else {
-                Text("Drag sideways across a chart to read the values.")
-                    .font(Theme.Typography.bodySmall)
-                    .foregroundStyle(c.fg3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .frame(minHeight: 44, alignment: .leading)
-        .animation(nil, value: store.selection)
     }
 }
 
@@ -353,6 +262,9 @@ struct ActivityZonesSection: View {
 struct ActivityPeaksSection: View {
     let peaks: [PeakRowModel]
     let efforts: [PeakRowModel]
+    var selected: ChartSpan? = nil
+    /// a row with a known start selects that effort on the chart
+    var onSelect: ((ChartSpan) -> Void)? = nil
     @Environment(\.hermesAccent) private var accent
 
     var body: some View {
@@ -360,7 +272,7 @@ struct ActivityPeaksSection: View {
                            summary: SectionSummary.count(peaks.count + efforts.count, peaks.isEmpty ? "effort" : "peak")) {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 if !peaks.isEmpty {
-                    PeakRows(rows: peaks)
+                    PeakRows(rows: peaks, selected: selected, onSelect: onSelect)
                 }
                 if !efforts.isEmpty {
                     if !peaks.isEmpty {
@@ -368,7 +280,12 @@ struct ActivityPeaksSection: View {
                             .font(Theme.Typography.label)
                             .foregroundStyle(Theme.colors(accent).fg3)
                     }
-                    PeakRows(rows: efforts)
+                    PeakRows(rows: efforts, selected: selected, onSelect: onSelect)
+                }
+                if onSelect != nil && (peaks + efforts).contains(where: { $0.span != nil }) {
+                    Text("Tap a row to see the effort on the chart.")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.colors(accent).fg3)
                 }
             }
         }
@@ -382,23 +299,43 @@ struct ActivityPeaksSection: View {
 @MainActor
 private struct PeakRows: View {
     let rows: [PeakRowModel]
+    var selected: ChartSpan? = nil
+    var onSelect: ((ChartSpan) -> Void)? = nil
     @Environment(\.hermesAccent) private var accent
 
     var body: some View {
         let c = Theme.colors(accent)
         VStack(spacing: 0) {
             ForEach(rows) { row in
-                HStack {
-                    Text(row.label)
-                        .font(Theme.Typography.body)
-                        .foregroundStyle(c.fg2)
-                    Spacer()
-                    Text(row.value)
-                        .font(Theme.Typography.statSmall)
-                        .foregroundStyle(c.fg1)
+                let isOn = row.span != nil && row.span == selected
+                Button {
+                    if let span = row.span { onSelect?(span) }
+                } label: {
+                    HStack {
+                        Text(row.label)
+                            .font(Theme.Typography.body)
+                            .foregroundStyle(c.fg2)
+                        Spacer()
+                        Text(row.value)
+                            .font(Theme.Typography.statSmall)
+                            .foregroundStyle(c.fg1)
+                        if onSelect != nil && row.span != nil {
+                            Image(systemName: isOn ? "scope" : "chart.xyaxis.line")
+                                .font(.caption)
+                                .foregroundStyle(isOn ? c.accentColor : c.fg4)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .padding(.vertical, Theme.Space.xs)
+                    .padding(.horizontal, Theme.Space.xs)
+                    .background(isOn ? c.surfaceActive : Color.clear, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
+                    .contentShape(Rectangle())
                 }
-                .padding(.vertical, Theme.Space.xs)
+                .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+                .accessibilityHint(row.span != nil && onSelect != nil ? "Shows the effort on the chart" : "")
+                .accessibilityIdentifier("peak-\(row.id)")
                 if row.id != rows.last?.id {
                     Rectangle().fill(c.line1).frame(height: 0.5)
                 }

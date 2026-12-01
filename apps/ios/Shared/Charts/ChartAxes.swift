@@ -8,8 +8,11 @@ import CadenceKit
 
 extension View {
     /// Numeric x and y axes from model ticks. `showsX: false` hides the x labels (stacked tracks).
-    func hermesAxes(xTicks: [ChartTick], yTicks: [ChartTick], showsX: Bool = true, accent: Accent) -> some View {
-        modifier(NumericAxesModifier(xTicks: xTicks, yTicks: yTicks, showsX: showsX, accent: accent))
+    /// `yLabelWidth` fixes the y label column so stacked charts (activity tracks, the lap strip)
+    /// share one plot area and line up in x.
+    func hermesAxes(xTicks: [ChartTick], yTicks: [ChartTick], showsX: Bool = true, yLabelWidth: CGFloat? = nil,
+                    accent: Accent) -> some View {
+        modifier(NumericAxesModifier(xTicks: xTicks, yTicks: yTicks, showsX: showsX, yLabelWidth: yLabelWidth, accent: accent))
     }
 
     /// Categorical x axis (ISO weeks etc.) labelled only at `labelled`, numeric y from model ticks.
@@ -27,6 +30,7 @@ private struct NumericAxesModifier: ViewModifier {
     let xTicks: [ChartTick]
     let yTicks: [ChartTick]
     let showsX: Bool
+    var yLabelWidth: CGFloat? = nil
     let accent: Accent
 
     func body(content: Content) -> some View {
@@ -52,6 +56,8 @@ private struct NumericAxesModifier: ViewModifier {
                             Text(tickLabel(yTicks, v))
                                 .font(Theme.Typography.caption)
                                 .foregroundStyle(c.fg3)
+                                .lineLimit(1)
+                                .frame(width: yLabelWidth, alignment: .trailing)
                         }
                     }
                 }

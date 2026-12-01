@@ -10,6 +10,8 @@ enum Route: Hashable {
     /// pick a day to move (or, with `copy`, duplicate) a workout to
     case moveWorkout(id: String, from: LocalDate, copy: Bool)
     case activity(id: String)
+    /// compare two activities (`b` nil: pick the other one on the compare screen)
+    case compare(a: String, b: String?)
     case week(IsoWeek)
     case event(id: String)
     case journal
@@ -26,6 +28,7 @@ enum Route: Hashable {
         case .editWorkout(let id): return "edit-" + id
         case .moveWorkout(let id, _, let copy): return (copy ? "copy-" : "move-") + id
         case .activity(let id): return "activity-" + id
+        case .compare(let a, let b): return "compare-" + a + "-" + (b ?? "")
         case .week(let w): return "week-" + w
         case .event(let id): return "event-" + id
         case .journal: return "journal"
@@ -68,6 +71,7 @@ func routeDestination(_ route: Route) -> some View {
     case .editWorkout(let id): EditWorkoutScreen(id: id)
     case .moveWorkout(let id, let from, let copy): MoveWorkoutScreen(workoutId: id, from: from, copy: copy)
     case .activity(let id): ActivityScreen(id: id)
+    case .compare(let a, let b): CompareRoutePlaceholder(a: a, b: b)
     case .week(let week): WeekReviewScreen(week: week)
     case .event(let id): EventScreen(id: id)
     case .journal: JournalScreen()
@@ -85,5 +89,20 @@ extension View {
             routeDestination(route)
                 .zoomDestination(route.zoomID)
         }
+    }
+}
+
+/// Stand-in destination for `Route.compare` until the Compare screen lands (it is built separately;
+/// replace this with `CompareScreen(a:b:)` when merging).
+@MainActor
+struct CompareRoutePlaceholder: View {
+    let a: String
+    let b: String?
+
+    var body: some View {
+        EmptyState(symbol: "square.split.2x1", title: "Compare", message: "Comparing two sessions is coming to the app.")
+            .navigationTitle("Compare")
+            .navigationBarTitleDisplayMode(.inline)
+            .accessibilityIdentifier("compare-screen")
     }
 }

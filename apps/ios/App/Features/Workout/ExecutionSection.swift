@@ -11,6 +11,10 @@ struct ExecutionSection: View {
     let section: DetailSection
     /// activity page: a link to the planned workout
     var plannedWorkout: (id: String, title: String)? = nil
+    /// activity page: the selection on the chart (the matching step reads as selected)
+    var selectedSpan: ChartSpan? = nil
+    /// activity page: a step selects its actual span on the chart
+    var onSelectStep: ((ChartSpan) -> Void)? = nil
     @Environment(\.hermesAccent) private var accent
 
     var body: some View {
@@ -21,7 +25,17 @@ struct ExecutionSection: View {
                 if !model.steps.isEmpty {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(model.steps) { row in
-                            ExecutionStepRowView(row: row)
+                            if let span = row.span, let onSelectStep {
+                                Button { onSelectStep(span) } label: {
+                                    ExecutionStepRowView(row: row, isSelected: selectedSpan == span, showsChartHint: true)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityHint("Shows the step on the chart")
+                                .accessibilityIdentifier("execution-step-\(row.id)")
+                            } else {
+                                ExecutionStepRowView(row: row)
+                            }
                             if row.id != model.steps.last?.id {
                                 Rectangle().fill(c.line1).frame(height: 0.5).padding(.leading, 30)
                             }
@@ -101,6 +115,9 @@ struct ExecutionSection: View {
 @MainActor
 struct ExecutionStepRowView: View {
     let row: ExecutionStepRow
+    var isSelected: Bool = false
+    /// a small chart glyph: the row selects its span on the chart
+    var showsChartHint: Bool = false
     @Environment(\.hermesAccent) private var accent
 
     var body: some View {
@@ -129,6 +146,12 @@ struct ExecutionStepRowView: View {
                             .font(Theme.Typography.bodySmall.monospacedDigit().weight(.semibold))
                             .foregroundStyle(c.fg1)
                     }
+                    if showsChartHint {
+                        Image(systemName: isSelected ? "scope" : "chart.xyaxis.line")
+                            .font(.caption)
+                            .foregroundStyle(isSelected ? c.accentColor : c.fg4)
+                            .accessibilityHidden(true)
+                    }
                 }
                 if let planned = row.plannedText {
                     line("Plan", planned, c.fg3, c)
@@ -145,8 +168,11 @@ struct ExecutionStepRowView: View {
             }
         }
         .padding(.vertical, Theme.Space.xs)
+        .background(isSelected ? c.surfaceActive : Color.clear,
+                    in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(row.accessibilityLabel))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func line(_ title: String, _ value: String, _ color: Color, _ c: ThemeColors) -> some View {
