@@ -35,8 +35,6 @@ struct ActivityScreen: View {
                         } else if let plan = vm.plan {
                             PlanVersusActual(plan: plan)
                         }
-                        // vs last time: the comparison with the most alike earlier session goes here
-                        // (owned by the Compare / "vs last time" work; see Route.compare).
                         if let chart = store.chart, let route = chart.route {
                             ActivityRouteSection(store: store, route: route, sport: vm.sport, title: vm.title)
                         }
@@ -46,6 +44,7 @@ struct ActivityScreen: View {
                         } else if store.isLoadingStreams {
                             ChartPlaceholder()
                         }
+                        if let d = store.detail.value { VsLastTimeSection(detail: d) }
                         if !vm.metricGroups.isEmpty {
                             CollapsibleSection(.activityMetrics, title: "All metrics",
                                                summary: SectionSummary.count(vm.metricGroups.reduce(0) { $0 + $1.items.count }, "metric")) {
@@ -59,15 +58,17 @@ struct ActivityScreen: View {
                                 LapsTableView(table: laps)
                             }
                         }
-                        if !vm.zones.isEmpty {
-                            ActivityZonesSection(zones: vm.zones)
-                        }
-                        if !vm.peaks.isEmpty || !vm.efforts.isEmpty {
-                            ActivityPeaksSection(peaks: vm.peaks, efforts: vm.efforts, selected: store.range,
-                                                 onSelect: store.chart == nil ? nil : { span in store.showOnChart(span) })
-                        }
-                        if !vm.strength.isEmpty {
-                            StrengthSection(rows: vm.strength)
+                        Group {  // ViewBuilder blocks take at most 10 children on older toolchains
+                            if !vm.zones.isEmpty {
+                                ActivityZonesSection(zones: vm.zones)
+                            }
+                            if !vm.peaks.isEmpty || !vm.efforts.isEmpty {
+                                ActivityPeaksSection(peaks: vm.peaks, efforts: vm.efforts, selected: store.range,
+                                                     onSelect: store.chart == nil ? nil : { span in store.showOnChart(span) })
+                            }
+                            if !vm.strength.isEmpty {
+                                StrengthSection(rows: vm.strength)
+                            }
                         }
                         ActivityLogSection(store: store)
                     } else if store.detail.failedEmpty {

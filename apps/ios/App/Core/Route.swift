@@ -71,7 +71,7 @@ func routeDestination(_ route: Route) -> some View {
     case .editWorkout(let id): EditWorkoutScreen(id: id)
     case .moveWorkout(let id, let from, let copy): MoveWorkoutScreen(workoutId: id, from: from, copy: copy)
     case .activity(let id): ActivityScreen(id: id)
-    case .compare(let a, let b): CompareRoutePlaceholder(a: a, b: b)
+    case .compare(let a, let b): CompareScreen(a: a, b: b)
     case .week(let week): WeekReviewScreen(week: week)
     case .event(let id): EventScreen(id: id)
     case .journal: JournalScreen()
@@ -89,20 +89,5 @@ extension View {
             routeDestination(route)
                 .zoomDestination(route.zoomID)
         }
-    }
-}
-
-/// Stand-in destination for `Route.compare` until the Compare screen lands (it is built separately;
-/// replace this with `CompareScreen(a:b:)` when merging).
-@MainActor
-struct CompareRoutePlaceholder: View {
-    let a: String
-    let b: String?
-
-    var body: some View {
-        EmptyState(symbol: "square.split.2x1", title: "Compare", message: "Comparing two sessions is coming to the app.")
-            .navigationTitle("Compare")
-            .navigationBarTitleDisplayMode(.inline)
-            .accessibilityIdentifier("compare-screen")
     }
 }

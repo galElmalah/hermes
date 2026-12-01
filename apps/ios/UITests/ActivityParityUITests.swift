@@ -124,7 +124,7 @@ final class ActivityParityUITests: XCTestCase {
         let compare = app.buttons["activity-compare"]
         XCTAssertTrue(compare.waitForExistence(timeout: 5), "Compare… in the menu")
         compare.tap()
-        XCTAssertTrue(element("compare-screen").waitForExistence(timeout: 10), "compare screen")
+        XCTAssertTrue(app.navigationBars["Compare"].waitForExistence(timeout: 10), "compare screen")
         shot("9-compare")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
