@@ -112,7 +112,8 @@ final class HermesUITests: XCTestCase {
         app.activate()
         let again = app.secureTextFields["passphrase"]
         XCTAssertTrue(again.waitForExistence(timeout: 30), "401 → passphrase screen")
-        XCTAssertEqual(app.textFields.count, 0, "still only the passphrase field")
+        XCTAssertEqual(app.secureTextFields.count, 1, "the connect form again: one passphrase field")
+        XCTAssertTrue(app.textFields["server"].exists, "and the server address")
         XCTAssertFalse(todayTab.exists)
         shot("e-revoked")
     }

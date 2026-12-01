@@ -96,7 +96,7 @@ final class CompareUITests: XCTestCase {
         }
         if !change.exists { shot("debug-no-change") }
         XCTAssertTrue(change.waitForExistence(timeout: 5), "Change button")
-        let before = element("compare-activity-1").staticTexts.firstMatch.label
+        let before = columnText(1)
         change.tap()
         let candidate = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'compare-candidate-'")).element(boundBy: 1)
         XCTAssertTrue(candidate.waitForExistence(timeout: 15), "picker candidates")
@@ -105,7 +105,7 @@ final class CompareUITests: XCTestCase {
         XCTAssertTrue(chart.waitForExistence(timeout: 30))
         XCTAssertTrue(element("compare-table").waitForExistence(timeout: 30))
         XCTAssertFalse(before.isEmpty)
-        XCTAssertNotEqual(element("compare-activity-1").staticTexts.firstMatch.label, before, "another activity")
+        XCTAssertNotEqual(columnText(1), before, "another activity (title and date)")
         shot("compare-changed")
 
         // back to the activity; the toolbar entry opens Compare too
@@ -121,6 +121,11 @@ final class CompareUITests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Every text in a compare column (title + date): repeated sessions share a title.
+    private func columnText(_ i: Int) -> String {
+        element("compare-activity-\(i)").staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | ")
+    }
 
     private func element(_ id: String) -> XCUIElement {
         app.descendants(matching: .any)[id]
