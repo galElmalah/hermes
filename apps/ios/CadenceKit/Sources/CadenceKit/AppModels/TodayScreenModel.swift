@@ -137,8 +137,8 @@ public struct TodayScreenModel: Hashable, Sendable {
 extension TodayScreenModel {
     static let ready: [ReadinessState: String] = [
         .green: "You\u{2019}re ready to train.",
-        .amber: "Go by feel today.",
-        .red: "Consider easing off today.",
+        .amber: "Go by feel.",
+        .red: "Consider easing off.",
     ]
 
     static let markerLabels: [DayMarkerType: String] = [

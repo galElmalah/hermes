@@ -75,6 +75,8 @@ public struct WeekReviewModel: Hashable, Sendable {
     public var bySport: [SportRowModel]
     public var keySessions: [KeySessionRowModel]
     public var intensity: [IntensitySplitRow]
+    /// Monotony and strain of a completed week (nil for the current / a future week or a flat week)
+    public var loadPattern: WeekLoadPattern?
     /// "Longest: Long ride 2h05 · 2:06", new bests …
     public var highlights: [String]
     public var note: String
@@ -99,6 +101,7 @@ public struct WeekReviewModel: Hashable, Sendable {
         case .current: statusText = "In progress"
         case .future: statusText = "Planned"
         }
+        loadPattern = mode == .past ? WeekLoadPattern(dailyLoad: s.dailyLoad) : nil
         headline = WeekReviewModel.headline(s, mode: mode)
         figures = WeekReviewModel.figures(s, previous: r.previous, mode: mode)
         let (wow, caution) = WeekReviewModel.wow(s, previous: r.previous, mode: mode, units: units)

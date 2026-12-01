@@ -1,0 +1,105 @@
+{
+ "date": "2026-12-01",
+ "sports": {
+  "bike": {
+   "ftp": 276,
+   "runThresholdMps": 4.032,
+   "swimCssMps": 0.99,
+   "rowThresholdW": 241,
+   "lthr": 170,
+   "hrMax": 187,
+   "hrRest": 47,
+   "weightKg": 72.6
+  },
+  "run": {
+   "ftp": 276,
+   "runThresholdMps": 4.032,
+   "swimCssMps": 0.99,
+   "rowThresholdW": 241,
+   "lthr": 170,
+   "hrMax": 187,
+   "hrRest": 47,
+   "weightKg": 72.6
+  },
+  "swim": {
+   "ftp": 276,
+   "runThresholdMps": 4.032,
+   "swimCssMps": 0.99,
+   "rowThresholdW": 241,
+   "lthr": 170,
+   "hrMax": 187,
+   "hrRest": 47,
+   "weightKg": 72.6
+  },
+  "row": {
+   "ftp": 276,
+   "runThresholdMps": 4.032,
+   "swimCssMps": 0.99,
+   "rowThresholdW": 241,
+   "lthr": 170,
+   "hrMax": 187,
+   "hrRest": 47,
+   "weightKg": 72.6
+  },
+  "strength": {
+   "ftp": 276,
+   "runThresholdMps": 4.032,
+   "swimCssMps": 0.99,
+   "rowThresholdW": 241,
+   "lthr": 170,
+   "hrMax": 187,
+   "hrRest": 47,
+   "weightKg": 72.6
+  },
+  "hike": {
+   "ftp": 276,
+   "runThresholdMps": 4.032,
+   "swimCssMps": 0.99,
+   "rowThresholdW": 241,
+   "lthr": 170,
+   "hrMax": 187,
+   "hrRest": 47,
+   "weightKg": 72.6
+  },
+  "walk": {
+   "ftp": 276,
+   "runThresholdMps": 4.032,
+   "swimCssMps": 0.99,
+   "rowThresholdW": 241,
+   "lthr": 170,
+   "hrMax": 187,
+   "hrRest": 47,
+   "weightKg": 72.6
+  },
+  "yoga": {
+   "ftp": 276,
+   "runThresholdMps": 4.032,
+   "swimCssMps": 0.99,
+   "rowThresholdW": 241,
+   "lthr": 170,
+   "hrMax": 187,
+   "hrRest": 47,
+   "weightKg": 72.6
+  },
+  "ski": {
+   "ftp": 276,
+   "runThresholdMps": 4.032,
+   "swimCssMps": 0.99,
+   "rowThresholdW": 241,
+   "lthr": 170,
+   "hrMax": 187,
+   "hrRest": 47,
+   "weightKg": 72.6
+  },
+  "other": {
+   "ftp": 276,
+   "runThresholdMps": 4.032,
+   "swimCssMps": 0.99,
+   "rowThresholdW": 241,
+   "lthr": 170,
+   "hrMax": 187,
+   "hrRest": 47,
+   "weightKg": 72.6
+  }
+ }
+}

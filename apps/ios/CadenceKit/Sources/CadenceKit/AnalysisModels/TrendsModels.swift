@@ -39,10 +39,17 @@ public enum TrendRange: String, CaseIterable, Hashable, Sendable, Identifiable {
         today.weekStart(weekStart.resolved).adding(days: -7 * (weeks - 1))
     }
 
-    /// "Last 12 weeks · 31 Aug – 22 Nov"
-    public func subtitle(today: Day, weekStart: WeekStart = .monday) -> String {
+    /// "Last 12 weeks · 31 Aug – 22 Nov"; "Since 5 Oct" when the history (`historyStart`, the first
+    /// week with training) begins inside the range, so the header says what is really shown.
+    public func subtitle(today: Day, weekStart: WeekStart = .monday, historyStart: LocalDate? = nil) -> String {
         let a = startDay(today: today, weekStart: weekStart)
+        if let h = historyStart, h > a.string, h <= today.string { return "Since \(Format.dayMonth(h))" }
         return "\(title)\(Format.dot)\(Format.dayMonth(a.string)) \(Format.enDash) \(Format.dayMonth(today.string))"
+    }
+
+    /// Start of the first week with any completed session (for `subtitle(historyStart:)`).
+    public static func historyStart(_ weeks: [WeekSummary]) -> LocalDate? {
+        weeks.first { $0.bySport.contains { $0.doneCount > 0 } }?.startDate
     }
 }
 
@@ -224,16 +231,36 @@ public struct FitnessChartModel: Hashable, Sendable {
             ends[.fitness] = t.fitness; ends[.fatigue] = t.fatigue; ends[.form] = t.form
         }
         self.endLabels = ends
-        self.sentence = FitnessChartModel.sentence(days: days, events: trend.events, today: today, range: range)
+        self.sentence = FitnessChartModel.sentence(days: days, events: trend.events, today: today, range: range, history: trend.days)
     }
 
-    static func sentence(days: [FitnessDay], events: [Event], today: Day, range: TrendRange) -> String {
+    /// `history`: every day the server sent (to find where the history begins); defaults to `days`.
+    static func sentence(days: [FitnessDay], events: [Event], today: Day, range: TrendRange, history: [FitnessDay]? = nil) -> String {
         let actual = days.filter { !$0.projected }
         guard let first = actual.first, let last = actual.last else { return "No fitness history in this range yet." }
-        let delta = (last.fitness - first.fitness).rounded()
+        // Before the first session fitness is flat: when the history begins inside the range, compare
+        // from where it begins (the end of the day before the first session) and say so.
+        let all = (history ?? days).filter { !$0.projected }
+        let firstLoad = all.firstIndex { $0.load > 0 }
+        var then = first
+        var since: LocalDate? = nil
+        if let i = firstLoad, all[i].date > first.date, all[i].date <= last.date {
+            then = all[max(0, i - 1)]
+            since = all[i].date
+        }
+        let delta = (last.fitness - then.fitness).rounded()
         let span = range.weeks >= 26 ? (range.weeks == 52 ? "12 months" : "6 months") : "\(range.weeks) weeks"
         var s: String
-        if delta == 0 {
+        if let since {
+            let from = "since your history begins on \(Format.dayMonth(since))"
+            if delta == 0 {
+                s = "Fitness held steady \(from)."
+            } else if then.fitness < 1 {
+                s = "Fitness built to \(Format.fitness(last.fitness)) \(from)."
+            } else {
+                s = "Fitness \(delta > 0 ? "rose" : "fell") \(Format.number(abs(delta))) \(from), to \(Format.fitness(last.fitness))."
+            }
+        } else if delta == 0 {
             s = "Fitness held at \(Format.fitness(last.fitness)) over \(span)."
         } else {
             s = "Fitness \(delta > 0 ? "rose" : "fell") \(Format.number(abs(delta))) in \(span), to \(Format.fitness(last.fitness))."

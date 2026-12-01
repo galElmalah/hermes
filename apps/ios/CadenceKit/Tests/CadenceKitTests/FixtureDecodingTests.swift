@@ -45,6 +45,8 @@ final class FixtureDecodingTests: XCTestCase {
         "QuickAddResponse": d(QuickAddResponse.self),
         "[PlannedWorkout]": d([PlannedWorkout].self),
         "ExecutionAnalysis": d(ExecutionAnalysis.self),
+        "CurrentThresholds": d(CurrentThresholds.self),
+        "[GearSummary]": d([GearSummary].self),
     ]
 
     func testEveryFixtureDecodes() throws {
