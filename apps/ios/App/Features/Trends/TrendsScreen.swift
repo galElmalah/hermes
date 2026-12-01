@@ -2,7 +2,7 @@ import SwiftUI
 import CadenceKit
 
 /// Trends: "am I progressing?" Range picker → headline figures → Fitness/Fatigue/Form →
-/// weekly volume → week-over-week progression → intensity distribution → consistency.
+/// weekly volume → week-over-week progression → intensity distribution → consistency → peaks.
 @MainActor
 struct TrendsScreen: View {
     @Environment(AppModel.self) private var model
@@ -19,7 +19,8 @@ struct TrendsScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text(range.subtitle(today: todayDay, weekStart: model.weekStart))
+                    Text(range.subtitle(today: todayDay, weekStart: model.weekStart,
+                                        historyStart: store.weekly.value.flatMap { TrendRange.historyStart($0) }))
                         .font(Theme.Typography.bodySmall)
                         .foregroundStyle(c.fg3)
                         .contentTransition(.opacity)
@@ -77,6 +78,7 @@ struct TrendsScreen: View {
         if let consistency = store.consistency.value {
             ConsistencySection(model: ConsistencyModel(trend: consistency, weeks: max(range.weeks, 26), weekStart: model.weekStart))
         }
+        PeaksSection()
     }
 
     private func load() async {

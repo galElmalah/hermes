@@ -16,6 +16,8 @@ public enum DeepLink: Hashable, Sendable {
     case checkIn(date: LocalDate?)
     case newWorkout(date: LocalDate?)
     case trends
+    /// the Athlete screen, optionally on one sport (hermes://athlete/run)
+    case athlete(sport: Sport?)
 
     public static let scheme = "hermes"
 
@@ -39,6 +41,7 @@ public enum DeepLink: Hashable, Sendable {
         case .checkIn(let date): return make("checkin", date)
         case .newWorkout(let date): return make("new", date)
         case .trends: return make("trends")
+        case .athlete(let sport): return make("athlete", sport?.rawValue)
         }
     }
 
@@ -57,6 +60,7 @@ public enum DeepLink: Hashable, Sendable {
         case "checkin": self = .checkIn(date: arg)
         case "new": self = .newWorkout(date: arg)
         case "trends": self = .trends
+        case "athlete": self = .athlete(sport: arg.flatMap { Sport(rawValue: $0) })
         default: return nil
         }
     }
@@ -65,6 +69,13 @@ public enum DeepLink: Hashable, Sendable {
     public init?(webPath: String) {
         let parts = webPath.split(separator: "?").first.map { $0.split(separator: "/").map(String.init) } ?? []
         let head = parts.first ?? ""
+        if head == "athlete" {
+            // "/athlete?sport=run"
+            let query = webPath.split(separator: "?").dropFirst().first.map(String.init) ?? ""
+            let sport = query.split(separator: "&").first { $0.hasPrefix("sport=") }.map { String($0.dropFirst(6)) }
+            self = .athlete(sport: sport.flatMap { Sport(rawValue: $0) })
+            return
+        }
         switch (head, parts.count) {
         case ("today", _): self = .today
         case ("workouts", 2): self = .workout(id: parts[1])

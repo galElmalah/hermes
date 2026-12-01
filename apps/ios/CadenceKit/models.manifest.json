@@ -967,6 +967,21 @@
    "flatten": null,
    "file": "Trends.swift"
   },
+  "CurrentThresholds": {
+   "fields": {
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "sports": {
+     "type": "[String: ThresholdSnapshot]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Account.swift"
+  },
   "DayLoad": {
    "fields": {
     "date": {
@@ -1038,6 +1053,21 @@
    "ignore": [],
    "flatten": null,
    "file": "Furniture.swift"
+  },
+  "DeletedGear": {
+   "fields": {
+    "gear": {
+     "type": "Gear",
+     "required": true
+    },
+    "activityIds": {
+     "type": "[String]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Gear.swift"
   },
   "DeletedWorkouts": {
    "fields": {
@@ -1826,6 +1856,178 @@
    ],
    "flatten": null,
    "file": "Account.swift"
+  },
+  "Gear": {
+   "fields": {
+    "id": {
+     "type": "String",
+     "required": true
+    },
+    "name": {
+     "type": "String",
+     "required": true
+    },
+    "kind": {
+     "type": "GearKind",
+     "required": true
+    },
+    "brand": {
+     "type": "String?",
+     "required": false
+    },
+    "model": {
+     "type": "String?",
+     "required": false
+    },
+    "defaultSports": {
+     "type": "[Sport]",
+     "required": true
+    },
+    "startDistanceM": {
+     "type": "Double",
+     "required": true
+    },
+    "startDate": {
+     "type": "LocalDate?",
+     "required": false
+    },
+    "retireAtM": {
+     "type": "Double?",
+     "required": false
+    },
+    "retired": {
+     "type": "Bool",
+     "required": true
+    },
+    "retiredOn": {
+     "type": "LocalDate?",
+     "required": false
+    },
+    "notes": {
+     "type": "String?",
+     "required": false
+    },
+    "createdAt": {
+     "type": "IsoInstant",
+     "required": true
+    },
+    "updatedAt": {
+     "type": "IsoInstant",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Gear.swift"
+  },
+  "GearBackfill": {
+   "fields": {
+    "linked": {
+     "type": "Int",
+     "required": true
+    },
+    "gear": {
+     "type": "GearSummary",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Gear.swift"
+  },
+  "GearInput": {
+   "fields": {
+    "name": {
+     "type": "String",
+     "required": true
+    },
+    "kind": {
+     "type": "GearKind",
+     "required": true
+    },
+    "brand": {
+     "type": "String?",
+     "required": false
+    },
+    "model": {
+     "type": "String?",
+     "required": false
+    },
+    "defaultSports": {
+     "type": "[Sport]?",
+     "required": false
+    },
+    "startDistanceM": {
+     "type": "Double?",
+     "required": false
+    },
+    "startDate": {
+     "type": "LocalDate?",
+     "required": false
+    },
+    "retireAtM": {
+     "type": "Double?",
+     "required": false
+    },
+    "notes": {
+     "type": "String?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Gear.swift"
+  },
+  "GearPatch": {
+   "fields": {
+    "name": {
+     "type": "String?",
+     "required": false
+    },
+    "kind": {
+     "type": "GearKind?",
+     "required": false
+    },
+    "brand": {
+     "type": "Nullable<String>?",
+     "required": false
+    },
+    "model": {
+     "type": "Nullable<String>?",
+     "required": false
+    },
+    "defaultSports": {
+     "type": "[Sport]?",
+     "required": false
+    },
+    "startDistanceM": {
+     "type": "Double?",
+     "required": false
+    },
+    "startDate": {
+     "type": "Nullable<LocalDate>?",
+     "required": false
+    },
+    "retireAtM": {
+     "type": "Nullable<Double>?",
+     "required": false
+    },
+    "retired": {
+     "type": "Bool?",
+     "required": false
+    },
+    "retiredOn": {
+     "type": "LocalDate?",
+     "required": false
+    },
+    "notes": {
+     "type": "Nullable<String>?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Gear.swift"
   },
   "GearSummary": {
    "fields": {

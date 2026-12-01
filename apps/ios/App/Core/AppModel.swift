@@ -452,6 +452,8 @@ final class AppModel {
             showToast("Workout templates open in the web app for now.")
         case .trends:
             show(.trends, [])
+        case .athlete(let sport):
+            show(.more, [.athlete(sport: sport)])
         }
     }
 

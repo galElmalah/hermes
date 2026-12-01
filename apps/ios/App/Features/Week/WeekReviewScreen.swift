@@ -29,7 +29,7 @@ struct WeekReviewScreen: View {
                     WeekDaysSection(days: vm.days)
                     if !vm.bySport.isEmpty { WeekBySportSection(rows: vm.bySport) }
                     if !vm.keySessions.isEmpty { WeekKeySessionsSection(rows: vm.keySessions) }
-                    if !vm.intensity.isEmpty { WeekIntensitySection(rows: vm.intensity) }
+                    if !vm.intensity.isEmpty || vm.loadPattern != nil { WeekIntensitySection(rows: vm.intensity, loadPattern: vm.loadPattern) }
                     if !vm.highlights.isEmpty { WeekHighlightsSection(lines: vm.highlights) }
                     WeekNoteSection(store: store, week: shown)
                     WeekNavigation(vm: vm, go: go)
@@ -330,6 +330,7 @@ private struct WeekKeySessionsSection: View {
 @MainActor
 private struct WeekIntensitySection: View {
     let rows: [IntensitySplitRow]
+    var loadPattern: WeekLoadPattern? = nil
     @Environment(\.hermesAccent) private var accent
 
     var body: some View {
@@ -353,8 +354,45 @@ private struct WeekIntensitySection: View {
                 if let first = rows.first {
                     IntensityShareLegend(share: first.share)
                 }
+                if let p = loadPattern {
+                    LoadPatternView(pattern: p)
+                        .padding(.top, Theme.Space.s)
+                }
             }
         }
+    }
+}
+
+/// Foster monotony and strain of a completed week: two quiet figures; monotony above 2 flagged.
+@MainActor
+private struct LoadPatternView: View {
+    let pattern: WeekLoadPattern
+    @Environment(\.hermesAccent) private var accent
+
+    var body: some View {
+        let c = Theme.colors(accent)
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text(pattern.sentence)
+                .font(Theme.Typography.bodySmall)
+                .foregroundStyle(c.fg2)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: Theme.Space.xl) {
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    LabelledStat(label: "Monotony", value: pattern.monotony, size: .small)
+                    if pattern.isHigh {
+                        Label {
+                            Text("High").foregroundStyle(c.fg1)
+                        } icon: {
+                            Image(systemName: AnalysisTone.warn.symbol).foregroundStyle(DataColor.warn)
+                        }
+                        .font(Theme.Typography.bodySmall)
+                    }
+                }
+                LabelledStat(label: "Strain", value: pattern.strain, size: .small)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("week-load-pattern")
     }
 }
 

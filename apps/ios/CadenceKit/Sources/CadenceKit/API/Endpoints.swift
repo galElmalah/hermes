@@ -132,7 +132,7 @@ public enum Endpoints {
         .get("/api/trends/intensity", query: [.item("weeks", weeks)])
     }
 
-    /// ranges: "42d", "90d", "season", "last_season", "all", "2025" (max 6)
+    /// ranges: "42d", "90d", "season", "last_season", "all", "2025", "2025-06" (a month); max 13
     public static func peaks(sport: Sport, ranges: [String] = ["42d", "90d", "season", "all"]) -> Endpoint<PeaksTrend> {
         .get("/api/trends/peaks", query: [.item("sport", sport.rawValue), .item("ranges", ranges.joined(separator: ","))])
     }

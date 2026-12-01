@@ -71,6 +71,10 @@ struct SettingsScreen: View {
                 ForEach(WeekStart.knownCases, id: \.self) { w in Text(w.settingsLabel).tag(w) }
             }
             LabeledContent("Time zone", value: s.timezone)
+            NavigationLink(value: Route.gear) {
+                Text("Gear")
+            }
+            .accessibilityIdentifier("settings-gear")
             Picker("Send workouts to Garmin", selection: binding(\.garminAutoPushDays, s) { SettingsPatch(garminAutoPushDays: $0) }) {
                 ForEach(autoPushOptions(s), id: \.self) { d in Text(SettingsText.autoPush(d)).tag(d) }
             }

@@ -43,6 +43,13 @@ struct TodayScreen: View {
         }
         .navigationTitle("Today")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink(value: Route.athlete(sport: nil)) {
+                    Image(systemName: "person.crop.circle")
+                }
+                .accessibilityLabel("Athlete")
+                .accessibilityIdentifier("today-athlete")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(value: Route.newWorkout(date: remote.value?.date ?? model.today)) {
                     Image(systemName: "plus")

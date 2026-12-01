@@ -118,6 +118,13 @@ public struct Threshold: Codable, Hashable, Sendable, Identifiable {
     public var note: String?
 }
 
+/// `GET /api/thresholds/current`: the thresholds effective today, resolved per sport.
+public struct CurrentThresholds: Codable, Hashable, Sendable {
+    public var date: LocalDate
+    /// keyed by Sport raw value
+    public var sports: [String: ThresholdSnapshot]
+}
+
 // MARK: - Garmin
 
 public enum GarminState: String, TolerantEnum {
