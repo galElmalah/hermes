@@ -118,6 +118,36 @@ public final class APIClient: @unchecked Sendable {
         return value
     }
 
+    /// Sends an endpoint and returns the raw body (file downloads: GPX export) with the file name
+    /// from `Content-Disposition`. Errors map like `send`.
+    public func download(_ endpoint: Endpoint<EmptyResponse>) async throws -> DownloadedFile {
+        let token = tokenStore.token
+        if endpoint.requiresAuth && token == nil { throw APIError.notConnected }
+        var request = makeRequest(endpoint, token: token)
+        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        let result: (Data, HTTPURLResponse)
+        do {
+            result = try await transport.send(request)
+        } catch let error as APIError {
+            report(error)
+            throw error
+        } catch {
+            let mapped = APIClient.transportError(error)
+            if let e = mapped as? APIError { report(e) }
+            throw mapped
+        }
+        let (data, response) = result
+        guard (200..<300).contains(response.statusCode) else {
+            let error = handleFailure(status: response.statusCode, data: data, response: response, endpoint: endpoint)
+            report(error)
+            throw error
+        }
+        onOutcome?(.reached)
+        return DownloadedFile(data: data,
+                              filename: DownloadedFile.filename(contentDisposition: response.value(forHTTPHeaderField: "Content-Disposition")),
+                              contentType: response.value(forHTTPHeaderField: "Content-Type"))
+    }
+
     private func report(_ error: APIError) {
         if let outcome = RequestOutcome(error: error) { onOutcome?(outcome) }
     }
@@ -331,6 +361,19 @@ extension APIClient {
 
     public func streams(activityId: String, maxPoints: Int = 1200) async throws -> ActivityStreams {
         try await send(Endpoints.streams(activityId: activityId, maxPoints: maxPoints))
+    }
+
+    /// Full-resolution (1 Hz) streams, for the analysis that needs every sample (splits, detected
+    /// intervals, range figures, W′ balance).
+    public func fullStreams(activityId: String) async throws -> ActivityStreams {
+        try await send(Endpoints.fullStreams(activityId: activityId))
+    }
+
+    /// The activity's GPS track as GPX 1.1 (`no_route` 404 without GPS). File name "2026-11-12 Title.gpx".
+    public func exportGPX(activityId: String) async throws -> DownloadedFile {
+        var file = try await download(Endpoints.exportGPX(activityId: activityId))
+        if file.filename == nil { file.filename = "\(activityId).gpx" }
+        return file
     }
 
     public func patchActivity(id: String, _ patch: ActivityPatch) async throws -> Activity {

@@ -58,6 +58,9 @@ public struct ExecutionStepRow: Hashable, Sendable, Identifiable {
     /// warm-up, recovery, rest, cool-down (quieter row)
     public var isEasy: Bool
     public var accessibilityLabel: String
+    /// the step's actual span in the recording (nil when skipped or not located): selecting the
+    /// step selects this span on the activity chart
+    public var span: ChartSpan? = nil
 }
 
 public struct ExecutionModel: Hashable, Sendable {
@@ -158,6 +161,11 @@ public struct ExecutionModel: Hashable, Sendable {
         return nil
     }
 
+    static func span(_ s: ExecutionStep) -> ChartSpan? {
+        guard s.verdict != .skipped, let a = s.actual, let start = a.startSec, let end = a.endSec, end > start else { return nil }
+        return ChartSpan(startSec: start, endSec: end)
+    }
+
     static func row(_ s: ExecutionStep, index: Int, sport: Sport, units: UnitSystem) -> ExecutionStepRow {
         var planned: String?
         if let p = s.planned {
@@ -205,6 +213,7 @@ public struct ExecutionModel: Hashable, Sendable {
         if let deviation, !deviation.isEmpty { spoken += ". \(deviation)" }
         return ExecutionStepRow(id: index, label: label, plannedText: planned, actualText: actual, verdict: s.verdict,
                                 signedDeviation: signed, deviationText: (deviation?.isEmpty ?? true) ? nil : deviation,
-                                isEasy: easy, accessibilityLabel: spoken)
+                                isEasy: easy, accessibilityLabel: spoken,
+                                span: span(s))
     }
 }

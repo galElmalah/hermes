@@ -34,6 +34,8 @@ skipWorkout(id:reason: SkipReason)   unskipWorkout(id:)   quickAdd(date:text:sta
 setWorkoutKey(id:_ Bool)   setWorkoutIntensity(id:_ IntensityClass)   setWorkoutNote(id:_ String?)   // all -> PlannedWorkout
 // activities
 activities(_ ActivityQuery = .init()) -> ActivityPage   activity(id:) -> ActivityDetail   streams(activityId:maxPoints: = 1200) -> ActivityStreams
+fullStreams(activityId:) -> ActivityStreams (1 Hz, for the analysis)   exportGPX(activityId:) -> DownloadedFile
+gear() / activityGear(activityId:) -> [GearSummary]   setActivityGear(activityId:gearId:on:) -> [GearSummary]   download(_ Endpoint<EmptyResponse>) -> DownloadedFile
 patchActivity(id:_ ActivityPatch) -> Activity   setRPE(activityId:_ Int?)   setFeel(activityId:_ Int?)   setActivityNote(activityId:_ String?)
 setActivityKey(activityId:_ Bool)   setActivityIntensity(activityId:_ IntensityClass?)   createManualActivity(_ ManualActivityInput) -> Activity
 // trends, week, journal, notes, wellness, events
@@ -56,6 +58,14 @@ called `onUnauthorized` → show Connect), `.throttled(retryAfter:code:message:)
 (`invalid_passphrase`, `not_found`, `sync_in_progress`, `garmin_not_connected`, `validation`…),
 `.transport(message:offline:)`, `.decoding(detail:)`, `.invalidBaseURL(reason:)`, `.notConnected`.
 `.message` is user-presentable; `.isOffline` → keep showing cached data.
+
+**Activity analysis** (`AnalysisModels/`, ports of the web activity page): `LapSets.make(detail, streams:units:preferred:)`
+→ `LapSet` (device laps / distance splits / detected intervals, `kinds` work·rest·steady, `options` for the toggle),
+`IntervalDetection.detect` (core intervals.ts), `StreamStats.compute` (range figures, NP, decoupling) and
+`wPrimeBalance`, `ChartSpan` (a selection), `LapStripModel` (zone-coloured strip), `LapBarModel`, `RangeFiguresModel`
+(whole activity / exact lap / free range; typed times), `LapsTableModel` (+ Work avg / Total), chart overlays on
+`StreamChartModel` (`targetBands`, `zoneShading`, `lapBoundaries`, `zoomed`, W′ balance with `CPModel`),
+`GearPickerModel`. Peak rows and execution step rows carry a `span` to select on the chart.
 
 **Models** (`Models/`, names = domain.ts except `AthleteSettings`, renamed to avoid SwiftUI's `Settings`):
 `MobileSnapshot` (+`SnapshotStatus/Session/Week/Day/Event/FitnessPoint/WeekTotal`), `TodayResponse`,

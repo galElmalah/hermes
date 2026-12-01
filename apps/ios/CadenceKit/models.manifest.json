@@ -1827,6 +1827,100 @@
    "flatten": null,
    "file": "Account.swift"
   },
+  "GearSummary": {
+   "fields": {
+    "id": {
+     "type": "String",
+     "required": true
+    },
+    "name": {
+     "type": "String",
+     "required": true
+    },
+    "kind": {
+     "type": "GearKind",
+     "required": true
+    },
+    "brand": {
+     "type": "String?",
+     "required": false
+    },
+    "model": {
+     "type": "String?",
+     "required": false
+    },
+    "defaultSports": {
+     "type": "[Sport]",
+     "required": true
+    },
+    "startDistanceM": {
+     "type": "Double",
+     "required": true
+    },
+    "startDate": {
+     "type": "LocalDate?",
+     "required": false
+    },
+    "retireAtM": {
+     "type": "Double?",
+     "required": false
+    },
+    "retired": {
+     "type": "Bool",
+     "required": true
+    },
+    "retiredOn": {
+     "type": "LocalDate?",
+     "required": false
+    },
+    "notes": {
+     "type": "String?",
+     "required": false
+    },
+    "createdAt": {
+     "type": "IsoInstant",
+     "required": true
+    },
+    "updatedAt": {
+     "type": "IsoInstant",
+     "required": true
+    },
+    "totals": {
+     "type": "GearTotals",
+     "required": true
+    },
+    "wear": {
+     "type": "GearWear",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Gear.swift"
+  },
+  "GearTotals": {
+   "fields": {
+    "distanceM": {
+     "type": "Double",
+     "required": true
+    },
+    "movingSec": {
+     "type": "Double",
+     "required": true
+    },
+    "activityCount": {
+     "type": "Int",
+     "required": true
+    },
+    "lastUsed": {
+     "type": "LocalDate?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Gear.swift"
+  },
   "HrvBaselineInfo": {
    "fields": {
     "b7Ms": {
@@ -4812,6 +4906,24 @@
     "pending",
     "synced",
     "error"
+   ]
+  },
+  "GearKind": {
+   "file": "Gear.swift",
+   "tolerant": true,
+   "values": [
+    "shoes",
+    "bike",
+    "other"
+   ]
+  },
+  "GearWear": {
+   "file": "Gear.swift",
+   "tolerant": true,
+   "values": [
+    "ok",
+    "soon",
+    "due"
    ]
   },
   "HomeRoute": {

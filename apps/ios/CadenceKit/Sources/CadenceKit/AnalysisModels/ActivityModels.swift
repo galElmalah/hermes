@@ -173,6 +173,9 @@ public struct PeakRowModel: Hashable, Sendable, Identifiable {
     public var label: String
     /// "704 W", "4:05 /km", "24:10"
     public var value: String
+    /// where the effort sits in the recording (when the server knows its start): tapping the row
+    /// selects it on the chart
+    public var span: ChartSpan? = nil
 }
 
 public struct StrengthExerciseModel: Hashable, Sendable, Identifiable {
@@ -471,23 +474,26 @@ public struct ActivityDetailModel: Hashable, Sendable {
     }
 
     static func peakRows(_ p: ActivityPeaks, sport: Sport, units: UnitSystem) -> [PeakRowModel] {
+        func span(_ pt: PeakPoint) -> ChartSpan? {
+            pt.startSec.map { ChartSpan(startSec: $0, endSec: $0 + pt.durationSec) }
+        }
         var out: [PeakRowModel] = []
         if let power = p.power, !power.isEmpty {
             for d in peakDurations {
                 if let pt = power.first(where: { $0.durationSec == d }) {
-                    out.append(PeakRowModel(id: "p\(Int(d))", label: durationLabel(d), value: Format.power(pt.value)))
+                    out.append(PeakRowModel(id: "p\(Int(d))", label: durationLabel(d), value: Format.power(pt.value), span: span(pt)))
                 }
             }
         } else if let speed = p.speed, !speed.isEmpty, Format.usesPace(sport) {
             for d in peakDurations {
                 if let pt = speed.first(where: { $0.durationSec == d }) {
-                    out.append(PeakRowModel(id: "s\(Int(d))", label: durationLabel(d), value: Format.pace(pt.value, sport: sport, units: units)))
+                    out.append(PeakRowModel(id: "s\(Int(d))", label: durationLabel(d), value: Format.pace(pt.value, sport: sport, units: units), span: span(pt)))
                 }
             }
         } else if let hr = p.hr, !hr.isEmpty {
             for d in peakDurations {
                 if let pt = hr.first(where: { $0.durationSec == d }) {
-                    out.append(PeakRowModel(id: "h\(Int(d))", label: durationLabel(d), value: Format.heartRate(pt.value)))
+                    out.append(PeakRowModel(id: "h\(Int(d))", label: durationLabel(d), value: Format.heartRate(pt.value), span: span(pt)))
                 }
             }
         }
@@ -498,7 +504,8 @@ public struct ActivityDetailModel: Hashable, Sendable {
         guard let efforts else { return [] }
         return efforts.sorted { $0.distanceM < $1.distanceM }.map { e in
             PeakRowModel(id: "e\(Int(e.distanceM))", label: effortLabel(e.distanceM, sport: sport, units: units),
-                         value: Format.duration(e.timeSec, style: .hms))
+                         value: Format.duration(e.timeSec, style: .hms),
+                         span: e.startSec.map { ChartSpan(startSec: $0, endSec: $0 + e.timeSec) })
         }
     }
 

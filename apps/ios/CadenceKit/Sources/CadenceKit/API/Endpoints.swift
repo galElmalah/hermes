@@ -100,6 +100,16 @@ public enum Endpoints {
         .get("/api/activities/\(Path.segment(activityId))/streams", query: [.item("maxPoints", max(10, maxPoints))])
     }
 
+    /// Full-resolution 1 Hz streams (no thinning; gzip on the wire).
+    public static func fullStreams(activityId: String) -> Endpoint<ActivityStreams> {
+        .get("/api/activities/\(Path.segment(activityId))/streams")
+    }
+
+    /// `GET /api/activities/:id/export.gpx` (raw file; use `APIClient.download`).
+    public static func exportGPX(activityId: String) -> Endpoint<EmptyResponse> {
+        .get("/api/activities/\(Path.segment(activityId))/export.gpx", cache: false)
+    }
+
     public static func patchActivity(id: String, _ patch: ActivityPatch) -> Endpoint<Activity> {
         .send(.patch, "/api/activities/\(Path.segment(id))", json: patch)
     }

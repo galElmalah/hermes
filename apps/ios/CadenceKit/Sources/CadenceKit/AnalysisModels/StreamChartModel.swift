@@ -5,6 +5,8 @@ import Foundation
 
 public enum StreamMetric: String, Hashable, Sendable, CaseIterable {
     case power, pace, speed, heartRate, cadence, elevation
+    /// W′ balance (kJ, Skiba) from power and the athlete's critical-power model — rides only
+    case wbal
 
     public var label: String {
         switch self {
@@ -14,6 +16,7 @@ public enum StreamMetric: String, Hashable, Sendable, CaseIterable {
         case .heartRate: return "Heart rate"
         case .cadence: return "Cadence"
         case .elevation: return "Elevation"
+        case .wbal: return "W\u{2032} balance"
         }
     }
 }
@@ -104,6 +107,13 @@ public struct RouteShape: Hashable, Sendable {
         return coordinates[i]
     }
 
+    /// The part of the route inside a time span (the selection drawn over the route); empty when
+    /// fewer than two samples fall inside.
+    public func coordinates(in span: ChartSpan) -> [GeoPoint] {
+        let pts = zip(times, coordinates).filter { $0.0 >= span.startSec && $0.0 <= span.endSec }.map(\.1)
+        return pts.count >= 2 ? pts : []
+    }
+
     /// Bounding box with a margin, for fitting a map camera: (centre, span in degrees).
     public var region: (center: GeoPoint, latitudeDelta: Double, longitudeDelta: Double)? {
         guard let minLat = coordinates.map(\.latitude).min(), let maxLat = coordinates.map(\.latitude).max(),
@@ -153,6 +163,27 @@ public struct RouteShape: Hashable, Sendable {
     }
 }
 
+/// The athlete's critical-power model (fitted over 90-day bests; `PeaksTrend.estimate.criticalPower`).
+public struct CPModel: Hashable, Sendable {
+    /// W
+    public var cp: Double
+    /// J
+    public var wPrime: Double
+
+    public init(cp: Double, wPrime: Double) {
+        self.cp = cp
+        self.wPrime = wPrime
+    }
+
+    /// The web's rule: a valid fit with W′ ≥ 5 kJ.
+    public init?(_ e: CriticalPowerEstimate?) {
+        guard let e, e.valid, e.wPrime >= 5000, e.cp > 0 else { return nil }
+        self.init(cp: e.cp, wPrime: e.wPrime)
+    }
+
+    public var isUsable: Bool { cp > 0 && wPrime > 0 }
+}
+
 public struct StreamChartModel: Hashable, Sendable {
     public var sport: Sport
     public var units: UnitSystem
@@ -165,9 +196,11 @@ public struct StreamChartModel: Hashable, Sendable {
     public var route: RouteShape?
 
     // raw samples for the readout
-    private var t: [Double]
-    private var raw: [StreamMetric: [Double?]]
-    private var distance: [Double?]?
+    var t: [Double]
+    var raw: [StreamMetric: [Double?]]
+    var distance: [Double?]?
+    /// time 0 of the activity (labels read elapsed time from here, also when zoomed in)
+    public var origin: Double
 
     public var primary: StreamTrack? { tracks.first { $0.isPrimary } }
     public var secondary: [StreamTrack] { tracks.filter { !$0.isPrimary } }
@@ -175,14 +208,18 @@ public struct StreamChartModel: Hashable, Sendable {
 
     /// - Parameters:
     ///   - maxPoints: points per track after downsampling (LTTB)
-    public init(streams s: ActivityStreams, sport: Sport, units: UnitSystem, maxPoints: Int = 300) {
+    ///   - cpModel: the athlete's critical-power model (CP W, W′ J); adds the W′ balance track for rides
+    public init(streams s: ActivityStreams, sport: Sport, units: UnitSystem, maxPoints: Int = 300,
+                cpModel: CPModel? = nil, origin: Double? = nil) {
         self.sport = sport
         self.units = units
         self.t = s.t
         self.distance = s.distance
         let duration = max(1, (s.t.last ?? 0) - (s.t.first ?? 0))
+        let origin = origin ?? s.t.first ?? 0
+        self.origin = origin
         self.xDomain = (s.t.first ?? 0)...((s.t.first ?? 0) + duration)
-        self.xTicks = StreamChartModel.timeTicks(duration: duration, start: s.t.first ?? 0)
+        self.xTicks = StreamChartModel.timeTicks(duration: duration, start: s.t.first ?? 0, origin: origin)
 
         // raw display values per metric
         var raw: [StreamMetric: [Double?]] = [:]
@@ -202,12 +239,15 @@ public struct StreamChartModel: Hashable, Sendable {
         if let alt = s.altitude, alt.contains(where: { $0 != nil }) {
             raw[.elevation] = units == .imperial ? alt.map { v in v.map { $0 / Format.metresPerFoot } } : alt
         }
+        if sport == .bike, let cpModel, cpModel.isUsable, let p = s.power, StreamChartModel.hasSignal(p) {
+            raw[.wbal] = StreamStats.wPrimeBalance(p, cp: cpModel.cp, wPrime: cpModel.wPrime).map { Optional($0 / 1000) }
+        }
         self.raw = raw
 
         let primaryMetric = StreamChartModel.primaryMetric(sport: sport, available: Set(raw.keys))
         var order: [StreamMetric] = []
         if let primaryMetric { order.append(primaryMetric) }
-        for m in [StreamMetric.heartRate, .power, .pace, .speed, .cadence] where m != primaryMetric && raw[m] != nil {
+        for m in [StreamMetric.heartRate, .power, .pace, .speed, .cadence, .wbal] where m != primaryMetric && raw[m] != nil {
             // keep secondary tracks to what the athlete reads: HR always, cadence, and the
             // second output measure only when it is not just the primary in other units
             if m == .speed && primaryMetric == .power { continue }
@@ -258,6 +298,7 @@ public struct StreamChartModel: Hashable, Sendable {
         case .pace: return Format.paceBasis(sport: sport, units: units).label
         case .speed: return units == .imperial ? "mph" : "km/h"
         case .elevation: return units == .imperial ? "ft" : "m"
+        case .wbal: return "kJ"
         }
     }
 
@@ -271,7 +312,7 @@ public struct StreamChartModel: Hashable, Sendable {
             }
             let s = Int(v.rounded())
             return "\(s / 60):\(zeroPad(s % 60, 2))"
-        case .speed: return Format.number(v, decimals: 1)
+        case .speed, .wbal: return Format.number(v, decimals: 1)
         default: return Format.number(v)
         }
     }
@@ -301,7 +342,8 @@ public struct StreamChartModel: Hashable, Sendable {
         if m == .power || m == .cadence || m == .speed { lo = 0 }
         if hi <= lo { hi = lo + 1 }
         let pad = (hi - lo) * 0.08
-        if m != .power && m != .cadence && m != .speed { lo -= pad }
+        if m == .wbal { lo = min(0, lo) }
+        if m != .power && m != .cadence && m != .speed && m != .wbal { lo -= pad }
         hi += pad
         let domain = lo...hi
         points = points.map { p in StreamPoint(x: p.x, y: min(hi, max(lo, p.y)), segment: p.segment) }
@@ -315,6 +357,10 @@ public struct StreamChartModel: Hashable, Sendable {
 
     /// "avg 168 W" (time-weighted over samples), "gain 722 m" for elevation.
     static func summary(_ m: StreamMetric, values: [Double?], t: [Double], sport: Sport, unit: String) -> String? {
+        if m == .wbal {
+            guard let low = values.compactMap({ $0 }).min() else { return nil }
+            return "lowest \(format(m, low, sport: sport))\(Format.unitSpace)\(unit)"
+        }
         if m == .elevation {
             var gain = 0.0
             var last: Double?
@@ -332,14 +378,19 @@ public struct StreamChartModel: Hashable, Sendable {
     }
 
     /// Ticks every 5/10/15/20/30/60/90/120 min so that at most 4 fit.
-    public static func timeTicks(duration: Double, start: Double = 0) -> [ChartTick] {
+    /// Labels read elapsed time from `origin` (default `start`); ticks sit on whole steps of it.
+    public static func timeTicks(duration: Double, start: Double = 0, origin: Double? = nil) -> [ChartTick] {
+        let origin = origin ?? start
         let steps: [Double] = [60, 120, 300, 600, 900, 1200, 1800, 3600, 5400, 7200, 10_800, 14_400, 21_600]
         let step = steps.first { duration / $0 <= 4 } ?? 43_200
+        // under 4 min (a zoomed lap): minute ticks with seconds
+        let fine: [Double] = [10, 15, 30]
+        let s = duration < 240 ? (fine.first { duration / $0 <= 4 } ?? 60) : step
         var out: [ChartTick] = []
-        var v = step
-        while v < duration - step * 0.25 {
-            out.append(ChartTick(value: start + v, label: Format.duration(v, style: .clock)))
-            v += step
+        var v = (floor((start - origin) / s) + 1) * s
+        while v < start - origin + duration - s * 0.25 {
+            out.append(ChartTick(value: origin + v, label: Format.duration(v, style: s < 60 || duration < 600 ? .hms : .clock)))
+            v += s
         }
         return out
     }
@@ -361,7 +412,7 @@ public struct StreamChartModel: Hashable, Sendable {
         if let d = distance, i < d.count, let m = d[i], m > 0 {
             distanceText = Format.distance(m, sport: sport, units: units)
         }
-        return StreamReadout(x: t[i], timeText: Format.duration(t[i] - (t.first ?? 0), style: .hms), distanceText: distanceText,
+        return StreamReadout(x: t[i], timeText: Format.duration(t[i] - origin, style: .hms), distanceText: distanceText,
                              items: items, routePoint: route?.point(atTime: t[i]),
                              routeCoordinate: route?.coordinate(atTime: t[i]))
     }
@@ -385,7 +436,7 @@ public struct StreamChartModel: Hashable, Sendable {
 
     /// "1:05:20 · 28.4 km" (time only when no distance is recorded)
     func positionText(at i: Int) -> String {
-        var s = Format.duration(t[i] - (t.first ?? 0), style: .hms)
+        var s = Format.duration(t[i] - origin, style: .hms)
         if let d = distance, i < d.count, let m = d[i], m > 0 {
             s += Format.dot + Format.distance(m, sport: sport, units: units)
         }

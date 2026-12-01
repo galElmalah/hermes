@@ -1,0 +1,88 @@
+[
+    {
+        "id": "gear_demo_shoes",
+        "name": "Pegasus 41",
+        "kind": "shoes",
+        "brand": "Nike",
+        "defaultSports": [
+            "run"
+        ],
+        "startDistanceM": 0,
+        "startDate": "2026-06-24",
+        "retireAtM": 700000,
+        "retired": false,
+        "createdAt": "2026-12-01T14:31:15.573Z",
+        "updatedAt": "2026-12-01T14:31:15.573Z",
+        "totals": {
+            "distanceM": 136559,
+            "movingSec": 42860,
+            "activityCount": 16,
+            "lastUsed": "2026-11-19"
+        },
+        "wear": "ok"
+    },
+    {
+        "id": "gear_demo_bike",
+        "name": "Ultimate CF SL",
+        "kind": "bike",
+        "brand": "Canyon",
+        "defaultSports": [
+            "bike"
+        ],
+        "startDistanceM": 4200000,
+        "startDate": "2025-10-17",
+        "retired": false,
+        "createdAt": "2026-12-01T14:31:15.573Z",
+        "updatedAt": "2026-12-01T14:31:15.573Z",
+        "totals": {
+            "distanceM": 4703934,
+            "movingSec": 63775,
+            "activityCount": 12,
+            "lastUsed": "2026-11-21"
+        },
+        "wear": "ok"
+    },
+    {
+        "id": "gear_demo_pedals",
+        "name": "Assioma Duo",
+        "kind": "other",
+        "brand": "Favero",
+        "defaultSports": [
+            "bike"
+        ],
+        "startDistanceM": 0,
+        "startDate": "2025-10-17",
+        "retired": false,
+        "createdAt": "2026-12-01T14:31:15.573Z",
+        "updatedAt": "2026-12-01T14:31:15.573Z",
+        "totals": {
+            "distanceM": 503934,
+            "movingSec": 63775,
+            "activityCount": 12,
+            "lastUsed": "2026-11-21"
+        },
+        "wear": "ok"
+    },
+    {
+        "id": "gear_demo_shoes_old",
+        "name": "Pegasus 40",
+        "kind": "shoes",
+        "brand": "Nike",
+        "defaultSports": [
+            "run"
+        ],
+        "startDistanceM": 0,
+        "startDate": "2025-12-26",
+        "retireAtM": 700000,
+        "retired": true,
+        "retiredOn": "2026-06-24",
+        "createdAt": "2026-12-01T14:31:15.573Z",
+        "updatedAt": "2026-12-01T14:31:15.573Z",
+        "totals": {
+            "distanceM": 0,
+            "movingSec": 0,
+            "activityCount": 0
+        },
+        "wear": "ok"
+    }
+]

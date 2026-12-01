@@ -1,0 +1,24 @@
+[
+    {
+        "id": "gear_demo_shoes",
+        "name": "Pegasus 41",
+        "kind": "shoes",
+        "brand": "Nike",
+        "defaultSports": [
+            "run"
+        ],
+        "startDistanceM": 0,
+        "startDate": "2026-06-24",
+        "retireAtM": 700000,
+        "retired": false,
+        "createdAt": "2026-12-01T14:31:15.573Z",
+        "updatedAt": "2026-12-01T14:31:15.573Z",
+        "totals": {
+            "distanceM": 136559,
+            "movingSec": 42860,
+            "activityCount": 16,
+            "lastUsed": "2026-11-19"
+        },
+        "wear": "ok"
+    }
+]
