@@ -10,6 +10,8 @@ enum Route: Hashable {
     /// pick a day to move (or, with `copy`, duplicate) a workout to
     case moveWorkout(id: String, from: LocalDate, copy: Bool)
     case activity(id: String)
+    /// two activities side by side; `b` nil = the most alike earlier session of `a` (or pick one)
+    case compare(a: String, b: String?)
     case week(IsoWeek)
     case event(id: String)
     case journal
@@ -26,6 +28,7 @@ enum Route: Hashable {
         case .editWorkout(let id): return "edit-" + id
         case .moveWorkout(let id, _, let copy): return (copy ? "copy-" : "move-") + id
         case .activity(let id): return "activity-" + id
+        case .compare(let a, let b): return "compare-" + a + "-" + (b ?? "")
         case .week(let w): return "week-" + w
         case .event(let id): return "event-" + id
         case .journal: return "journal"
@@ -68,6 +71,7 @@ func routeDestination(_ route: Route) -> some View {
     case .editWorkout(let id): EditWorkoutScreen(id: id)
     case .moveWorkout(let id, let from, let copy): MoveWorkoutScreen(workoutId: id, from: from, copy: copy)
     case .activity(let id): ActivityScreen(id: id)
+    case .compare(let a, let b): CompareScreen(a: a, b: b)
     case .week(let week): WeekReviewScreen(week: week)
     case .event(let id): EventScreen(id: id)
     case .journal: JournalScreen()

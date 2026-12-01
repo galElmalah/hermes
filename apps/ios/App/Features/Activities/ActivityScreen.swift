@@ -39,6 +39,7 @@ struct ActivityScreen: View {
                     } else if store.isLoadingStreams {
                         ChartPlaceholder()
                     }
+                    if let d = store.detail.value { VsLastTimeSection(detail: d) } // Compare agent: "Compared with last time"
                     if !vm.metricGroups.isEmpty {
                         CollapsibleSection(.activityMetrics, title: "All metrics",
                                            summary: SectionSummary.count(vm.metricGroups.reduce(0) { $0 + $1.items.count }, "metric")) {
@@ -73,6 +74,7 @@ struct ActivityScreen: View {
         .screenBackground()
         .navigationTitle(store.vm?.title ?? "Activity")
         .navigationBarTitleDisplayMode(.inline)
+        .compareToolbar(activityId: id, available: store.detail.value.map { $0.hasStreams || $0.previousSimilar != nil } ?? false) // Compare agent
         .refreshable { await load() }
         .task(id: model.dataVersion) { await load() }
         .onDisappear {

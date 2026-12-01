@@ -17,6 +17,7 @@ public enum DetailSection: String, CaseIterable, Hashable, Sendable {
     case activityPeaks = "activity.peaks"
     case activityExercises = "activity.exercises"
     case activityLog = "activity.log"
+    case activityPrevious = "activity.previous"
     // Workout
     case workoutExecution = "workout.execution"
     case workoutProfile = "workout.profile"
@@ -47,7 +48,7 @@ public enum DetailSection: String, CaseIterable, Hashable, Sendable {
     /// starts closed.
     public var defaultExpanded: Bool {
         switch self {
-        case .activityExecution, .activityMap, .activityExercises,
+        case .activityExecution, .activityMap, .activityExercises, .activityPrevious,
              .workoutExecution, .workoutProfile, .workoutSteps,
              .todayForm,
              .weekDays:
