@@ -35,7 +35,7 @@ HERMES_SERVER_URL =
 
 // Version shown in Settings and sent as X-Cadence-Client: ios/<version>.
 MARKETING_VERSION = 0.1.0
-CURRENT_PROJECT_VERSION = 3
+CURRENT_PROJECT_VERSION = 4
 
 // Provisioning profile names for a manually signed App Store / TestFlight build. Leave empty for
 // automatic signing; a distribution archive passes them on the xcodebuild command line together
