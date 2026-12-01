@@ -1,6 +1,7 @@
 /**
  * Calendar-date helpers. All dates are LocalDate strings ('YYYY-MM-DD') and all
- * arithmetic is done in UTC so it is DST-proof. Weeks are ISO weeks (Mon–Sun).
+ * arithmetic is done in UTC so it is DST-proof. Weeks are ISO weeks (Mon–Sun) unless a
+ * WeekStartDay of 'sunday' is passed (Sun–Sat weeks, still identified by ISO week strings).
  */
 import type { IsoWeek, LocalDate } from './domain';
 
@@ -32,33 +33,56 @@ export function isoWeekday(d: LocalDate): number {
   return wd === 0 ? 7 : wd;
 }
 
-/** Monday of the ISO week containing d. */
-export function weekStart(d: LocalDate): LocalDate {
-  return addDays(d, 1 - isoWeekday(d));
+/**
+ * First day of the athlete's week (Settings.weekStart). Every week helper takes it explicitly and
+ * defaults to 'monday' (ISO), so callers that don't care keep ISO behaviour.
+ *
+ * Week identifiers stay ISO week strings ('YYYY-Www') for both settings: a Sunday-start week
+ * (Sun…Sat) is identified by the ISO week of the Monday inside it, i.e. the Sunday-start week is the
+ * ISO week shifted one day earlier. That keeps URLs, week notes and API `isoWeek` fields stable.
+ */
+export type WeekStartDay = 'monday' | 'sunday';
+
+const shiftOf = (ws: WeekStartDay | undefined) => (ws === 'sunday' ? 1 : 0);
+
+/** 1 … 7 position of d inside its week (1 = the week's first day). */
+export function weekdayIndex(d: LocalDate, ws: WeekStartDay = 'monday'): number {
+  return ((isoWeekday(d) - 1 + shiftOf(ws)) % 7) + 1;
 }
 
-/** Sunday of the ISO week containing d. */
-export function weekEnd(d: LocalDate): LocalDate {
-  return addDays(weekStart(d), 6);
+/** First day of the week containing d (Monday for ISO, Sunday for ws = 'sunday'). */
+export function weekStart(d: LocalDate, ws: WeekStartDay = 'monday'): LocalDate {
+  return addDays(d, 1 - weekdayIndex(d, ws));
 }
 
-export function isoWeekOf(d: LocalDate): IsoWeek {
+/** Last day of the week containing d (Sunday for ISO, Saturday for ws = 'sunday'). */
+export function weekEnd(d: LocalDate, ws: WeekStartDay = 'monday'): LocalDate {
+  return addDays(weekStart(d, ws), 6);
+}
+
+/**
+ * Identifier of the week containing d. ISO week for 'monday'; for 'sunday' the ISO week of the
+ * Monday inside the Sun…Sat week (see WeekStartDay).
+ */
+export function isoWeekOf(d: LocalDate, ws: WeekStartDay = 'monday'): IsoWeek {
+  // Sunday-start weeks: Sunday belongs with the following Monday's ISO week.
+  const m = addDays(weekStart(d, ws), shiftOf(ws));
   // The ISO year is the year of the week's Thursday.
-  const thursday = addDays(weekStart(d), 3);
+  const thursday = addDays(m, 3);
   const year = Number(thursday.slice(0, 4));
-  const jan4 = `${year}-01-04`;
-  const week1Start = weekStart(jan4);
-  const week = Math.floor(diffDays(week1Start, weekStart(d)) / 7) + 1;
+  const week1Start = weekStart(`${year}-01-04`);
+  const week = Math.floor(diffDays(week1Start, m) / 7) + 1;
   return `${year}-W${String(week).padStart(2, '0')}`;
 }
 
-/** Monday of the given ISO week. */
-export function isoWeekStart(w: IsoWeek): LocalDate {
+/** First day of the given week (Monday of the ISO week; the Sunday before it for ws = 'sunday'). */
+export function isoWeekStart(w: IsoWeek, ws: WeekStartDay = 'monday'): LocalDate {
   const year = Number(w.slice(0, 4));
   const week = Number(w.slice(6, 8));
-  return addDays(weekStart(`${year}-01-04`), (week - 1) * 7);
+  return addDays(weekStart(`${year}-01-04`), (week - 1) * 7 - shiftOf(ws));
 }
 
+/** Week identifier n weeks after w (independent of the week start). */
 export function addWeeks(w: IsoWeek, n: number): IsoWeek {
   return isoWeekOf(addDays(isoWeekStart(w), n * 7));
 }
@@ -70,10 +94,10 @@ export function eachDay(a: LocalDate, b: LocalDate): LocalDate[] {
   return out;
 }
 
-/** Inclusive list of ISO weeks touching [a, b]. */
-export function eachWeek(a: LocalDate, b: LocalDate): IsoWeek[] {
+/** Inclusive list of week identifiers touching [a, b] for the given week start. */
+export function eachWeek(a: LocalDate, b: LocalDate, ws: WeekStartDay = 'monday'): IsoWeek[] {
   const out: IsoWeek[] = [];
-  for (let d = weekStart(a); d <= b; d = addDays(d, 7)) out.push(isoWeekOf(d));
+  for (let d = weekStart(a, ws); d <= b; d = addDays(d, 7)) out.push(isoWeekOf(d, ws));
   return out;
 }
 

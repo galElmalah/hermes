@@ -20,7 +20,7 @@ import {
   formatDuration,
   formatInstantTime,
   formatIsoWeek,
-  formatIsoWeekRange,
+  formatWeekRange,
   formatLoad,
   formatPercent,
   formatSigned,
@@ -124,7 +124,7 @@ export function PeekLayer({ model }: { model: CalendarModel }) {
   useEffect(() => () => void hidePeek(), []);
 
   const card = peek?.kind === 'card' ? (model.findCard(peek.key)?.card ?? null) : null;
-  const week = peek?.kind === 'week' ? model.getWeek(isoWeekStart(peek.key)) : null;
+  const week = peek?.kind === 'week' ? model.getWeek(isoWeekStart(peek.key, model.weekStart)) : null;
   const open = !!peek && !dragging && (!!card || !!week?.summary);
   const pos = peek ? place(peek.rect, ref.current?.offsetHeight ?? 260) : { left: 0, top: 0 };
 
@@ -276,7 +276,7 @@ function WeekPeek({ week }: { week: WeekData }) {
           {formatIsoWeek(week.isoWeek)}
           {week.phase && <span className="font-normal text-fg-3"> · {week.phase.phase.label}, week {week.phase.index} of {week.phase.count}</span>}
         </span>
-        <span className="text-label text-fg-3">{formatIsoWeekRange(week.isoWeek, true)}</span>
+        <span className="text-label text-fg-3">{formatWeekRange(week.start, true)}</span>
       </div>
       <div className="flex flex-col gap-1 text-body-sm">
         {row(

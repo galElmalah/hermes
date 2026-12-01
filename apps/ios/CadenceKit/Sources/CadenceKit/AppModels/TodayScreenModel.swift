@@ -155,7 +155,7 @@ extension TodayScreenModel {
             if let label = m.label, !label.isEmpty { return name + Format.dot + label }
             return name
         }.joined(separator: Format.dot)
-        let weekLabel = Day(t.date).map { Format.weekLabel($0.isoWeek) } ?? ""
+        let weekLabel = Format.weekLabel(t.week.isoWeek) // the server's week (honours Settings.weekStart)
         let pending = t.pendingLogs.filter { $0.localDate != t.date }.map {
             PendingLogItem(activityId: $0.id, sport: $0.sport, title: $0.title.isEmpty ? $0.sport.label : $0.title,
                            dayText: weekdayName($0.localDate), rpe: $0.rpe, feel: $0.feel, note: $0.postNote)

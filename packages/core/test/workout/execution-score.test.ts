@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Lap, WorkoutStructure } from '../../src/domain';
 import { fitCurve, makeRepeat, makeStep, sessionScore, volumeFit } from '../../src/workout';
-import { lapsOf, simulate, type Block, type SimOpts } from './execSim';
+import { lapsOf, simulate, TH, type Block, type SimOpts } from './execSim';
 
 // ───────────── plans and recordings ─────────────
 
@@ -59,6 +59,17 @@ const iv = (o: IO = {}, opts: SimOpts = {}) => simulate(intervalBlocks(o), { str
 
 const easyRun = (sec = 2700): WorkoutStructure => ({ steps: [makeStep({ role: 'active', measure: { type: 'time', sec }, target: { type: 'pace_pct', low: 70, high: 78 } })] });
 const easy = (speed: number, sec = 2700, hr = 145) => simulate([{ sec, speed, hr }], { structure: easyRun() });
+
+/** "35m 130-150bpm // conversational" (LTHR 177), HR lag on. */
+const easyHrPlan: WorkoutStructure = { steps: [makeStep({ role: 'active', measure: { type: 'time', sec: 2100 }, target: { type: 'hr_bpm', low: 130, high: 150 } })] };
+const easyHr = (b: Block[], o: SimOpts = {}) => simulate(b, { structure: easyHrPlan, thresholds: { ...TH, lthr: 177 }, hrLag: true, ...o });
+/** Norwegian singles instead: 15′ @ ~130 bpm, 5 × (3′ @ 5:14/km, HR climbing toward 160–182 + 1′ jog), 9′ cool-down: 42:47. */
+function singles(): Block[] {
+  const b: Block[] = [{ sec: 900, speed: 2.6, hr: 129 }];
+  for (let k = 0; k < 5; k++) b.push({ sec: 180, speed: 1000 / 314, hr: 160 + k * 5.5 }, { sec: 60, speed: 2.3, hr: 158 });
+  b.push({ sec: 300, speed: 2.5, hr: 156 }, { sec: 167, speed: 2.4, hr: 150 });
+  return b;
+}
 
 const tempoPlan: WorkoutStructure = {
   steps: [
@@ -288,13 +299,15 @@ describe('steady sessions', () => {
     expect(easy(T * 0.7 * 0.9).score).toBeGreaterThanOrEqual(90);
   });
 
-  it('easy run 30 of 45 min ≈ 70; 60 of 45 min ≈ 88', () => {
+  it('easy run 30 of 45 min ≈ 70; 60 of 45 min ≈ 78; 50 of 45 min ≥ 95', () => {
     const short = easy(T * 0.74, 1800).score;
     expect(short).toBeGreaterThanOrEqual(65);
     expect(short).toBeLessThanOrEqual(78);
+    // An easy day run a third long is not "on target": the session was meant to be short.
     const long = easy(T * 0.74, 3600).score;
-    expect(long).toBeGreaterThanOrEqual(82);
-    expect(long).toBeLessThanOrEqual(94);
+    expect(long).toBeGreaterThanOrEqual(72);
+    expect(long).toBeLessThanOrEqual(84);
+    expect(easy(T * 0.74, 3000).score).toBeGreaterThanOrEqual(95);
   });
 
   it('HR Z2 run 6 bpm above the zone ≈ 85', () => {
@@ -303,6 +316,39 @@ describe('steady sessions', () => {
     expect(r.score).toBeGreaterThanOrEqual(78);
     expect(r.score).toBeLessThanOrEqual(92);
     expect(r.summary).toMatch(/\(6 bpm high\)$/);
+  });
+
+  it('Norwegian singles on an easy day ≤ 40: the average hides the reps, the distribution does not', () => {
+    // Planned "35m 130-150bpm // conversational"; ran 15′ warm-up, 5 × (3′ hard + 1′ jog), 9′ cool-down.
+    const r = easyHr(singles());
+    const main = r.steps.find((s) => s.label === 'Main set')!;
+    expect(r.method).toBe('streams');
+    expect(main.intensity!.actual).toBeGreaterThanOrEqual(150); // the average is barely over the band
+    expect(main.intensity!.inTargetPct).toBeLessThan(40);
+    expect(main.verdict).toBe('over');
+    expect(main.deviation).toMatch(/^intervals on an easy day: 5 surges, \d+:\d\d hard · /);
+    expect(r.subScores!.intensity).toBeLessThan(40);
+    expect(r.subScores!.volume).toBeLessThan(92); // 22 % long
+    expect(r.score).toBeLessThanOrEqual(40);
+    expect(r.state).toBe('off_long');
+    expect(r.summary).toMatch(/^Main set: intervals on an easy day/);
+    // Laps only (no 1 Hz recording): the alignment gives up, the session fallback still sees the reps.
+    const laps = easyHr(singles(), { streams: null, laps: 'blocks' });
+    expect(laps.method).toBe('session');
+    expect(laps.score).toBeLessThanOrEqual(40);
+    expect(laps.summary).toMatch(/intervals on an easy day/);
+  });
+
+  it('a good easy HR run (90 % in range, a hill a few bpm over, strides) ≥ 85', () => {
+    const hill = easyHr([{ sec: 900, speed: 2.6, hr: 138 }, { sec: 240, speed: 2.4, hr: 154 }, { sec: 1000, speed: 2.6, hr: 144 }]);
+    expect(hill.steps[0].intensity!.inTargetPct).toBeGreaterThanOrEqual(85);
+    expect(hill.score).toBeGreaterThanOrEqual(85);
+    const rolling: Block[] = [{ sec: 600, speed: 2.6, hr: 135 }];
+    for (let k = 0; k < 4; k++) rolling.push({ sec: 90, speed: 2.3, hr: 156 }, { sec: 300, speed: 2.7, hr: 142 });
+    expect(easyHr(rolling).score).toBeGreaterThanOrEqual(85);
+    const strides: Block[] = [{ sec: 1800, speed: 2.6, hr: 140 }];
+    for (let k = 0; k < 6; k++) strides.push({ sec: 20, speed: 4.5, hr: 150 }, { sec: 60, speed: 2.2, hr: 140 });
+    expect(easyHr(strides).score).toBeGreaterThanOrEqual(85);
   });
 
   it('tempo that faded over the last 8′ ≈ 85: the average hides it, the samples do not', () => {

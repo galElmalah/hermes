@@ -6,7 +6,7 @@
  *  - dates are LocalDate strings ('YYYY-MM-DD'), formatted in UTC so no timezone can shift them.
  * Everything here is side-effect free; pass `units` from `useUnits()`.
  */
-import { isoWeekStart, addDays, diffDays } from '@cadence/core/time';
+import { isoWeekStart, addDays, diffDays, type WeekStartDay } from '@cadence/core/time';
 import { distanceUnit, paceBasis, M_PER_FT, M_PER_MI, KG_PER_LB, type UnitPrefs, type UnitSystem } from './units';
 
 export const MINUS = '−';
@@ -297,16 +297,22 @@ export function formatCountdown(d: string, today: string): string {
 
 /** "W47" */
 export const formatIsoWeek = (w: string) => `W${Number(w.slice(6, 8))}`;
-/** "16–22 Nov" or "30 Nov – 6 Dec" (+ year when `withYear`). */
-export function formatIsoWeekRange(w: string, withYear = false): string {
-  const a = isoWeekStart(w);
+/**
+ * "16–22 Nov" or "30 Nov – 6 Dec" (+ year when `withYear`). With ws = 'sunday' the range is the
+ * Sunday-start week identified by `w` (the Sunday before the ISO week's Monday … Saturday).
+ */
+export function formatIsoWeekRange(w: string, withYear = false, ws: WeekStartDay = 'monday'): string {
+  return formatWeekRange(isoWeekStart(w, ws), withYear);
+}
+/** The 7-day range starting at `a` (a week's first day): "16–22 Nov" / "30 Nov – 6 Dec" (+ year). */
+export function formatWeekRange(a: string, withYear = false): string {
   const b = addDays(a, 6);
   const y = withYear ? ` ${b.slice(0, 4)}` : '';
   if (a.slice(5, 7) === b.slice(5, 7)) return `${dayNum(a)}${EN_DASH}${dayNum(b)} ${monthShort(b)}${y}`;
   return `${dayNum(a)} ${monthShort(a)} ${EN_DASH} ${dayNum(b)} ${monthShort(b)}${y}`;
 }
-/** "W47 · 16–22 Nov" */
-export const formatIsoWeekLabel = (w: string) => `${formatIsoWeek(w)} · ${formatIsoWeekRange(w)}`;
+/** "W47 · 16–22 Nov" (the W number is the ISO week of the Monday inside a Sunday-start week). */
+export const formatIsoWeekLabel = (w: string, ws: WeekStartDay = 'monday') => `${formatIsoWeek(w)} · ${formatIsoWeekRange(w, false, ws)}`;
 
 /** "07:30" (24h) or "7:30 am" (12h) from 'HH:MM'. */
 export function formatClockTime(hhmm: string | null | undefined, hour12 = false): string {

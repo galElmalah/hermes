@@ -258,7 +258,10 @@ function GearSlot({ slot, options }: { slot: (typeof SWITCHABLE)[number]; option
     if (g.id === current?.id) return;
     update.mutate(
       { id: g.id, patch: { defaultSports: [...new Set([...g.defaultSports, slot.sport])] } },
-      { onSuccess: () => toast.success(<>New {SPORT_META[slot.sport].label.toLowerCase()} activities get <b>{g.name}</b></>) },
+      {
+        onSuccess: () => toast.success(<>New {SPORT_META[slot.sport].label.toLowerCase()} activities get <b>{g.name}</b></>),
+        onError: (e) => toast.error(`Couldn’t switch ${slot.label.toLowerCase()}: ${e.message}`),
+      },
     );
   };
   return (

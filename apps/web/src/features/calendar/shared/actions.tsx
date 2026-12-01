@@ -18,6 +18,7 @@ import {
   usePatchWorkout,
   useQuickAdd,
   useRestoreWorkouts,
+  useSkipWorkout,
   type CalendarCard,
 } from '@/lib/queries/training';
 import { morph } from '@/motion/morph';
@@ -39,6 +40,7 @@ export function useCardActions() {
   const del = useDeleteWorkouts();
   const restore = useRestoreWorkouts();
   const quick = useQuickAdd();
+  const skipper = useSkipWorkout();
 
   return useMemo(() => {
     const patchCache = (id: string, fn: (w: PlannedWorkout) => PlannedWorkout) =>
@@ -93,15 +95,21 @@ export function useCardActions() {
         .catch(() => toast.error("Couldn't paste"));
     };
 
+    // Optimistic (the star flips at once in every view); a failure rolls back and says so.
+    const failed = (what: string, c: CalendarCard) => () => toast.error(`Couldn't ${what} ${title(c)}`);
+
     const toggleKey = (c: CalendarCard) => {
       const next = !c.model.isKey;
-      if (c.workout) patch.mutate({ id: c.workout.id, patch: { isKey: next } });
-      else if (c.activity) patchAct.mutate({ id: c.activity.id, patch: { isKey: next } });
+      const onError = failed(next ? 'mark' : 'unmark', c);
+      // A paired card is key when either side is: unmarking has to clear both.
+      if (c.workout && c.workout.isKey !== next) patch.mutate({ id: c.workout.id, patch: { isKey: next } }, { onError });
+      if (c.activity && (!c.workout || (!next && c.activity.isKey))) patchAct.mutate({ id: c.activity.id, patch: { isKey: next } }, { onError });
     };
 
     const setIntensity = (c: CalendarCard, intensity: IntensityClass) => {
-      if (c.workout && !c.activity) patch.mutate({ id: c.workout.id, patch: { intensity } });
-      else if (c.activity) patchAct.mutate({ id: c.activity.id, patch: { intensityOverride: intensity } });
+      const onError = failed('update', c);
+      if (c.workout && !c.activity) patch.mutate({ id: c.workout.id, patch: { intensity } }, { onError });
+      else if (c.activity) patchAct.mutate({ id: c.activity.id, patch: { intensityOverride: intensity } }, { onError });
     };
 
     const remove = (cards: CalendarCard[]) => {
@@ -120,14 +128,15 @@ export function useCardActions() {
     const skip = (c: CalendarCard, reason: SkipReason | null) => {
       const w = c.workout;
       if (!w) return;
-      patchCache(w.id, (x) => ({ ...x, status: reason ? 'skipped' : 'planned', skipReason: reason ?? undefined, compliance: reason ? { metric: 'duration', ratio: 0, state: 'excused' } : x.compliance }));
-      const req = reason ? call(api.workouts[':id'].skip.$post({ param: { id: w.id }, json: { reason } })) : call(api.workouts[':id'].skip.$delete({ param: { id: w.id } }));
-      req
-        .then(() => {
-          if (reason) toast.undo(<>Skipped <b>{title(c)}</b> · {SKIP_LABELS[reason].toLowerCase()}</>, () => skip(c, null));
-        })
-        .catch(() => toast.error("Couldn't update"))
-        .finally(() => invalidateTraining());
+      skipper.mutate(
+        { id: w.id, reason },
+        {
+          onSuccess: () => {
+            if (reason) toast.undo(<>Skipped <b>{title(c)}</b> · {SKIP_LABELS[reason].toLowerCase()}</>, () => skip(c, null));
+          },
+          onError: failed(reason ? 'skip' : 'unskip', c),
+        },
+      );
     };
 
     const garmin = (c: CalendarCard, push: boolean) => {

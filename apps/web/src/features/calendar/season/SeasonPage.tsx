@@ -6,6 +6,7 @@
  */
 import { PHASE_TYPES, type Event, type IsoWeek, type LocalDate, type Phase, type Sport, type WeekSummary } from '@cadence/core/domain';
 import { addDays, isoWeekOf, isoWeekStart, weekStart } from '@cadence/core/time';
+import { useWeekStart } from '@/lib/queries/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, Flag, Plus, RotateCw, Trash2 } from 'lucide-react';
@@ -13,7 +14,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, call } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { formatDayMonth, formatIsoWeekRange, formatLoad, monthShort } from '@/lib/format';
+import { formatDayMonth, formatLoad, formatWeekRange, monthShort } from '@/lib/format';
 import { qk } from '@/lib/query';
 import { PageItem } from '@/motion/PageTransition';
 import { spring, tween } from '@/motion/tokens';
@@ -72,7 +73,8 @@ export function SeasonPage() {
 
 function SeasonBody({ year, today }: { year: number; today: LocalDate }) {
   const end = `${year}-12-31`;
-  const firstWeek = weekStart(`${year}-01-04`); // ISO week 1
+  const ws = useWeekStart();
+  const firstWeek = isoWeekStart(`${year}-W01`, ws); // week 1 (ISO, or the Sunday before it)
   const weeksQ = useWeeklyTrend(53, end);
   const phasesQ = usePhases();
   const eventsQ = useEvents();
@@ -143,7 +145,7 @@ function SeasonBody({ year, today }: { year: number; today: LocalDate }) {
               <span className="truncate text-body font-medium text-fg-1">{p.label}</span>
               <span className="text-body-sm text-fg-3 max-sm:hidden">{PHASE_LABEL[p.type]}</span>
               <span className="truncate text-body-sm text-fg-3 num max-sm:hidden">
-                W{Number(isoWeekOf(p.startDate).slice(6))}–W{Number(isoWeekOf(p.endDate).slice(6))} · {formatDayMonth(p.startDate)} – {formatDayMonth(p.endDate)}
+                W{Number(isoWeekOf(p.startDate, ws).slice(6))}–W{Number(isoWeekOf(p.endDate, ws).slice(6))} · {formatDayMonth(p.startDate)} – {formatDayMonth(p.endDate)}
               </span>
               <span className="text-right text-body-sm text-fg-2 num">{p.weeklyLoadTarget != null ? `${formatLoad(p.weeklyLoadTarget)} a week` : '—'}</span>
             </button>
@@ -303,7 +305,7 @@ function SeasonStrip({ weeks, phases, events, today, fitness, onPhase }: { weeks
                 {...links.calendarWeek(w.isoWeek)}
                 className={cn('group/bar relative h-full flex-1 rounded-t-[3px] outline-none focus-visible:outline-2 focus-visible:outline-focus', i === curIdx && 'bg-accent-a1')}
                 aria-label={`W${Number(w.isoWeek.slice(6))}: ${formatLoad(w.doneLoad)} done of ${formatLoad(w.plannedLoad)} planned load${t ? `, target ${t}` : ''}`}
-                title={`W${Number(w.isoWeek.slice(6))} · ${formatIsoWeekRange(w.isoWeek)}\n${formatLoad(w.doneLoad)} done / ${formatLoad(w.plannedLoad)} planned${t ? ` · target ${t}` : ''}\n${hm(w.doneSec)} h`}
+                title={`W${Number(w.isoWeek.slice(6))} · ${formatWeekRange(w.startDate)}\n${formatLoad(w.doneLoad)} done / ${formatLoad(w.plannedLoad)} planned${t ? ` · target ${t}` : ''}\n${hm(w.doneSec)} h`}
               >
                 <span className="absolute inset-0 rounded-t-[3px] transition-colors duration-(--dur-fast) group-hover/bar:bg-surface-3/60" />
                 {projected ? (
@@ -355,14 +357,15 @@ function SeasonStrip({ weeks, phases, events, today, fitness, onPhase }: { weeks
 
 function PhaseEditor({ phase, weeks, today, onDone }: { phase?: Phase; weeks: WeekSummary[]; today: LocalDate; onDone: () => void }) {
   const { create, patch, remove } = usePhaseMutations();
-  const defStart = weekStart(today);
+  const ws = useWeekStart();
+  const defStart = weekStart(today, ws);
   const [type, setType] = useState<Phase['type']>(phase?.type ?? 'build');
   const [label, setLabel] = useState(phase?.label ?? '');
-  const [start, setStart] = useState<IsoWeek>(isoWeekOf(phase?.startDate ?? defStart));
-  const [endW, setEnd] = useState<IsoWeek>(isoWeekOf(phase?.endDate ?? addDays(defStart, 27)));
+  const [start, setStart] = useState<IsoWeek>(isoWeekOf(phase?.startDate ?? defStart, ws));
+  const [endW, setEnd] = useState<IsoWeek>(isoWeekOf(phase?.endDate ?? addDays(defStart, 27), ws));
   const [target, setTarget] = useState<number | null>(phase?.weeklyLoadTarget ?? null);
-  const opts = weeks.map((w) => ({ value: w.isoWeek, label: `W${Number(w.isoWeek.slice(6))} · ${formatIsoWeekRange(w.isoWeek)}` }));
-  const input = { type, label: label.trim() || PHASE_LABEL[type], startDate: isoWeekStart(start), endDate: addDays(isoWeekStart(endW), 6) };
+  const opts = weeks.map((w) => ({ value: w.isoWeek, label: `W${Number(w.isoWeek.slice(6))} · ${formatWeekRange(w.startDate)}` }));
+  const input = { type, label: label.trim() || PHASE_LABEL[type], startDate: isoWeekStart(start, ws), endDate: addDays(isoWeekStart(endW, ws), 6) };
   const save = () => {
     if (input.endDate < input.startDate) return toast.error('The phase ends before it starts');
     if (phase)
@@ -425,7 +428,7 @@ function PhaseEditor({ phase, weeks, today, onDone }: { phase?: Phase; weeks: We
 
 function WeekTargetEditor({ weeks, phases, today }: { weeks: WeekSummary[]; phases: Phase[]; today: LocalDate }) {
   const qc = useQueryClient();
-  const cur = isoWeekOf(today);
+  const cur = isoWeekOf(today, useWeekStart());
   const [wk, setWk] = useState<IsoWeek>(weeks.some((w) => w.isoWeek === cur) ? addWeekIso(cur, 1) : (weeks[0]?.isoWeek ?? cur));
   const w = weeks.find((x) => x.isoWeek === wk);
   const phaseT = phases.find((p) => w && p.startDate <= w.startDate && w.startDate <= p.endDate)?.weeklyLoadTarget ?? null;
@@ -445,7 +448,7 @@ function WeekTargetEditor({ weeks, phases, today }: { weeks: WeekSummary[]; phas
     },
     onError: (e) => toast.error("Couldn't save the target", { description: e instanceof Error ? e.message : undefined }),
   });
-  const opts = weeks.map((x) => ({ value: x.isoWeek, label: `W${Number(x.isoWeek.slice(6))} · ${formatIsoWeekRange(x.isoWeek)}` }));
+  const opts = weeks.map((x) => ({ value: x.isoWeek, label: `W${Number(x.isoWeek.slice(6))} · ${formatWeekRange(x.startDate)}` }));
   return (
     <div>
       <form
@@ -470,7 +473,7 @@ function WeekTargetEditor({ weeks, phases, today }: { weeks: WeekSummary[]; phas
 }
 
 function addWeekIso(w: IsoWeek, n: number): IsoWeek {
-  return isoWeekOf(addDays(isoWeekStart(w), n * 7));
+  return isoWeekOf(addDays(isoWeekStart(w), n * 7)); // week keys step the same for either week start
 }
 
 /** Shorter form for a narrow phase band: "General prep 1" → "prep 1", "HM build" → "HM" (shown capitalised). */

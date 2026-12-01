@@ -1,8 +1,8 @@
 import type { ValidationTargets } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import type { z } from 'zod';
-import type { LocalDate } from '@cadence/core/domain';
-import { todayIn } from '@cadence/core/time';
+import type { LocalDate, Settings } from '@cadence/core/domain';
+import { todayIn, type WeekStartDay } from '@cadence/core/time';
 import { getSettings } from '../db/settings';
 import { DEMO_NOW_KEY, getState } from '../db/sync';
 import { isDemo } from '../env';
@@ -14,9 +14,19 @@ import { ApiError } from '../lib/http';
  * replaces real time, so a seeded demo keeps its "today" and agrees with the sync engine.
  */
 export async function getToday(env: Env): Promise<LocalDate> {
+  return (await getClock(env)).today;
+}
+
+/** Today plus the settings it was derived from (one settings read) — `weekStart` is the athlete's week start. */
+export async function getClock(env: Env): Promise<{ today: LocalDate; settings: Settings; weekStart: WeekStartDay }> {
   const [settings, demoMs] = await Promise.all([getSettings(env.DB), isDemo(env) ? getState<number>(env.DB, DEMO_NOW_KEY) : undefined]);
   const now = typeof demoMs === 'number' && Number.isFinite(demoMs) ? new Date(demoMs) : undefined;
-  return now ? todayIn(settings.timezone, now) : todayIn(settings.timezone);
+  return { today: now ? todayIn(settings.timezone, now) : todayIn(settings.timezone), settings, weekStart: settings.weekStart };
+}
+
+/** The athlete's week start (Settings.weekStart; 'monday' by default). */
+export async function getWeekStart(env: Env): Promise<WeekStartDay> {
+  return (await getSettings(env.DB)).weekStart;
 }
 
 /** Human-readable summary of zod issues: "date: YYYY-MM-DD; title: Required". */

@@ -21,11 +21,11 @@ import type {
 } from '@cadence/core/domain';
 import { autoSeed, buildFitnessSeries, buildWeekSummaries, resolveThresholds, type FitnessSeed } from '@cadence/core/metrics';
 import { weeklyCompliance } from '@cadence/core/workout';
-import { addDays, diffDays, isoWeekOf, weekEnd, weekStart } from '@cadence/core/time';
+import { addDays, diffDays, isoWeekOf, weekEnd, weekStart, type WeekStartDay } from '@cadence/core/time';
 import { dailyLoads, listActivities, listThreeZoneSeconds } from '../db/activities';
 import { listDayNotes, listEvents, listMarkers, listPhases, listWeekNotes, listWellness } from '../db/furniture';
 import { listWorkouts } from '../db/workouts';
-import { getToday } from './context';
+import { getClock, getToday } from './context';
 import { decorateActivities, decorateWorkouts } from './compliance';
 import { listExecutionCacheInRange, type ExecutionLookup } from './execution';
 import { listThresholds } from '../db/thresholds';
@@ -214,7 +214,9 @@ export async function fitnessSeries(env: Env, q: { from: LocalDate; to: LocalDat
 
 export interface WindowData {
   today: LocalDate;
-  /** Whole ISO weeks [start, end] + one prior week (`prior` = start − 7) for WoW. */
+  /** The athlete's week start (Settings.weekStart) the window was cut to. */
+  weekStart: WeekStartDay;
+  /** Whole weeks [start, end] (per `weekStart`) + one prior week (`prior` = start − 7) for WoW. */
   start: LocalDate;
   end: LocalDate;
   prior: LocalDate;
@@ -234,29 +236,37 @@ export interface WindowData {
 const none = <T>(): Promise<T[]> => Promise.resolve([]);
 
 /**
- * Everything a calendar / week view needs for [from, to] (expanded to whole ISO weeks) in one
- * round trip (two when a paired item lies outside the window).
+ * Everything a calendar / week view needs for [from, to] (expanded to whole weeks per the
+ * athlete's Settings.weekStart) in one round trip (two when a paired item lies outside the window).
+ * The week start is only known once settings arrive (same batch), so the queries cover the union of
+ * the Monday- and Sunday-start windows and the result is trimmed afterwards.
  */
 export async function loadWindow(env: Env, from: LocalDate, to: LocalDate, opts: { wellnessFrom?: LocalDate; eventsTo?: LocalDate; /** Skip events, day notes and wellness. */ lite?: boolean } = {}): Promise<WindowData & { roundTrips: number }> {
   const { env: benv, db } = batchedEnv(env);
-  const start = weekStart(from);
-  const end = weekEnd(to);
-  const prior = addDays(start, -7);
-  const [today, workouts, activities, events, phases, markers, dayNotes, wellness, weekNotes, daily, zoneSeconds, execRows, thresholds] = await Promise.all([
-    getToday(benv),
-    listWorkouts(benv.DB, { from: prior, to: end }),
-    listActivities(benv.DB, { from: prior, to: end }),
-    opts.lite ? none<Event>() : listEvents(benv.DB, { from: start, to: opts.eventsTo && opts.eventsTo > end ? opts.eventsTo : end }),
-    listPhases(benv.DB, { from: start, to: end }),
-    listMarkers(benv.DB, { from: prior, to: end }),
-    opts.lite ? none<DayNote>() : listDayNotes(benv.DB, { from: start, to: end }),
-    opts.lite ? none<WellnessDay>() : listWellness(benv.DB, { from: opts.wellnessFrom ?? start, to: end }),
-    listWeekNotes(benv.DB, { from: isoWeekOf(prior), to: isoWeekOf(end) }),
+  const minD = (a: LocalDate, b: LocalDate) => (a < b ? a : b);
+  const maxD = (a: LocalDate, b: LocalDate) => (a > b ? a : b);
+  const qStart = minD(weekStart(from, 'monday'), weekStart(from, 'sunday'));
+  const qEnd = maxD(weekEnd(to, 'monday'), weekEnd(to, 'sunday'));
+  const qPrior = addDays(qStart, -7);
+  const [clock, workouts, activities, events, phases, markers, dayNotes, wellness, weekNotes, daily, zoneSeconds, execRows, thresholds] = await Promise.all([
+    getClock(benv),
+    listWorkouts(benv.DB, { from: qPrior, to: qEnd }),
+    listActivities(benv.DB, { from: qPrior, to: qEnd }),
+    opts.lite ? none<Event>() : listEvents(benv.DB, { from: qStart, to: opts.eventsTo && opts.eventsTo > qEnd ? opts.eventsTo : qEnd }),
+    listPhases(benv.DB, { from: qStart, to: qEnd }),
+    listMarkers(benv.DB, { from: qPrior, to: qEnd }),
+    opts.lite ? none<DayNote>() : listDayNotes(benv.DB, { from: qStart, to: qEnd }),
+    opts.lite ? none<WellnessDay>() : listWellness(benv.DB, { from: opts.wellnessFrom ?? qStart, to: qEnd }),
+    listWeekNotes(benv.DB, { from: isoWeekOf(qPrior), to: isoWeekOf(qEnd, 'sunday') }),
     dailyLoads(benv.DB),
-    listThreeZoneSeconds(benv.DB, { from: prior, to: end }),
-    listExecutionCacheInRange(benv.DB, prior, end),
+    listThreeZoneSeconds(benv.DB, { from: qPrior, to: qEnd }),
+    listExecutionCacheInRange(benv.DB, qPrior, qEnd),
     listThresholds(benv.DB),
   ]);
+  const { today, weekStart: ws } = clock;
+  const start = weekStart(from, ws);
+  const end = weekEnd(to, ws);
+  const prior = addDays(start, -7);
   const executions: ExecutionLookup = {
     cache: new Map(execRows.map((r) => [r.workoutId, r])),
     thresholds: (date, sport) => resolveThresholds(thresholds, date, sport),
@@ -272,26 +282,31 @@ export async function loadWindow(env: Env, from: LocalDate, to: LocalDate, opts:
   ]);
   const dw = decorateWorkouts([...workouts, ...extraWs], [...activities, ...extraActs], markers, today, executions);
   const da = decorateActivities(activities, dw, markers, today);
+  const inWindow = (d: LocalDate) => d >= prior && d <= end;
+  const wellnessFrom = opts.wellnessFrom ?? start;
+  const startWeek = isoWeekOf(prior, ws);
+  const endWeek = isoWeekOf(end, ws);
   return {
     today,
+    weekStart: ws,
     start,
     end,
     prior,
-    workouts: dw.filter((w) => w.date >= prior && w.date <= end),
-    activities: da,
+    workouts: dw.filter((w) => inWindow(w.date)),
+    activities: da.filter((a) => inWindow(a.localDate)),
     zoneSeconds,
-    events,
-    phases,
-    markers,
-    dayNotes,
-    wellness,
-    weekNotes,
+    events: events.filter((e) => e.date >= start),
+    phases: phases.filter((p) => p.startDate <= end && p.endDate >= start),
+    markers: markers.filter((m) => m.date <= end && (m.endDate ?? m.date) >= prior),
+    dayNotes: dayNotes.filter((n) => n.date >= start && n.date <= end),
+    wellness: wellness.filter((w) => w.date >= wellnessFrom && w.date <= end),
+    weekNotes: weekNotes.filter((n) => n.isoWeek >= startWeek && n.isoWeek <= endWeek),
     daily,
     roundTrips: db.roundTrips,
   };
 }
 
-/** Week summaries for every ISO week in [start, end] of a loaded window. */
+/** Week summaries for every week (per data.weekStart) in [start, end] of a loaded window. */
 export function computeWeeks(data: WindowData): { weeks: WeekSummary[]; fitness: FitnessDay[] } {
   const { today, start, end, prior } = data;
   const fitness = fitnessFrom(data.daily, plannedRemainingDaily(data.workouts, today), prior, end, today);
@@ -305,6 +320,7 @@ export function computeWeeks(data: WindowData): { weeks: WeekSummary[]; fitness:
     to: end,
     today,
     zoneSeconds: data.zoneSeconds,
+    weekStart: data.weekStart,
   }).map((w) => {
     // Week compliance excludes excused workouts (sick/injured/travel markers, skips) — §3.6.3.
     const items = data.workouts.filter((x) => x.date >= w.startDate && x.date <= w.endDate);

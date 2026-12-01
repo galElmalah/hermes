@@ -172,8 +172,13 @@ function PairPicker({ a }: { a: ActivityDetail }) {
                     type="button"
                     onClick={async () => {
                       close();
-                      await pair.mutateAsync(w.id);
-                      toast.success(<>Paired with <b>{w.title}</b></>);
+                      await toast
+                        .promise(pair.mutateAsync(w.id), {
+                          loading: <>Pairing with <b>{w.title}</b>…</>,
+                          success: <>Paired with <b>{w.title}</b></>,
+                          error: (e) => `Couldn’t pair: ${(e as Error).message}`,
+                        })
+                        .catch(() => undefined);
                     }}
                     className="flex items-center gap-2 rounded-sm px-2 py-2 text-left transition-colors duration-(--dur-fast) hover:bg-surface-3"
                   >

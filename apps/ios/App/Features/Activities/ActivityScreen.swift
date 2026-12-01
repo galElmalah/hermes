@@ -208,20 +208,45 @@ final class ActivityStore {
         }
     }
 
+    /// Applies an edit to the shown activity at once; returns what to restore if the save fails.
+    private func applyLocal(_ edit: (inout Activity) -> Void) -> ActivityDetail? {
+        let before = detail.value
+        detail.update { d in
+            var copy = d
+            edit(&copy.activity)
+            return copy
+        }
+        rebuild()
+        return before
+    }
+
+    private func restore(_ before: ActivityDetail?) {
+        guard let before else { return }
+        detail.update { _ in before }
+        rebuild()
+    }
+
     func setKey(_ isKey: Bool, client: APIClient, model: AppModel) async {
+        let before = applyLocal { $0.isKey = isKey }
         do {
             applyUpdated(try await client.setActivityKey(activityId: id, isKey))
             await model.didWrite()
         } catch {
+            restore(before)
             model.showError(error, doing: "mark as key")
         }
     }
 
     func setIntensity(_ value: IntensityClass?, client: APIClient, model: AppModel) async {
+        let before = applyLocal { a in
+            a.intensityOverride = value
+            a.intensity = value ?? a.intensityAuto
+        }
         do {
             applyUpdated(try await client.setActivityIntensity(activityId: id, value))
             await model.didWrite()
         } catch {
+            restore(before)
             model.showError(error, doing: "change intensity")
         }
     }

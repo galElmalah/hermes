@@ -64,7 +64,7 @@ export function Combobox<T>({
         disabled={disabled}
       >
         <BaseCombobox.InputGroup className={cn(controlStyles('md'), 'relative flex items-center px-0 focus-within:outline-2 focus-within:outline-offset-[-1px] focus-within:outline-focus')}>
-          <BaseCombobox.Input placeholder={placeholder} className="h-full min-w-0 flex-1 bg-transparent pl-3 text-body text-fg-1 outline-none placeholder:text-fg-4" />
+          <BaseCombobox.Input placeholder={placeholder} onFocus={(e) => e.currentTarget.select()} className="h-full min-w-0 flex-1 bg-transparent pl-3 text-body text-fg-1 outline-none placeholder:text-fg-4" />
           <BaseCombobox.Clear className="flex size-7 items-center justify-center text-fg-3 hover:text-fg-1" aria-label="Clear">
             <X className="size-3.5" />
           </BaseCombobox.Clear>

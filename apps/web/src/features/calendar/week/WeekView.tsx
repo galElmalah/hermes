@@ -12,9 +12,10 @@ import { flushSync } from 'react-dom';
 import type { LocalDate } from '@cadence/core/domain';
 import { addDays, addWeeks, isoWeekOf, isoWeekStart, weekStart } from '@cadence/core/time';
 import { cn } from '@/lib/cn';
-import { formatDuration, formatIsoWeek, formatIsoWeekRange, weekdayShort } from '@/lib/format';
+import { formatDuration, formatIsoWeek, formatWeekRange, weekdayShort } from '@/lib/format';
 import { BP, useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import type { CalendarCard } from '@/lib/queries/training';
+import { useWeekStart } from '@/lib/queries/shared';
 import { vtName } from '@/motion/morph';
 import { links } from '@/shell/links';
 import { Button } from '@/ui/Button';
@@ -138,7 +139,8 @@ function applyPreview(day: DayData, preview: DragPreview | null, previewCard: Ca
 export function WeekView({ isoWeek }: { isoWeek: string }) {
   const navigate = useNavigate();
   const router = useRouter();
-  const start = isoWeekStart(isoWeek);
+  const ws = useWeekStart();
+  const start = isoWeekStart(isoWeek, ws);
   useEffect(() => {
     const id = setTimeout(() => {
       void router.preloadRoute(links.calendar(start)).catch(() => {});
@@ -146,9 +148,9 @@ export function WeekView({ isoWeek }: { isoWeek: string }) {
     }, 600);
     return () => clearTimeout(id);
   }, [router, start]);
-  const idx = weekIndexOf(start);
-  const pages = useCalendarPages(idx - 1, idx + 1);
-  const model = useCalendarModel(pages.data);
+  const idx = weekIndexOf(start, ws);
+  const pages = useCalendarPages(idx - 1, idx + 1, true, ws);
+  const model = useCalendarModel(pages.data, ws);
   const today = model.today;
   const week = model.getWeek(start);
   const actions = useCardActions();
@@ -192,18 +194,18 @@ export function WeekView({ isoWeek }: { isoWeek: string }) {
     (date: LocalDate) => {
       if (date < start || date > addDays(start, 6)) {
         flushSync(() => calStore.set({ focus: null }));
-        void navigate(links.calendarWeek(isoWeekOf(date)));
+        void navigate(links.calendarWeek(isoWeekOf(date, ws)));
         focusDay(date);
       }
     },
-    [navigate, start],
+    [navigate, start, ws],
   );
   const goToday = () => {
     if (!today) return;
     calStore.set({ cursor: today });
-    if (weekStart(today) !== start) {
+    if (weekStart(today, ws) !== start) {
       flushSync(() => calStore.set({ focus: null }));
-      void navigate(links.calendarWeek(isoWeekOf(today)));
+      void navigate(links.calendarWeek(isoWeekOf(today, ws)));
     }
     focusDay(today);
   };
@@ -240,12 +242,12 @@ export function WeekView({ isoWeek }: { isoWeek: string }) {
       header={
         <PageHeader
           variant="compact"
-          titleText={`${formatIsoWeek(isoWeek)} · ${formatIsoWeekRange(isoWeek)}`}
+          titleText={`${formatIsoWeek(isoWeek)} · ${formatWeekRange(start)}`}
           title={
             <span className="flex items-baseline gap-2">
               {formatIsoWeek(isoWeek)}
               <span className="text-body font-normal text-fg-3 max-sm:hidden">
-                {formatIsoWeekRange(isoWeek, true)}
+                {formatWeekRange(start, true)}
                 {week.phase && <span className="max-md:hidden"> · {week.phase.phase.label}</span>}
               </span>
             </span>

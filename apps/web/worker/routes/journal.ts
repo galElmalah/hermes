@@ -6,7 +6,7 @@ import type { AppEnv } from '../env';
 import { badRequest } from '../lib/http';
 import { b64uDecode, b64uEncode } from '../lib/crypto';
 import { all } from '../db/sql';
-import { validate } from '../services/context';
+import { getWeekStart, validate } from '../services/context';
 
 export const JOURNAL_TYPES = ['week', 'day', 'workout_pre', 'activity_post'] as const;
 export type JournalType = (typeof JOURNAL_TYPES)[number];
@@ -150,6 +150,7 @@ export const journalRoutes = new Hono<AppEnv>().get(
         });
     }
     if (types.has('week')) {
+      const ws = await getWeekStart(c.env);
       const l = likeClause(words, ['body']);
       const rows = await all<{ iso_week: string; body: string }>(
         db,
@@ -159,7 +160,7 @@ export const journalRoutes = new Hono<AppEnv>().get(
       for (const r of rows) {
         const it: JournalItem = {
           type: 'week',
-          date: addDays(isoWeekStart(r.iso_week), 6),
+          date: addDays(isoWeekStart(r.iso_week, ws), 6),
           title: `Week ${Number(r.iso_week.slice(6))} reflection`,
           body: r.body,
           ref: r.iso_week,

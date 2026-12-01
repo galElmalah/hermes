@@ -32,7 +32,7 @@ struct CalendarScreen: View {
                 VStack(spacing: Theme.Space.xs) {
                     weekdayRow(c)
                     calendarBody(c, units: units)
-                        .id(mode == .month ? month.string : (Day(selected)?.weekStart.string ?? selected))
+                        .id(mode == .month ? month.string + model.weekStart.rawValue : (Day(selected)?.weekStart(model.weekStart).string ?? selected))
                         .transition(.push(from: swipeEdge))
                 }
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -66,7 +66,7 @@ struct CalendarScreen: View {
                 .accessibilityLabel("New workout on \(Format.dateMedium(selected))")
             }
         }
-        .task(id: "\(loadedMonth.string)|\(model.dataVersion)") { await load() }
+        .task(id: "\(loadedMonth.string)|\(model.dataVersion)|\(model.weekStart.rawValue)") { await load() }
         .onAppear(perform: applyFocus)
         .onChange(of: model.calendarFocus) { _, _ in applyFocus() }
         .sensoryFeedback(.success, trigger: drops)
@@ -111,12 +111,13 @@ struct CalendarScreen: View {
 
     private var weekTitle: String {
         guard let d = Day(selected) else { return month.title }
-        return Format.weekLabel(d.isoWeek) + Format.dot + Format.weekRange(d.isoWeek)
+        let ws = model.weekStart
+        return Format.weekLabel(d.isoWeek(ws)) + Format.dot + Format.weekRange(from: d.weekStart(ws))
     }
 
     private func weekdayRow(_ c: ThemeColors) -> some View {
         HStack(spacing: 0) {
-            ForEach(Array(CalendarModels.weekdayInitials.enumerated()), id: \.offset) { _, d in
+            ForEach(Array(CalendarModels.weekdayInitials(model.weekStart).enumerated()), id: \.offset) { _, d in
                 Text(d)
                     .font(Theme.Typography.label)
                     .foregroundStyle(c.fg3)
@@ -132,7 +133,7 @@ struct CalendarScreen: View {
     private func calendarBody(_ c: ThemeColors, units: UnitSystem) -> some View {
         switch mode {
         case .month:
-            let grid = CalendarModels.month(month, calendar: remote.value, today: today, units: units)
+            let grid = CalendarModels.month(month, calendar: remote.value, today: today, units: units, weekStart: model.weekStart)
             VStack(spacing: 2) {
                 ForEach(grid.weeks) { week in
                     HStack(spacing: 2) {
@@ -141,7 +142,7 @@ struct CalendarScreen: View {
                 }
             }
         case .week:
-            if let row = CalendarModels.week(containing: selected, calendar: remote.value, today: today, units: units) {
+            if let row = CalendarModels.week(containing: selected, calendar: remote.value, today: today, units: units, weekStart: model.weekStart) {
                 HStack(spacing: 2) {
                     ForEach(row.cells) { cell in dayCell(cell, compact: false, c) }
                 }
@@ -238,8 +239,8 @@ struct CalendarScreen: View {
     private func load() async {
         guard let client = model.client else { return }
         let m = loadedMonth
-        let from = m.gridStart.string
-        let to = m.gridEnd.string
+        let from = m.gridStart(model.weekStart.resolved).string
+        let to = m.gridEnd(model.weekStart.resolved).string
         if let v = remote.value, !(v.from <= from && to <= v.to) { remote.reset() }
         await remote.load(cached: { client.cached(Endpoints.calendar(from: from, to: to)) },
                           fetch: { try await client.calendar(from: from, to: to) })

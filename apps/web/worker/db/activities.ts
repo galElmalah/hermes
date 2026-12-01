@@ -18,6 +18,7 @@ import type {
   ZoneTime,
 } from '@cadence/core/domain';
 import { INTENSITY_META } from '@cadence/core/domain';
+import { plausibleElevationGain } from '@cadence/core/metrics';
 import { chunk, compact, parseJson, placeholders } from './sql';
 
 /** Columns needed to build a domain Activity (no heavy JSON). */
@@ -200,7 +201,7 @@ export interface ActivityExtras {
 
 export function rowToExtras(r: ActivityRow): ActivityExtras {
   const out: ActivityExtras = {
-    laps: parseJson<Lap[]>(r.laps, []),
+    laps: parseJson<Lap[]>(r.laps, []).map(saneLap),
     zones: parseJson(r.zones, {}),
     peaks: parseJson(r.peaks, {}),
     thresholdsUsed: parseJson<ThresholdSnapshot>(r.thresholds_used, {}),
@@ -494,4 +495,11 @@ export async function sportTotals(
     .bind(...params)
     .all<{ sport: Sport; count: number; durationSec: number; distanceM: number; load: number; elevationGainM: number }>();
   return results;
+}
+
+/** Drop a lap's device-reported ascent when it is impossible for the lap's distance (broken barometer). */
+function saneLap(lap: Lap): Lap {
+  if (lap.elevationGainM === undefined || plausibleElevationGain(lap.elevationGainM, lap.distanceM) !== undefined) return lap;
+  const { elevationGainM: _drop, ...rest } = lap;
+  return rest as Lap;
 }

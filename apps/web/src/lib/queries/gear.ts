@@ -5,6 +5,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Gear, GearInput, GearPatch, GearSummary } from '@cadence/core/domain';
+import { releasedDefaults } from '@cadence/core/metrics';
 import { api, call } from '@/lib/api';
 import { qk } from '@/lib/query';
 
@@ -50,6 +51,22 @@ export function useUpdateGear() {
   const invalidate = useInvalidateGear();
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: GearPatch }) => call(api.gear[':id'].$patch({ param: { id }, json: patch })) as Promise<GearSummary>,
+    // Optimistic: the item (and, for shoes/bikes, the item it takes a default sport from) updates at once.
+    onMutate: async ({ id, patch }) => {
+      await qc.cancelQueries({ queryKey: qk.gear.list });
+      const prev = qc.getQueryData<GearSummary[]>(qk.gear.list);
+      const owner = prev?.find((g) => g.id === id);
+      if (prev && owner) {
+        const next = { ...owner, ...patch } as GearSummary;
+        const released = new Map(releasedDefaults(prev, next, patch.defaultSports ?? []).map((r) => [r.id, r.defaultSports]));
+        qc.setQueryData<GearSummary[]>(
+          qk.gear.list,
+          prev.map((g) => (g.id === id ? next : released.has(g.id) ? { ...g, defaultSports: released.get(g.id)! } : g)),
+        );
+      }
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => ctx?.prev && qc.setQueryData(qk.gear.list, ctx.prev),
     onSuccess: (g) => qc.setQueryData<GearSummary[]>(qk.gear.list, (prev) => patchList(prev, g)),
     onSettled: invalidate,
   });

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { DayMarker, Event, IsoWeek, LocalDate, Phase, WellnessDay } from '@cadence/core/domain';
-import { isoWeekday } from '@cadence/core/time';
+import { weekdayIndex, type WeekStartDay } from '@cadence/core/time';
 import type { AppEnv } from '../env';
 import { badRequest, notFound } from '../lib/http';
 import { newId } from '../lib/ids';
@@ -26,7 +26,7 @@ import {
   putWeekNote,
   putWellnessManual,
 } from '../db/furniture';
-import { validate } from '../services/context';
+import { getWeekStart, validate } from '../services/context';
 
 const OptRange = z.object({ from: LocalDate.optional(), to: LocalDate.optional() });
 const FAR_PAST = '0000-01-01';
@@ -43,9 +43,11 @@ function merge<T extends object>(cur: T, patch: Record<string, unknown>): T {
   return next as T;
 }
 
-function checkPhase(p: Pick<Phase, 'startDate' | 'endDate'>): void {
-  if (isoWeekday(p.startDate) !== 1) throw badRequest('A phase starts on a Monday', 'validation');
-  if (isoWeekday(p.endDate) !== 7) throw badRequest('A phase ends on a Sunday', 'validation');
+/** Phases span whole weeks of the athlete's week start (Mon–Sun, or Sun–Sat). */
+function checkPhase(p: Pick<Phase, 'startDate' | 'endDate'>, ws: WeekStartDay): void {
+  const [first, last] = ws === 'sunday' ? ['Sunday', 'Saturday'] : ['Monday', 'Sunday'];
+  if (weekdayIndex(p.startDate, ws) !== 1) throw badRequest(`A phase starts on a ${first}`, 'validation');
+  if (weekdayIndex(p.endDate, ws) !== 7) throw badRequest(`A phase ends on a ${last}`, 'validation');
   if (p.endDate < p.startDate) throw badRequest('Phase end is before its start', 'validation');
 }
 
@@ -122,7 +124,7 @@ export const furnitureRoutes = new Hono<AppEnv>()
   })
   .post('/phases', validate('json', PhaseInput), async (c) => {
     const p: Phase = { ...c.req.valid('json'), id: newId('ph') };
-    checkPhase(p);
+    checkPhase(p, await getWeekStart(c.env));
     await insertPhases(c.env.DB, [p]);
     return c.json(p, 201);
   })
@@ -134,8 +136,11 @@ export const furnitureRoutes = new Hono<AppEnv>()
   .patch('/phases/:id', validate('json', PhasePatch), async (c) => {
     const cur = await getPhase(c.env.DB, c.req.param('id'));
     if (!cur) throw notFound('Phase');
-    const next = merge(cur, c.req.valid('json'));
-    checkPhase(next);
+    const patch = c.req.valid('json');
+    const next = merge(cur, patch);
+    // Only re-check alignment when the dates move: phases created under the other week start stay editable.
+    if (patch.startDate !== undefined || patch.endDate !== undefined) checkPhase(next, await getWeekStart(c.env));
+    else if (next.endDate < next.startDate) throw badRequest('Phase end is before its start', 'validation');
     await insertPhases(c.env.DB, [next]);
     return c.json(next);
   })

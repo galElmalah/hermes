@@ -295,9 +295,14 @@ public enum Format {
         return "W\(n)"
     }
 
-    /// "16–22 Nov" or "30 Nov – 6 Dec"
-    public static func weekRange(_ isoWeek: IsoWeek) -> String {
-        guard let a = Day.isoWeekStart(isoWeek) else { return placeholder }
+    /// "16–22 Nov" or "30 Nov – 6 Dec" (a Sunday-start week with `.sunday`: the Sunday before … Saturday)
+    public static func weekRange(_ isoWeek: IsoWeek, _ ws: WeekStart = .monday) -> String {
+        guard let a = Day.isoWeekStart(isoWeek, ws.resolved) else { return placeholder }
+        return weekRange(from: a)
+    }
+
+    /// The seven days starting at `a` (a week's first day): "16–22 Nov" or "30 Nov – 6 Dec".
+    public static func weekRange(from a: Day) -> String {
         let b = a.adding(days: 6)
         if a.month == b.month { return "\(a.day)\(enDash)\(b.day) \(monthsShort[b.month - 1])" }
         return "\(a.day) \(monthsShort[a.month - 1]) \(enDash) \(b.day) \(monthsShort[b.month - 1])"

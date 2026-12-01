@@ -6,7 +6,7 @@
  *  - Planned = all planned workouts in the week (incl. paired and skipped: the plan of record).
  *  - Done = all activities (paired + unplanned). Time = moving time (elapsed if 0).
  *  - Projected = done + planned workouts dated ≥ today that are unpaired and not skipped.
- *  - WoW deltas compare with the previous ISO week computed from the same inputs;
+ *  - WoW deltas compare with the previous week computed from the same inputs;
  *    pass one extra prior week of workouts/activities, otherwise the delta is null.
  */
 import type {
@@ -24,6 +24,7 @@ import { INTENSITY_META, SPORTS } from '../domain';
 import type { IntensityClass } from '../domain';
 import type { ThreeZoneSeconds } from './zones';
 import { addDays, diffDays, eachWeek, isoWeekStart, weekStart } from '../time';
+import type { WeekStartDay } from '../time';
 
 export interface BuildWeeksInput {
   workouts: readonly PlannedWorkout[];
@@ -36,6 +37,8 @@ export interface BuildWeeksInput {
   today: LocalDate;
   /** Stored three-bucket zone seconds per activity id (activities without them use their class). */
   zoneSeconds?: ReadonlyMap<string, ThreeZoneSeconds>;
+  /** First day of the week (Settings.weekStart); default 'monday' (ISO). */
+  weekStart?: WeekStartDay;
 }
 
 /**
@@ -86,13 +89,14 @@ export function complianceRatio(w: PlannedWorkout, a: Activity | undefined): num
 
 const wow = (cur: number, prev: number): number | null => (prev > 0 ? (cur - prev) / prev : null);
 
-/** Week summaries for every ISO week touching [from, to]. */
+/** Week summaries for every week (per input.weekStart, default ISO) touching [from, to]. */
 export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
   const { from, to, today } = input;
+  const ws = input.weekStart ?? 'monday';
   if (to < from) return [];
   const buckets = new Map<LocalDate, WeekBucket>();
   const bucket = (d: LocalDate) => {
-    const k = weekStart(d);
+    const k = weekStart(d, ws);
     let b = buckets.get(k);
     if (!b) buckets.set(k, (b = { workouts: [], activities: [] }));
     return b;
@@ -134,8 +138,8 @@ export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
   };
 
   const out: WeekSummary[] = [];
-  for (const isoWeek of eachWeek(from, to)) {
-    const start = isoWeekStart(isoWeek);
+  for (const isoWeek of eachWeek(from, to, ws)) {
+    const start = isoWeekStart(isoWeek, ws);
     const end = addDays(start, 6);
     const b = buckets.get(start) ?? { workouts: [], activities: [] };
     const bySport = new Map<Sport, SportTotals>();

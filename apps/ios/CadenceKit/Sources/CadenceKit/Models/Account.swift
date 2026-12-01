@@ -44,6 +44,9 @@ public struct AuthStatus: Codable, Hashable, Sendable {
 public enum WeekStart: String, TolerantEnum {
     case monday, sunday
     case unknown
+
+    /// `.unknown` (a newer server value) falls back to Monday, the ISO default.
+    public var resolved: WeekStart { self == .sunday ? .sunday : .monday }
 }
 
 public enum ThemePreference: String, TolerantEnum {

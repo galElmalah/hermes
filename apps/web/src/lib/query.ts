@@ -83,10 +83,10 @@ export const qk = {
 };
 
 /** Everything derived from workouts/activities/notes. Call after mutations of training data. */
-export function invalidateTraining(): Promise<unknown> {
+export function invalidateTraining(qc: QueryClient = queryClient): Promise<unknown> {
   return Promise.all(
     [qk.calendar.all, qk.today, qk.weeks.all, qk.trends.all, qk.workouts.all, qk.activities.all, qk.journal.all, qk.gear.all].map(
-      (queryKey) => queryClient.invalidateQueries({ queryKey }),
+      (queryKey) => qc.invalidateQueries({ queryKey }),
     ),
   );
 }

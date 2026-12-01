@@ -133,8 +133,8 @@ export async function buildMobileSnapshot(env: Env): Promise<MobileSnapshot> {
     getSettings(benv.DB),
     first<{ last_sync_at: string | null }>(benv.DB, 'SELECT last_sync_at FROM garmin_auth WHERE id = 1'),
   ]);
-  // Round trip 2: the window — 8 complete weeks + this week (+ next week when tomorrow is Monday).
-  const data = await loadWindow(env, addDays(weekStart(today0), -7 * PAST_WEEKS), addDays(today0, 1), {
+  // Round trip 2: the window — 8 complete weeks + this week (+ next week when tomorrow starts a week).
+  const data = await loadWindow(env, addDays(weekStart(today0, settings.weekStart), -7 * PAST_WEEKS), addDays(today0, 1), {
     wellnessFrom: addDays(today0, 1), // wellness is not needed: keep that query empty
     eventsTo: addDays(today0, 366),
   });
@@ -153,19 +153,20 @@ export async function buildMobileSnapshot(env: Env): Promise<MobileSnapshot> {
     rampPerWeek: fToday ? orNull(fToday.ramp) : null,
   };
 
-  const thisWeek = isoWeekOf(today);
+  const ws = data.weekStart;
+  const thisWeek = isoWeekOf(today, ws);
   const week = weeks.find((w) => w.isoWeek === thisWeek)!;
   const phase =
     (week.phaseId ? data.phases.find((p) => p.id === week.phaseId) : undefined) ??
     data.phases.find((p) => p.startDate <= today && p.endDate >= today);
-  const days = eachDay(weekStart(today), weekEnd(today)).map((date) => {
-    const ws = data.workouts.filter((w) => w.date === date);
+  const days = eachDay(weekStart(today, ws), weekEnd(today, ws)).map((date) => {
+    const wos = data.workouts.filter((w) => w.date === date);
     const as = data.activities.filter((a) => a.localDate === date);
     return {
       date,
-      plannedSec: r0(ws.reduce((s, w) => s + (w.plannedDurationSec ?? 0), 0)),
+      plannedSec: r0(wos.reduce((s, w) => s + (w.plannedDurationSec ?? 0), 0)),
       doneSec: r0(as.reduce((s, a) => s + activitySec(a), 0)),
-      state: dayState(date, today, ws, as),
+      state: dayState(date, today, wos, as),
     };
   });
 
@@ -199,6 +200,7 @@ export async function buildMobileSnapshot(env: Env): Promise<MobileSnapshot> {
     generatedAt: new Date().toISOString(),
     today,
     units: settings.units,
+    weekStart: ws,
     athleteName: settings.name.trim() || null,
     status: { ...statusCore, headline: headline(statusCore, todaySessions) },
     todaySessions,

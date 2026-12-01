@@ -16,9 +16,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { qk } from '@/lib/query';
 import { cn } from '@/lib/cn';
-import { formatDayMonth, formatDuration, formatIsoWeekRange, formatLoad, formatRelativeDay, weekdayLong, weekdayShort } from '@/lib/format';
+import { formatDayMonth, formatDuration, formatLoad, formatWeekRange, formatRelativeDay, weekdayLong, weekdayShort } from '@/lib/format';
 import { localToday } from '@/lib/hooks/useToday';
 import { dayCards, useCalendar, type CalendarCard } from '@/lib/queries/training';
+import { useWeekStart } from '@/lib/queries/shared';
 import { spring, tween } from '@/motion/tokens';
 import { links } from '@/shell/links';
 import { useShortcut } from '@/shell/shortcuts';
@@ -32,9 +33,10 @@ const WINDOW_WEEKS = 4;
 export function AgendaPage() {
   const { date: anchorParam } = agendaApi.useSearch();
   const anchor = anchorParam ?? localToday();
-  const first = addDays(weekStart(anchor), -7 * 2);
+  const ws = useWeekStart();
+  const first = addDays(weekStart(anchor, ws), -7 * 2);
   const [windows, setWindows] = useState<LocalDate[]>([first]);
-  useEffect(() => setWindows([addDays(weekStart(anchor), -14)]), [anchor]);
+  useEffect(() => setWindows([addDays(weekStart(anchor, ws), -14)]), [anchor, ws]);
   const top = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -49,7 +51,7 @@ export function AgendaPage() {
   const scrolled = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (!scrollTarget || scrolled.current === scrollTarget || !probe.data) return;
-    const el = document.getElementById(`agenda-${scrollTarget}`) ?? document.getElementById(`agenda-week-${isoWeekOf(scrollTarget)}`);
+    const el = document.getElementById(`agenda-${scrollTarget}`) ?? document.getElementById(`agenda-week-${isoWeekOf(scrollTarget, ws)}`);
     if (!el) return;
     scrolled.current = scrollTarget;
     const y = el.getBoundingClientRect().top + window.scrollY - stickyTop(el);
@@ -64,11 +66,11 @@ export function AgendaPage() {
       (entries) => {
         for (const e of entries) {
           if (!e.isIntersecting) continue;
-          setWindows((ws) => {
-            const edge = e.target === top.current ? ws[0]! : ws[ws.length - 1]!;
+          setWindows((wins) => {
+            const edge = e.target === top.current ? wins[0]! : wins[wins.length - 1]!;
             // One window at a time: only extend once the edge window has loaded.
-            if (qc.getQueryState(qk.calendar.range(edge, addDays(edge, WINDOW_WEEKS * 7 - 1)))?.status !== 'success') return ws;
-            return e.target === top.current ? [addDays(ws[0]!, -WINDOW_WEEKS * 7), ...ws] : [...ws, addDays(ws[ws.length - 1]!, WINDOW_WEEKS * 7)];
+            if (qc.getQueryState(qk.calendar.range(edge, addDays(edge, WINDOW_WEEKS * 7 - 1)))?.status !== 'success') return wins;
+            return e.target === top.current ? [addDays(wins[0]!, -WINDOW_WEEKS * 7), ...wins] : [...wins, addDays(wins[wins.length - 1]!, WINDOW_WEEKS * 7)];
           });
         }
       },
@@ -130,7 +132,8 @@ function stickyTop(el: HTMLElement): number {
 
 function WeekStrip({ today, onPick }: { today: LocalDate; onPick: (d: LocalDate) => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const weeks = useMemo(() => Array.from({ length: 9 }, (_, i) => addDays(weekStart(today), (i - 4) * 7)), [today]);
+  const weekStartDay = useWeekStart();
+  const weeks = useMemo(() => Array.from({ length: 9 }, (_, i) => addDays(weekStart(today, weekStartDay), (i - 4) * 7)), [today, weekStartDay]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (el) el.scrollLeft = el.clientWidth * 4;
@@ -199,10 +202,10 @@ function AgendaWeek({ start, data, week }: { start: LocalDate; data: CalendarRes
   const today = data.today;
   const days = eachDay(start, addDays(start, 6));
   const shown = days.filter((d) => d >= today || hasContent(data, d));
-  const iso = isoWeekOf(start);
+  const iso = isoWeekOf(start, useWeekStart());
   return (
     <section id={`agenda-week-${iso}`} className="flex flex-col">
-      <WeekDivider iso={iso} week={week} current={start <= today && today <= addDays(start, 6)} />
+      <WeekDivider iso={iso} start={start} week={week} current={start <= today && today <= addDays(start, 6)} />
       {shown.length === 0 && <p className="py-3 pl-1 text-body-sm text-fg-4">No training this week.</p>}
       {shown.map((d) => (
         <AgendaDay key={d} date={d} data={data} />
@@ -218,7 +221,7 @@ const hasContent = (cal: CalendarResponse, d: LocalDate) =>
   cal.dayNotes.some((n) => n.date === d) ||
   cal.markers.some((m) => m.date <= d && (m.endDate ?? m.date) >= d);
 
-function WeekDivider({ iso, week, current }: { iso: string; week?: WeekSummary; current: boolean }) {
+function WeekDivider({ iso, start, week, current }: { iso: string; start: LocalDate; week?: WeekSummary; current: boolean }) {
   return (
     <Link
       {...links.calendarWeek(iso)}
@@ -227,7 +230,7 @@ function WeekDivider({ iso, week, current }: { iso: string; week?: WeekSummary; 
       <span className="text-title-3 text-fg-1 group-hover/wd:underline">
         W{Number(iso.slice(6))}
         <span className="ml-2 text-body-sm font-normal text-fg-3">
-          {formatIsoWeekRange(iso)}
+          {formatWeekRange(start)}
           {current ? ' · this week' : ''}
         </span>
       </span>

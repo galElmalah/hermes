@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { IsoWeek, LocalDate, PlannedWorkout, PlannedWorkoutInput, SKIP_REASONS, Sport, WorkoutStructure, type PlannedWorkoutDetail } from '@cadence/core/domain';
-import { addDays, isoWeekStart, weekStart } from '@cadence/core/time';
+import { addDays, isoWeekStart, weekStart, type WeekStartDay } from '@cadence/core/time';
 import { complianceWithExecution, formatWorkoutText, parseQuickAdd, parseWorkoutText } from '@cadence/core/workout';
 import type { AppEnv } from '../env';
 import { badRequest, notFound } from '../lib/http';
@@ -9,7 +9,7 @@ import { nowIso } from '../lib/ids';
 import { first } from '../db/sql';
 import { thresholdsOn } from '../db/thresholds';
 import { getWorkout, listWorkouts, updateWorkouts } from '../db/workouts';
-import { getToday, validate } from '../services/context';
+import { getToday, getWeekStart, validate } from '../services/context';
 import {
   EstimateInput,
   PlannedWorkoutPatch,
@@ -31,8 +31,10 @@ import { computeExecution, refreshExecutions } from '../services/execution';
 const Range = z.object({ from: LocalDate.optional(), to: LocalDate.optional() });
 const Scope = z.object({ scope: z.enum(['this', 'following']).optional() });
 const CreateInput = PlannedWorkoutInput.extend({ title: z.string().optional() });
-/** A week given as 'YYYY-Www' or any date inside it → that week's Monday. */
-const WeekRef = z.union([IsoWeek, LocalDate]).transform((v) => (v.includes('W') ? isoWeekStart(v) : weekStart(v)));
+/** A week given as 'YYYY-Www' or any date inside it; resolved to the week's first day with `weekRefStart`. */
+const WeekRef = z.union([IsoWeek, LocalDate]);
+/** First day of a WeekRef per the athlete's week start (Monday, or Sunday). */
+const weekRefStart = (v: string, ws: WeekStartDay): LocalDate => (v.includes('W') ? isoWeekStart(v, ws) : weekStart(v, ws));
 
 async function decorate(env: Env, workouts: PlannedWorkout[]): Promise<PlannedWorkout[]> {
   return workouts.length ? withCompliance(env, workouts) : workouts;
@@ -187,8 +189,11 @@ export const workoutsRoutes = new Hono<AppEnv>()
     ),
     async (c) => {
       const b = c.req.valid('json');
-      if (b.fromWeek === b.toWeek) throw badRequest('Choose a different target week', 'validation');
-      const created = await copyWeekPlan(c.env, b.fromWeek, b.toWeek, b);
+      const ws = await getWeekStart(c.env);
+      const fromStart = weekRefStart(b.fromWeek, ws);
+      const toStart = weekRefStart(b.toWeek, ws);
+      if (fromStart === toStart) throw badRequest('Choose a different target week', 'validation');
+      const created = await copyWeekPlan(c.env, fromStart, toStart, b);
       return c.json({ created: await decorate(c.env, created) }, 201);
     },
   )

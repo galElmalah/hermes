@@ -16,6 +16,7 @@ import type { AppEnv } from '../env';
 import { listPeaks } from '../db/activities';
 import { badRequest } from '../lib/http';
 import { computeWeeks, loadWindow } from '../services/analytics';
+import { getWeekStart } from '../services/context';
 
 /** Durations / distances reported as "new best" highlights. */
 const BEST_DURATIONS = [5, 60, 300, 1200, 3600];
@@ -89,7 +90,7 @@ function wellnessSummary(days: WellnessDay[], all: WellnessDay[], end: LocalDate
 export const weeksRoutes = new Hono<AppEnv>().get('/weeks/:isoWeek', async (c) => {
   const parsed = IsoWeek.safeParse(c.req.param('isoWeek'));
   if (!parsed.success) throw badRequest('Expected an ISO week like 2026-W47');
-  const start = isoWeekStart(parsed.data);
+  const start = isoWeekStart(parsed.data, await getWeekStart(c.env));
   const end = addDays(start, 6);
   const prevStart = addDays(start, -7);
   const nextEnd = addDays(end, 7);

@@ -5,13 +5,13 @@
  * (picked from that day's activities) with a race report. Delete is immediate with undo.
  */
 import { SPORTS, SPORT_META, type Event, type LocalDate, type Sport } from '@cadence/core/domain';
-import { addDays, diffDays, isoWeekOf } from '@cadence/core/time';
+import { addDays, diffDays } from '@cadence/core/time';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { Flag, RotateCw, Trash2, Trophy } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import { cn } from '@/lib/cn';
-import { formatDateLong, formatDuration, formatIsoWeekRange, formatLoad, formatSigned } from '@/lib/format';
+import { formatDateLong, formatDuration, formatLoad, formatWeekRange, formatSigned } from '@/lib/format';
 import { useCalendar } from '@/lib/queries/training';
 import { Odometer } from '@/motion/Ticker';
 import { PageItem } from '@/motion/PageTransition';
@@ -256,7 +256,7 @@ function TaperWeeks({ ev, today }: { ev: Event; today?: LocalDate }) {
         {q.isPending
           ? Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="my-2 h-10" />)
           : weeks.map((w, i) => {
-              const raceWeek = w.isoWeek === isoWeekOf(ev.date);
+              const raceWeek = w.startDate <= ev.date && ev.date <= w.endDate;
               const cur = today ? w.startDate <= today && today <= w.endDate : false;
               return (
                 <Link
@@ -270,7 +270,7 @@ function TaperWeeks({ ev, today }: { ev: Event; today?: LocalDate }) {
                       W{Number(w.isoWeek.slice(6))}
                       {raceWeek && <span className="font-normal text-fg-3"> · race week</span>}
                     </span>
-                    <span className="text-body-sm text-fg-3">{formatIsoWeekRange(w.isoWeek)}</span>
+                    <span className="text-body-sm text-fg-3">{formatWeekRange(w.startDate)}</span>
                   </span>
                   <span className="relative h-1 rounded-full bg-surface-3" aria-hidden>
                     <span className="absolute inset-y-0 left-0 rounded-full bg-gray-7 light:bg-gray-6" style={{ width: `${(w.plannedLoad / max) * 100}%` }} />

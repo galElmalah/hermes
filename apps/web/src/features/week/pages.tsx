@@ -15,13 +15,14 @@ import {
   distanceParts,
   formatDayMonth,
   formatDuration,
-  formatIsoWeekRange,
+  formatWeekRange,
   formatNumber,
   formatPercent,
   formatSigned,
   weekdayShort,
 } from '@/lib/format';
 import { dayCards } from '@/lib/queries/training';
+import { useWeekStart } from '@/lib/queries/shared';
 import { distanceUnit, useUnits } from '@/lib/units';
 import { Ticker } from '@/motion/Ticker';
 import { spring } from '@/motion/tokens';
@@ -66,7 +67,8 @@ export function WeekPage() {
   const { isoWeek } = route.useParams();
   const today = useApiToday();
   const q = useWeek(isoWeek);
-  const start = isoWeekStart(isoWeek);
+  const ws = useWeekStart();
+  const start = isoWeekStart(isoWeek, ws);
   const end = addDays(start, 6);
   const mode: Mode = !today ? 'past' : today > end ? 'past' : today < start ? 'future' : 'current';
   const phases = usePhases(start, end);
@@ -84,7 +86,7 @@ export function WeekPage() {
           title={`Week ${wkNo}`}
           eyebrow={
             <span>
-              {formatIsoWeekRange(isoWeek, true)}
+              {formatWeekRange(start, true)}
               {phase && <> · {phaseLabel(phase, start)}</>}
             </span>
           }
@@ -487,7 +489,7 @@ function BySport({ s, mode }: { s: WeekSummary; mode: Mode }) {
 function Balance({ data, mode }: { data: WeekBundle; mode: Mode }) {
   const s = data.summary as WeekSummary;
   const p = data.previous as WeekSummary | undefined;
-  const start = isoWeekStart(data.isoWeek);
+  const start = isoWeekStart(data.isoWeek, useWeekStart());
   const well = useWeekWellness(addDays(start, -7), addDays(start, 6));
   const avg = (from: LocalDate, to: LocalDate, f: (d: NonNullable<typeof well.data>['days'][number]) => number | undefined) => {
     const v = (well.data?.days ?? []).filter((d) => d.date >= from && d.date <= to).map(f).filter((x): x is number => typeof x === 'number');

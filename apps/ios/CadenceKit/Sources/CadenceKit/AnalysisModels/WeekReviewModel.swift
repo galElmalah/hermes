@@ -86,12 +86,14 @@ public struct WeekReviewModel: Hashable, Sendable {
     public init(review r: WeekReview, today: LocalDate, units: UnitSystem) {
         let s = r.summary
         isoWeek = r.isoWeek
-        let start = Day.isoWeekStart(r.isoWeek) ?? Day(s.startDate) ?? Day(today) ?? Day(year: 2000, month: 1, day: 1)!
+        // The server's summary honours Settings.weekStart (a Sunday start for Sun–Sat weeks).
+        let start = Day(s.startDate) ?? Day.isoWeekStart(r.isoWeek) ?? Day(today) ?? Day(year: 2000, month: 1, day: 1)!
+        let ws: WeekStart = start.isoWeekday == 7 ? .sunday : .monday
         let end = start.adding(days: 6)
         let mode: WeekMode = today > end.string ? .past : (today < start.string ? .future : .current)
         self.mode = mode
         title = "Week \(Format.weekLabel(r.isoWeek).dropFirst())"
-        rangeText = "\(Format.weekRange(r.isoWeek)) \(end.year)"
+        rangeText = "\(Format.weekRange(from: start)) \(end.year)"
         switch mode {
         case .past: statusText = (r.note?.body.isEmpty == false) ? "Reviewed" : "Done"
         case .current: statusText = "In progress"
@@ -127,8 +129,8 @@ public struct WeekReviewModel: Hashable, Sendable {
         intensity = split
         highlights = WeekReviewModel.highlights(r.highlights, units: units)
         note = r.note?.body ?? ""
-        previousWeek = start.adding(days: -7).isoWeek
-        nextWeek = start.adding(days: 7).isoWeek
+        previousWeek = start.adding(days: -7).isoWeek(ws)
+        nextWeek = start.adding(days: 7).isoWeek(ws)
         if let n = r.next.summary, n.plannedSec > 0 {
             var t = "Next week: \(Format.duration(n.plannedSec, style: .clock)) h planned"
             if r.next.keyCount > 0 { t += ", \(r.next.keyCount) key session\(r.next.keyCount == 1 ? "" : "s")" }

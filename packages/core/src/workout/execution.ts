@@ -48,7 +48,7 @@ import { flattenStructure, type FlatStep } from './structure';
 import { HR_ZONE_PCT_LTHR, POWER_ZONE_PCT, rowSpeedFromPower } from './tables';
 import { targetShort } from './title';
 
-export const EXECUTION_VERSION = 2;
+export const EXECUTION_VERSION = 3;
 
 // ───────────────────────────── scoring model ─────────────────────────────
 //
@@ -63,10 +63,16 @@ export const EXECUTION_VERSION = 2;
 //      the half-credit deviation h, no cliff anywhere. h depends on the metric and on what the
 //      step is for (HALF_* below): reps are judged tightly both ways, easy steps going harder
 //      loosely and going easier hardly at all; short steps (strides) more loosely still.
+//      The steady main set of an easy session (≥ 10′) is also judged on its distribution: I is at
+//      most 0.2 + 0.8 · fit(hard share, 0.15), the hard share being the time that stood out well
+//      above the step (from ½ h above max(ceiling, average)), or — with ≥ 3 surges (intervals on
+//      an easy day, seen in the target metric or in pace / power) — the surge time. An average
+//      that scrapes the band no longer hides 5 × 3′ near threshold (spreadOf).
 //    V (volume fit, 0–1): planned vs actual time (or distance) with a tolerance of
 //      ±max(10 s, 8 %) (±max(20 m, 5 %) for distance). Short: (r / (1 − tol))^1.4 for key steps,
 //      linear for the others — doing 60 % of a tempo is worth ~50 %. Long: fit(ln r − ln(1 + tol), h)
-//      with h = 0.3 for key steps and 0.7 for the others (a long warm-up costs little).
+//      with h = 0.3 for key steps, 0.4 for an easy main set and 0.7 for the others (a long
+//      warm-up costs little).
 //  weights      w = planned load of the step (≈ seconds × IF², the training stress it was meant to
 //      give) × role factor (ROLE_FACTOR). Reps dominate; warm-up / cool-down / recoveries count
 //      a little; accents (key steps < 1 min next to ≥ 5 min of key work: strides) count half.
@@ -78,7 +84,8 @@ export const EXECUTION_VERSION = 2;
 //      the steps done), so score ≈ completion × intensity × volume.
 //  session method (no trustworthy alignment): the totals score (sessionScore of the compliance
 //      ratio), less the share of the plan's hard work that the recording does not show at its
-//      target (hardWork) — a steady jog instead of 5 × 4′ does not score on its totals.
+//      target (hardWork) — a steady jog instead of 5 × 4′ does not score on its totals — or, for
+//      an easy plan, less the main set's share × (1 − its distribution fit) (easyOverload).
 
 /** Role factor on a step's planned load for its weight in the score. */
 export const ROLE_FACTOR: Record<StepRole, number> = {
@@ -121,6 +128,12 @@ export function volumeFit(r: number, tol: number, key: boolean, longHalf = key ?
   if (!(r > 0)) return 0;
   if (r < 1 - tol) return Math.pow(r / (1 - tol), key ? 1.4 : 1);
   return fitCurve(Math.log(r) - Math.log(1 + tol), longHalf);
+}
+
+/** Half-credit (log) excess for going long: key work 0.3, an easy main set 0.4 (the session was
+ * meant to be short), warm-up / cool-down / recoveries 0.7 (a long warm-up costs little). */
+function longHalfOf(p: { key: boolean; easyTarget: boolean }): number {
+  return p.key ? (p.easyTarget ? 0.4 : 0.3) : 0.7;
 }
 
 /** Point targets are widened by this tolerance (fraction, or bpm for HR). */
@@ -896,6 +909,8 @@ interface Window {
   a?: number;
   b?: number;
   seg: Seg; // aggregate (union of segments)
+  /** The segments (laps) making up the window, when there is no 1 Hz recording. */
+  parts?: Seg[];
 }
 
 function unionSeg(segs: Seg[], j0: number, j1: number): Seg {
@@ -978,6 +993,157 @@ interface Fade {
 /** Minimum drop (fraction) of the last third vs the first two thirds to call a fade. */
 const FADE_MIN: Record<ExecutionMetric, number> = { speed: 0.02, power: 0.04, hr: Infinity, cadence: 0.04 };
 
+// ── easy main sets: the distribution, not just the mean
+//
+// An easy run's average hides what happened inside it: 15′ easy + 5 × 3′ near threshold averages
+// a couple of bpm over the ceiling. For the main set of an easy session (key step, easy target,
+// steady, ≥ 10′) the time spent well above the step's own level counts on its own, and repeated
+// surges (intervals on an easy day) are recognised as such.
+
+/** An easy main set is judged on its distribution from this planned length (s). */
+const SPREAD_MIN_SEC = 600;
+/** Half-credit share of an easy main set spent hard (well above its ceiling / in surges). */
+const HARD_SHARE_HALF = 0.15;
+/** Floor of the distribution fit: a different session was still a session. */
+const SPREAD_FLOOR = 0.2;
+/** A surge: ≥ this long above the surge line, gaps shorter than SURGE_GAP_SEC bridged. */
+const SURGE_MIN_SEC = 40;
+const SURGE_GAP_SEC = 30;
+/** This many surges in an easy main set are intervals. */
+const SURGES_INTERVALS = 3;
+/** Pace / power surges (when the target is another metric): this much above the step's median. */
+const SURGE_REL: Record<ExecutionMetric, number> = { speed: 0.1, power: 0.25, hr: 0.08, cadence: 0.1 };
+/** Minimum share of time well above the target metric's ceiling before pace surges count as intervals. */
+const SURGE_TARGET_EVIDENCE = 0.03;
+
+interface Piece {
+  v: number;
+  sec: number;
+}
+
+interface Spread {
+  /** Share of the step spent hard (0–1). */
+  hardShare: number;
+  /** Seconds well above the ceiling (or, for intervals, in the surges). */
+  hardSec: number;
+  surges: number;
+  intervals: boolean;
+  /** Distribution fit 0–1 (SPREAD_FLOOR…1). */
+  fit: number;
+}
+
+/** Surges in time-ordered pieces: runs above `line` of ≥ SURGE_MIN_SEC (short dips bridged). */
+function surgesOf(pieces: Piece[], line: number): { count: number; sec: number } {
+  let count = 0;
+  let sec = 0;
+  let run = 0;
+  let gap = 0;
+  const close = () => {
+    if (run >= SURGE_MIN_SEC) (count++, (sec += run));
+    run = 0;
+    gap = 0;
+  };
+  for (const x of pieces) {
+    if (Number.isFinite(x.v) && x.v > line) {
+      run += x.sec;
+      gap = 0;
+    } else if (run > 0) {
+      gap += x.sec;
+      if (gap >= SURGE_GAP_SEC) close();
+    }
+  }
+  close();
+  return { count, sec };
+}
+
+function median(pieces: Piece[]): number {
+  const xs = pieces.filter((x) => Number.isFinite(x.v)).sort((a, b) => a.v - b.v);
+  if (!xs.length) return NaN;
+  const total = xs.reduce((s, x) => s + x.sec, 0);
+  let acc = 0;
+  for (const x of xs) if ((acc += x.sec) >= total / 2) return x.v;
+  return xs[xs.length - 1].v;
+}
+
+/**
+ * The distribution of an easy main set: `pieces` = the target metric over time (smoothed samples
+ * or laps), `alt` = pace / power when the target is another metric (HR lags; reps show in pace).
+ * A piece is hard in proportion to how far it sits above max(ceiling, the step's average) — from
+ * ½ h to 1½ h, h the half-credit deviation — so a run uniformly a little fast is left to the
+ * average's fit and only what stands out of the step counts. Intervals (≥ 3 surges with some time
+ * well above the ceiling) count their surge time as hard.
+ */
+function spreadOf(p: PlanStep, m: ExecutionMetric, pieces: Piece[], alt: { m: ExecutionMetric; pieces: Piece[] } | null, avg: number, hi: number): Spread | null {
+  const total = pieces.reduce((s, x) => s + (Number.isFinite(x.v) ? x.sec : 0), 0);
+  if (total < 120) return null;
+  const h = halfFor(p, m, true);
+  const ref = Math.max(hi * (1 + SAMPLE_TOL[m]), avg);
+  let hard = 0;
+  let hardSec = 0;
+  for (const x of pieces) {
+    if (!Number.isFinite(x.v)) continue;
+    const k = (x.v - ref) / ref / h;
+    hard += Math.min(1, Math.max(0, k - 0.5)) * x.sec;
+    if (k >= 0.5) hardSec += x.sec;
+  }
+  let hardShare = hard / total;
+  const own = surgesOf(pieces, ref * (1 + 0.5 * h));
+  let surges = own.count;
+  let surgeSec = own.sec;
+  if (alt && hardSec / total >= SURGE_TARGET_EVIDENCE) {
+    const med = median(alt.pieces);
+    const s = Number.isFinite(med) ? surgesOf(alt.pieces, med * (1 + SURGE_REL[alt.m])) : { count: 0, sec: 0 };
+    if (s.count > surges) (surges = s.count), (surgeSec = s.sec);
+  }
+  const intervals = surges >= SURGES_INTERVALS;
+  if (intervals) {
+    hardShare = Math.max(hardShare, surgeSec / total);
+    hardSec = Math.max(hardSec, surgeSec);
+  }
+  return { hardShare, hardSec, surges, intervals, fit: SPREAD_FLOOR + (1 - SPREAD_FLOOR) * fitCurve(hardShare, HARD_SHARE_HALF) };
+}
+
+/** Is this step judged on its distribution (the steady main set of an easy session)? */
+function spreadStep(p: PlanStep): boolean {
+  return p.key && p.easyTarget && !p.ramp && p.target !== null && (p.plannedSec ?? p.estSec) >= SPREAD_MIN_SEC;
+}
+
+/**
+ * The distribution of an easy main set over a window: smoothed, settled 1 Hz samples, or each
+ * lap's average when there is no recording. `avg` = the window's average in the target metric
+ * (NaN: computed from the pieces).
+ */
+function stepSpread(p: PlanStep, sport: Sport, rec: Rec | null, w: Pick<Window, 'a' | 'b' | 'parts'>, avg: number): Spread | null {
+  if (!spreadStep(p)) return null;
+  const t = p.target!;
+  const m = t.metric;
+  const altM: ExecutionMetric | null = m !== 'power' && sport === 'bike' && rec?.ch.power ? 'power' : m !== 'speed' && sport !== 'swim' ? 'speed' : null;
+  let pieces: Piece[];
+  let alt: { m: ExecutionMetric; pieces: Piece[] } | null = null;
+  const series = rec && w.a !== undefined && w.b !== undefined ? rec.ch[m] : undefined;
+  if (series) {
+    const a = w.a!;
+    const b = w.b!;
+    const settle = settleSamples(m, b - a);
+    const of = (x: Float64Array, mm: ExecutionMetric): Piece[] => Array.from(windowSmooth(x, a, b, SAMPLE_SMOOTH[mm]).subarray(settle), (v) => ({ v, sec: 1 }));
+    pieces = of(series, m);
+    const altSeries = altM ? rec!.ch[altM] : undefined;
+    if (altM && altSeries) alt = { m: altM, pieces: of(altSeries, altM) };
+  } else if (!rec && w.parts && w.parts.length > 1) {
+    const of = (mm: ExecutionMetric): Piece[] => w.parts!.map((g) => ({ v: segMean(g, mm), sec: g.sec }));
+    pieces = of(m);
+    if (altM && w.parts.some((g) => g.cnt[altM] > 0)) alt = { m: altM, pieces: of(altM) };
+  } else return null;
+  if (!Number.isFinite(avg)) {
+    let sum = 0;
+    let sec = 0;
+    for (const x of pieces) if (Number.isFinite(x.v)) (sum += x.v * x.sec), (sec += x.sec);
+    avg = sec > 0 ? sum / sec : NaN;
+    if (!Number.isFinite(avg)) return null;
+  }
+  return spreadOf(p, m, pieces, alt, avg, t.high);
+}
+
 function round(x: number, dp = 0): number {
   const f = 10 ** dp;
   return Math.round(x * f) / f;
@@ -992,6 +1158,8 @@ interface Measured {
   /** Volume fit 0–1 (null: lap-button / reps step, or no distance for a distance step). */
   fV: number | null;
   fade: Fade | null;
+  /** Easy main sets: time spent hard inside the step (null: not judged on its distribution). */
+  spread: Spread | null;
 }
 
 function measure(p: PlanStep | null, w: Window, rec: Rec | null, sport: Sport, units: Units): Measured {
@@ -1013,12 +1181,13 @@ function measure(p: PlanStep | null, w: Window, rec: Rec | null, sport: Sport, u
     avgPower: avg('power') !== null ? round(avg('power')!) : null,
     avgCadence: avg('cadence') !== null ? round(avg('cadence')!) : null,
   };
-  if (!p) return { actual, intensity: null, duration: null, fI: null, fV: null, fade: null };
+  if (!p) return { actual, intensity: null, duration: null, fI: null, fV: null, fade: null, spread: null };
 
   // ── intensity
   let intensity: ExecutionStep['intensity'] = null;
   let fI: number | null = null;
   let fade: Fade | null = null;
+  let spread: Spread | null = null;
   const t = p.target;
   if (t) {
     const m = t.metric;
@@ -1148,6 +1317,11 @@ function measure(p: PlanStep | null, w: Window, rec: Rec | null, sport: Sport, u
       // Samples can only lower the credit (a fade, a surge, a blown half): the average decides how
       // far off the step was as a whole.
       fI = fSamples !== null ? Math.min(fAvg, (1 - SAMPLE_SHARE) * fAvg + SAMPLE_SHARE * fSamples) : fAvg;
+      // Easy main sets: what stood out of the step (surges, intervals) counts on its own.
+      if (!isRamp) {
+        spread = stepSpread(p, sport, rec, w, v);
+        if (spread) fI = Math.min(fI, spread.fit);
+      }
       intensity = {
         metric: m,
         actual: round(v, m === 'speed' ? 3 : 0),
@@ -1175,15 +1349,15 @@ function measure(p: PlanStep | null, w: Window, rec: Rec | null, sport: Sport, u
     const d = a - p.plannedSec;
     const tol = Math.max(10, 0.08 * p.plannedSec);
     duration = { basis: 'time', planned: p.plannedSec, actual: round(a), delta: round(d), verdict: Math.abs(d) <= tol ? 'on' : d > 0 ? 'long' : 'short' };
-    fV = volumeFit(a / p.plannedSec, tol / p.plannedSec, p.key && !p.easyTarget);
+    fV = volumeFit(a / p.plannedSec, tol / p.plannedSec, p.key && !p.easyTarget, longHalfOf(p));
   } else if (p.plannedM !== null && s.distM !== null) {
     const a = s.distM;
     const d = a - p.plannedM;
     const tol = Math.max(20, 0.05 * p.plannedM);
     duration = { basis: 'distance', planned: p.plannedM, actual: round(a, 1), delta: round(d, 1), verdict: Math.abs(d) <= tol ? 'on' : d > 0 ? 'long' : 'short' };
-    fV = volumeFit(a / p.plannedM, tol / p.plannedM, p.key && !p.easyTarget);
+    fV = volumeFit(a / p.plannedM, tol / p.plannedM, p.key && !p.easyTarget, longHalfOf(p));
   }
-  return { actual, intensity, duration, fI, fV, fade };
+  return { actual, intensity, duration, fI, fV, fade, spread };
 }
 
 // ───────────────────────────── text ─────────────────────────────
@@ -1242,6 +1416,12 @@ function intensityText(i: NonNullable<ExecutionStep['intensity']>, p: PlanStep, 
     return `ramped ${f(i.actualStart)}→${f(i.actualEnd)}${unit} vs ${targetPlain(t, sport, units)} (${i.delta > 0 ? 'too hard' : 'too easy'})`;
   }
   return `${valueText(i.metric, i.actual, sport, units)} vs ${targetPlain(t, sport, units)} (${gapText(i.metric, i.delta, i.deltaPaceSec, sport, units)})`;
+}
+
+/** "intervals on an easy day: 5 surges, 15:00 hard" / "6:30 well above 130–150 bpm". */
+function spreadText(sp: Spread, p: PlanStep, sport: Sport, units: Units): string {
+  if (sp.intervals) return `intervals on an easy day: ${sp.surges} surges, ${fmtClock(sp.hardSec)} hard`;
+  return `${fmtClock(sp.hardSec)} well above ${targetPlain(p.target!, sport, units)}`;
 }
 
 function fadeText(f: Fade, m: ExecutionMetric, sport: Sport, units: Units): string {
@@ -1311,7 +1491,28 @@ function hardWork(plan: PlanStep[], rec: Rec | null): HardWork | null {
   return { metric, share, plannedSec: steps.reduce((s, p) => s + secOf(p), 0), actualSec, target: easiest.target! };
 }
 
-function sessionResult(input: ExecutionInput, note: string, plannedCount: number, hard: HardWork | null = null): ExecutionAnalysis {
+interface EasyOverload {
+  step: PlanStep;
+  spread: Spread;
+  /** Share of the plan's weight in that step (0–1). */
+  share: number;
+}
+
+/**
+ * Session fallback for an easy plan (no hard key work): how much of the recording stood out as
+ * hard — surges, intervals — judged against the plan's longest easy main set, the mirror of
+ * hardWork. Keeps an interval session on an easy day from scoring on its totals alone.
+ */
+function easyOverload(plan: PlanStep[], rec: Rec | null, laps: readonly Lap[], sport: Sport): EasyOverload | null {
+  if (plan.some((p) => p.key && !p.easyTarget)) return null;
+  const step = plan.filter(spreadStep).sort((a, b) => (b.plannedSec ?? b.estSec) - (a.plannedSec ?? a.estSec))[0];
+  if (!step) return null;
+  const spread = rec ? stepSpread(step, sport, rec, { a: 0, b: rec.n }, NaN) : stepSpread(step, sport, null, { parts: lapSegments(laps, null) }, NaN);
+  if (!spread) return null;
+  return { step, spread, share: step.weight / Math.max(1e-9, plan.reduce((s, p) => s + p.weight, 0)) };
+}
+
+function sessionResult(input: ExecutionInput, note: string, plannedCount: number, hard: HardWork | null = null, easy: EasyOverload | null = null): ExecutionAnalysis {
   const c = input.compliance;
   const units = input.units ?? 'metric';
   const pct = Math.round(c.ratio * 100);
@@ -1333,6 +1534,15 @@ function sessionResult(input: ExecutionInput, note: string, plannedCount: number
       const at = `at ${tt}${hard.target.metric === 'speed' ? ' or faster' : ' or more'}`;
       summary += hard.actualSec < 30 ? `; none of the planned ${fmtClock(hard.plannedSec)} ${at}` : `; only ${fmtClock(hard.actualSec)} of the planned ${fmtClock(hard.plannedSec)} ${at}`;
       if (score < 80) state = score >= 50 ? 'partial_short' : 'off_short';
+    }
+  } else if (easy && easy.spread.fit < 1) {
+    // An easy plan: the hard time the recording shows costs the main set's share of the plan.
+    const fit = easy.spread.fit;
+    intensity = Math.round(100 * fit);
+    score = Math.round(totals * (1 - easy.share * (1 - fit)));
+    if (fit < MENTION_FIT) {
+      summary += `; ${spreadText(easy.spread, easy.step, input.workout.sport, units)}`;
+      if (score < 80) state = score >= 50 ? 'partial_long' : 'off_long';
     }
   }
   return {
@@ -1491,7 +1701,7 @@ export function analyzeExecution(input: ExecutionInput): ExecutionAnalysis {
   // ── measure every step
   const windowOf = (j0: number, j1: number): Window => {
     const seg = unionSeg(segs, j0, j1);
-    return rec ? { a: seg.a, b: seg.b, seg } : { seg };
+    return rec ? { a: seg.a, b: seg.b, seg } : { seg, parts: segs.slice(j0, j1) };
   };
   const rows: Row[] = [];
   plan.forEach((p, i) => {
@@ -1533,7 +1743,9 @@ export function analyzeExecution(input: ExecutionInput): ExecutionAnalysis {
     const iv = m.intensity?.verdict ?? 'on';
     const dv = m.duration?.verdict ?? 'on';
     let verdict: ExecutionVerdict = 'on_target';
-    const iDir = iv === 'over' ? 1 : iv === 'under' ? -1 : 0;
+    // An easy main set that held hard surges reads as over, whatever its average says.
+    const spread = m.spread && m.spread.fit < MENTION_FIT ? m.spread : null;
+    const iDir = iv === 'over' || spread ? 1 : iv === 'under' ? -1 : 0;
     const dDir = dv === 'long' ? 1 : dv === 'short' ? -1 : 0;
     // A fade on an otherwise "on" hard step that cost real credit reads as under.
     const fDir = !iDir && m.fade && fI < 0.9 ? -1 : 0;
@@ -1541,6 +1753,7 @@ export function analyzeExecution(input: ExecutionInput): ExecutionAnalysis {
     else if (iDir || dDir || fDir) verdict = (iDir || dDir || fDir) > 0 ? 'over' : 'under';
     base.verdict = verdict;
     const parts: string[] = [];
+    if (spread) parts.push(spreadText(spread, p, sport, units));
     if (m.intensity && iv !== 'on') parts.push(intensityText(m.intensity, p, sport, units));
     else if (m.intensity && m.fade) parts.push(fadeText(m.fade, m.intensity.metric, sport, units));
     if (m.duration && dv !== 'on') parts.push(durationText(m.duration, sport, units));
@@ -1643,7 +1856,7 @@ export function analyzeExecution(input: ExecutionInput): ExecutionAnalysis {
     const c = 1 - 0.35 * Math.min(1, medDur / 0.7) - 0.35 * (1 - contrast) - 0.3 * Math.min(1, skipped / Math.max(1, totalPlan) + extraSec / Math.max(1, totalRec));
     confidence = c >= 0.75 ? 'high' : c >= 0.5 ? 'medium' : 'low';
     if (capMedium && confidence === 'high') confidence = 'medium';
-    if (confidence === 'low') return sessionResult(input, "The recording doesn't line up with the plan's steps well enough to judge them one by one", plan.length, hardWork(plan, rec));
+    if (confidence === 'low') return sessionResult(input, "The recording doesn't line up with the plan's steps well enough to judge them one by one", plan.length, hardWork(plan, rec), easyOverload(plan, rec, laps, sport));
   }
 
   // ── score, state, sub-scores

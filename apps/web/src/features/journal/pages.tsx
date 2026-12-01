@@ -12,7 +12,8 @@ import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, call } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { formatDateLong, formatDayShort, formatIsoWeekRange, formatMonthYearLong } from '@/lib/format';
+import { addDays } from '@cadence/core/time';
+import { formatDateLong, formatDayShort, formatMonthYearLong, formatWeekRange } from '@/lib/format';
 import { qk } from '@/lib/query';
 import { listContainer, listItem } from '@/motion/PageTransition';
 import { spring, tween } from '@/motion/tokens';
@@ -267,7 +268,7 @@ function Entry({ it, words, onTag }: { it: Item; words: string[]; onTag: (t: str
           {it.type !== 'day' && (
             <>
               <span aria-hidden>·</span>
-              <span className="min-w-0 truncate">{it.type === 'week' ? `${it.title} · ${formatIsoWeekRange(it.ref)}` : it.title}</span>
+              <span className="min-w-0 truncate">{it.type === 'week' ? `${it.title} · ${formatWeekRange(addDays(it.date, -6))}` : it.title}</span>
             </>
           )}
           {it.rpe != null && <span className="num">· RPE {it.rpe}</span>}

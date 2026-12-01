@@ -7,6 +7,7 @@ import type { Activity, GarminLink, LocalDate, PlannedWorkout, PlannedWorkoutDet
 import { SKIP_REASONS } from '@cadence/core';
 import { api, call } from '@/lib/api';
 import { invalidateTraining, qk } from '@/lib/query';
+import { useSkipWorkout } from '@/lib/queries/training';
 
 export type SkipReason = (typeof SKIP_REASONS)[number];
 
@@ -51,25 +52,19 @@ export function useGarminRemove() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => call(api.garmin.push[':workoutId'].$delete({ param: { workoutId: id } })),
-    onSuccess: (_r, id) => {
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: qk.workouts.detail(id) });
       const prev = qc.getQueryData<PlannedWorkout>(qk.workouts.detail(id));
       if (prev) qc.setQueryData(qk.workouts.detail(id), { ...prev, garmin: { syncState: 'none' as const } });
+      return { prev };
     },
+    onError: (_e, id, ctx) => ctx?.prev && qc.setQueryData(qk.workouts.detail(id), ctx.prev),
     onSettled: () => invalidateTraining(),
   });
 }
 
-export function useSkip() {
-  const set = useSetDetail();
-  return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: SkipReason | null }) =>
-      (reason
-        ? call(api.workouts[':id'].skip.$post({ param: { id }, json: { reason } }))
-        : call(api.workouts[':id'].skip.$delete({ param: { id } }))) as Promise<PlannedWorkout>,
-    onSuccess: set,
-    onSettled: () => invalidateTraining(),
-  });
-}
+/** Skip / unskip: optimistic across every cached copy (shared with the calendar). */
+export const useSkip = useSkipWorkout;
 
 export function useRepeatWeekly() {
   return useMutation({

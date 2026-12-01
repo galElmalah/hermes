@@ -1,18 +1,19 @@
 /**
- * DatePicker — a popover with a small month grid (Mon-first). Today = accent circle with on-accent
+ * DatePicker — a popover with a small month grid (weeks start on the athlete's week start, Mon or Sun). Today = accent circle with on-accent
  * numeral; selected = fg-1 fill. Arrow keys move by day/week, PageUp/PageDown by month, Enter picks.
  * Months slide with the page-next/prev direction (smooth). Value is a LocalDate string.
  *
  *   <DatePicker label="Date" value={date} onValueChange={setDate} />
  *   <MonthGrid value={d} onSelect={…} />   // the bare grid (for inline use)
  */
-import { addDays, isoWeekday, weekStart } from '@cadence/core/time';
+import { addDays, weekdayIndex, weekStart, type WeekStartDay } from '@cadence/core/time';
 import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { formatDateMedium, formatMonthYearLong } from '@/lib/format';
 import { localToday } from '@/lib/hooks/useToday';
+import { useWeekStartPref } from '@/lib/weekStart';
 import { spring, tween } from '@/motion/tokens';
 import { Field, controlStyles } from './Field';
 import { Popover } from './Popover';
@@ -36,9 +37,18 @@ export interface MonthGridProps {
   min?: string;
   max?: string;
   className?: string;
+  /** First column of the grid; defaults to the athlete's Settings.weekStart. */
+  weekStart?: WeekStartDay;
 }
 
-export function MonthGrid({ value, onSelect, today = localToday(), min, max, className }: MonthGridProps) {
+const WEEKDAY_INITIALS: Record<WeekStartDay, string[]> = {
+  monday: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
+  sunday: ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
+};
+
+export function MonthGrid({ value, onSelect, today = localToday(), min, max, className, weekStart: wsProp }: MonthGridProps) {
+  const pref = useWeekStartPref();
+  const ws = wsProp ?? pref;
   const [month, setMonth] = useState(monthOf(value ?? today));
   const [focus, setFocus] = useState(value ?? today);
   const [dir, setDir] = useState(0);
@@ -57,7 +67,7 @@ export function MonthGrid({ value, onSelect, today = localToday(), min, max, cla
   }, [focus, month]);
 
   const first = `${month}-01`;
-  const start = weekStart(first);
+  const start = weekStart(first, ws);
   const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i));
   const rows = cells[35]!.slice(0, 7) === month ? 6 : 5;
   const disabled = (d: string) => (min != null && d < min) || (max != null && d > max);
@@ -68,8 +78,8 @@ export function MonthGrid({ value, onSelect, today = localToday(), min, max, cla
     if (e.key in step) next = addDays(focus, step[e.key]!);
     else if (e.key === 'PageUp') next = clampDay(addMonths(monthOf(focus), e.shiftKey ? -12 : -1), Number(focus.slice(8, 10)));
     else if (e.key === 'PageDown') next = clampDay(addMonths(monthOf(focus), e.shiftKey ? 12 : 1), Number(focus.slice(8, 10)));
-    else if (e.key === 'Home') next = addDays(focus, 1 - isoWeekday(focus));
-    else if (e.key === 'End') next = addDays(focus, 7 - isoWeekday(focus));
+    else if (e.key === 'Home') next = addDays(focus, 1 - weekdayIndex(focus, ws));
+    else if (e.key === 'End') next = addDays(focus, 7 - weekdayIndex(focus, ws));
     if (!next) return;
     e.preventDefault();
     keyNav.current = true;
@@ -94,7 +104,7 @@ export function MonthGrid({ value, onSelect, today = localToday(), min, max, cla
         </div>
       </div>
       <div className="grid grid-cols-7 pb-1 text-center text-mono-sm text-fg-3" aria-hidden>
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
+        {WEEKDAY_INITIALS[ws].map((d, i) => (
           <span key={i} className="h-6 leading-6">
             {d}
           </span>

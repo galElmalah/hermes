@@ -8,7 +8,7 @@ public struct TodayResponse: Codable, Hashable, Sendable {
     public var activities: [Activity]
     public var wellness: TodayWellness
     public var fitness: FitnessDay
-    /// Mon…Sun of the current week
+    /// the current week's seven days (Mon…Sun, or Sun…Sat when Settings.weekStart is sunday)
     public var weekStrip: [WeekStripDay]
     public var week: WeekSummary
     public var nextEvent: EventCountdown?

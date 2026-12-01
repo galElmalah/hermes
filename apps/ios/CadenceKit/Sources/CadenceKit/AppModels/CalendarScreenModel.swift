@@ -39,6 +39,9 @@ public struct MonthID: Hashable, Comparable, Sendable, CustomStringConvertible {
     /// Monday of the first grid week … Sunday of the last.
     public var gridStart: Day { firstDay.weekStart }
     public var gridEnd: Day { lastDay.weekEnd }
+    /// First day of the first grid week … last day of the last, for the athlete's week start.
+    public func gridStart(_ ws: WeekStart) -> Day { firstDay.weekStart(ws) }
+    public func gridEnd(_ ws: WeekStart) -> Day { lastDay.weekEnd(ws) }
 
     public func contains(_ day: Day) -> Bool { day.year == year && day.month == month }
 
@@ -83,7 +86,7 @@ public struct MonthGridModel: Hashable, Sendable {
     public var month: MonthID
     /// "November 2026"
     public var title: String
-    /// "M T W T F S S"
+    /// "M T W T F S S" (or "S M T W T F S")
     public var weekdayInitials: [String]
     public var weeks: [MonthWeekRow]
     /// the date range to request (`calendar(from:to:)`)
@@ -140,32 +143,41 @@ public struct DayScreenModel: Hashable, Sendable {
 public enum CalendarModels {
     public static let weekdayInitials = ["M", "T", "W", "T", "F", "S", "S"]
 
+    /// Column headers for the athlete's week start.
+    public static func weekdayInitials(_ ws: WeekStart) -> [String] {
+        ws.resolved == .sunday ? ["S", "M", "T", "W", "T", "F", "S"] : weekdayInitials
+    }
+
     /// The grid for `month`. `calendar` may be nil (still loading) or cover any range: days outside it
-    /// simply have no marks.
-    public static func month(_ month: MonthID, calendar: CalendarResponse?, today: LocalDate, units: UnitSystem = .metric) -> MonthGridModel {
-        let days = Day.range(month.gridStart, month.gridEnd)
+    /// simply have no marks. Rows follow `weekStart` (Settings.weekStart).
+    public static func month(_ month: MonthID, calendar: CalendarResponse?, today: LocalDate, units: UnitSystem = .metric,
+                             weekStart: WeekStart = .monday) -> MonthGridModel {
+        let ws = weekStart.resolved
+        let days = Day.range(month.gridStart(ws), month.gridEnd(ws))
         var weeks: [MonthWeekRow] = []
         var i = 0
         while i < days.count {
             let slice = days[i..<min(i + 7, days.count)]
             let cells = slice.map { cell($0, month: month, calendar: calendar, today: today, units: units) }
-            weeks.append(MonthWeekRow(isoWeek: slice.first!.isoWeek, cells: cells))
+            weeks.append(MonthWeekRow(isoWeek: slice.first!.isoWeek(ws), cells: cells))
             i += 7
         }
-        return MonthGridModel(month: month, title: month.title, weekdayInitials: weekdayInitials, weeks: weeks,
-                              from: month.gridStart.string, to: month.gridEnd.string)
+        return MonthGridModel(month: month, title: month.title, weekdayInitials: weekdayInitials(ws), weeks: weeks,
+                              from: month.gridStart(ws).string, to: month.gridEnd(ws).string)
     }
 
     /// The seven cells of the week containing `date` (week-strip mode).
-    public static func week(containing date: LocalDate, calendar: CalendarResponse?, today: LocalDate, units: UnitSystem = .metric) -> MonthWeekRow? {
+    public static func week(containing date: LocalDate, calendar: CalendarResponse?, today: LocalDate, units: UnitSystem = .metric,
+                            weekStart: WeekStart = .monday) -> MonthWeekRow? {
         guard let d = Day(date) else { return nil }
+        let ws = weekStart.resolved
         let month = MonthID(d)
-        let cells = Day.range(d.weekStart, d.weekEnd).map { day -> MonthCell in
+        let cells = Day.range(d.weekStart(ws), d.weekEnd(ws)).map { day -> MonthCell in
             var c = cell(day, month: month, calendar: calendar, today: today, units: units)
             c.isInMonth = true
             return c
         }
-        return MonthWeekRow(isoWeek: d.isoWeek, cells: cells)
+        return MonthWeekRow(isoWeek: d.isoWeek(ws), cells: cells)
     }
 
     static func cell(_ day: Day, month: MonthID, calendar: CalendarResponse?, today: LocalDate, units: UnitSystem) -> MonthCell {
@@ -210,8 +222,9 @@ public enum CalendarModels {
         return weekSummary(w, phase: calendar.phase(on: w.startDate), today: today)
     }
 
-    public static func day(_ date: LocalDate, calendar: CalendarResponse, today: LocalDate, units: UnitSystem) -> DayScreenModel {
-        let week = Day(date).map { Format.weekLabel($0.isoWeek) }
+    public static func day(_ date: LocalDate, calendar: CalendarResponse, today: LocalDate, units: UnitSystem,
+                           weekStart: WeekStart = .monday) -> DayScreenModel {
+        let week = Day(date).map { Format.weekLabel($0.isoWeek(weekStart.resolved)) }
         let relative = Format.relativeDay(date, today: today)
         let markers = calendar.markers(on: date).map { m -> String in
             let name = TodayScreenModel.markerLabels[m.type] ?? m.type.rawValue.capitalizedFirst

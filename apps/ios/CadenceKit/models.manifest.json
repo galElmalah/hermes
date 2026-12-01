@@ -2286,6 +2286,10 @@
      "type": "UnitSystem",
      "required": true
     },
+    "weekStart": {
+     "type": "WeekStart?",
+     "required": false
+    },
     "athleteName": {
      "type": "String?",
      "required": false

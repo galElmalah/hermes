@@ -19,6 +19,7 @@ import { cn } from '@/lib/cn';
 import { formatDateLong, formatDateMedium, formatDuration, formatIsoWeek, formatLoad, formatSigned, formatWeight, NBSP, weekdayLong, weekdayShort } from '@/lib/format';
 import { dayCards, useCalendar, type CalendarCard } from '@/lib/queries/training';
 import { useLogWeight, useWeight } from '@/lib/queries/weight';
+import { useWeekStart } from '@/lib/queries/shared';
 import { KG_PER_LB, useUnits } from '@/lib/units';
 import { Ticker } from '@/motion/Ticker';
 import { PageItem } from '@/motion/PageTransition';
@@ -62,6 +63,7 @@ function sessionSentence(cards: CalendarCard[], restDay: boolean): string {
 
 export function TodayPage() {
   const q = useTodayData();
+  const ws = useWeekStart();
   const d = q.data;
   const today = d?.date;
   const cards = useMemo(() => (d ? dayCards({ workouts: d.workouts, activities: d.activities } as never, d.date) : []), [d]);
@@ -78,7 +80,7 @@ export function TodayPage() {
       header={
         <PageHeader
           title="Today"
-          eyebrow={today ? `${formatDateLong(today)} · ${formatIsoWeek(isoWeekOf(today))}` : ' '}
+          eyebrow={today ? `${formatDateLong(today)} · ${formatIsoWeek(isoWeekOf(today, ws))}` : ' '}
           meta={status ? <span className="text-body-lg text-fg-2">{status}</span> : <Skeleton className="h-6 w-80" />}
           actions={
             <>

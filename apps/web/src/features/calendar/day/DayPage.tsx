@@ -12,8 +12,9 @@ import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight, Flag, Plus, RotateCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Sparkline, StatBar } from '@/charts';
-import { formatDateLong, formatIsoWeek, formatIsoWeekLabel, formatIsoWeekRange, formatLoad, formatRelativeDay, formatSigned, formatWeight } from '@/lib/format';
+import { formatDateLong, formatIsoWeek, formatIsoWeekLabel, formatLoad, formatWeekRange, formatRelativeDay, formatSigned, formatWeight } from '@/lib/format';
 import { dayCards, useCalendar } from '@/lib/queries/training';
+import { useWeekStart } from '@/lib/queries/shared';
 import { useUnits } from '@/lib/units';
 import { vtName } from '@/motion/morph';
 import { PageItem } from '@/motion/PageTransition';
@@ -28,7 +29,8 @@ const dayApi = getRouteApi('/_app/calendar/day/$date');
 export function CalendarDayPage() {
   const { date } = dayApi.useParams();
   const navigate = useNavigate();
-  const cal = useCalendar(weekStart(date), weekEnd(date));
+  const ws = useWeekStart();
+  const cal = useCalendar(weekStart(date, ws), weekEnd(date, ws));
   const today = cal.data?.today;
   const go = (d: LocalDate) => void navigate(links.calendarDay(d));
   useShortcut('left', () => go(addDays(date, -1)));
@@ -43,9 +45,9 @@ export function CalendarDayPage() {
         <PageHeader
           title={formatDateLong(date)}
           titleText={formatDateLong(date, true)}
-          eyebrow={`${rel ? `${rel} · ` : ''}${formatIsoWeekLabel(isoWeekOf(date))} · ${date.slice(0, 4)}`}
+          eyebrow={`${rel ? `${rel} · ` : ''}${formatIsoWeekLabel(isoWeekOf(date, ws), ws)} · ${date.slice(0, 4)}`}
           back={{ to: '/calendar', search: { date } }}
-          breadcrumb={[{ label: 'Calendar', link: links.calendar(date) }, { label: isoWeekOf(date).slice(5), link: links.calendarWeek(isoWeekOf(date)) }]}
+          breadcrumb={[{ label: 'Calendar', link: links.calendar(date) }, { label: isoWeekOf(date, ws).slice(5), link: links.calendarWeek(isoWeekOf(date, ws)) }]}
           actions={
             <div className="flex items-center gap-1">
               {today && today !== date && (
@@ -74,13 +76,14 @@ export function CalendarDayPage() {
 }
 
 function DayBody({ date }: { date: LocalDate }) {
-  const cal = useCalendar(weekStart(date), weekEnd(date));
+  const ws = useWeekStart();
+  const cal = useCalendar(weekStart(date, ws), weekEnd(date, ws));
   const data = cal.data && date >= cal.data.from && date <= cal.data.to ? cal.data : undefined;
   const today = data?.today;
   const cards = useMemo(() => (data ? dayCards(data, date) : []), [data, date]);
   const events = data?.events.filter((e) => e.date === date) ?? [];
   const note = data?.dayNotes.find((n) => n.date === date);
-  const week = data?.weeks.find((w) => w.isoWeek === isoWeekOf(date));
+  const week = data?.weeks.find((w) => w.startDate <= date && date <= w.endDate);
   const [addingEvent, setAddingEvent] = useState(false);
   const future = today ? date > today : false;
   const recent = today ? diffDays(date, today) <= 7 && date <= today : false;
@@ -164,7 +167,7 @@ function DayBody({ date }: { date: LocalDate }) {
               <Link {...links.calendarWeek(week.isoWeek)} className="text-title-3 text-fg-1 hover:underline">
                 {formatIsoWeek(week.isoWeek)}
               </Link>
-              <span className="text-label font-normal text-fg-3">{formatIsoWeekRange(week.isoWeek)}</span>
+              <span className="text-label font-normal text-fg-3">{formatWeekRange(week.startDate)}</span>
             </h2>
             <StatBar
               label="Hours"

@@ -1,12 +1,12 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { SPORT_META, type Event, type LocalDate, type Sport } from '@cadence/core/domain';
-import { addDays, isoWeekOf, isoWeekStart, isoWeekday, parseDate } from '@cadence/core/time';
+import { addDays, isoWeekOf, isoWeekStart, isoWeekday, parseDate, type WeekStartDay } from '@cadence/core/time';
 import { fmtHMM } from '@cadence/core/workout';
 import type { AppEnv } from '../env';
 import { all } from '../db/sql';
 import { eventFromRow } from '../db/furniture';
-import { getToday, validate } from '../services/context';
+import { getClock, validate } from '../services/context';
 
 export type SearchItemType = 'date' | 'week' | 'month' | 'workout' | 'activity' | 'template' | 'event';
 
@@ -52,17 +52,17 @@ function longDate(d: LocalDate): string {
   return `${DOW_LONG[isoWeekday(d) - 1]} ${Number(d.slice(8, 10))} ${MONTH_LONG[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
 }
 
-const dateItem = (d: LocalDate, title?: string): SearchItem => ({
+const dateItemFor = (d: LocalDate, title?: string, ws: WeekStartDay = 'monday'): SearchItem => ({
   type: 'date',
   id: d,
   title: title ?? longDate(d),
-  subtitle: title ? longDate(d) : `Week ${Number(isoWeekOf(d).slice(6))}`,
+  subtitle: title ? longDate(d) : `Week ${Number(isoWeekOf(d, ws).slice(6))}`,
   date: d,
   href: `/calendar/day/${d}`,
 });
 
-const weekItem = (w: string): SearchItem => {
-  const start = isoWeekStart(w);
+const weekItemFor = (w: string, ws: WeekStartDay = 'monday'): SearchItem => {
+  const start = isoWeekStart(w, ws);
   return {
     type: 'week',
     id: w,
@@ -74,8 +74,10 @@ const weekItem = (w: string): SearchItem => {
 };
 
 /** Date / week / month jump targets from free text ("dec 24", "w52", "+8w", "next race", "tomorrow", "fri"). */
-export function parseJumpTargets(raw: string, today: LocalDate, events: Event[]): SearchItem[] {
+export function parseJumpTargets(raw: string, today: LocalDate, events: Event[], ws: WeekStartDay = 'monday'): SearchItem[] {
   const q = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+  const dateItem = (d: LocalDate, title?: string) => dateItemFor(d, title, ws);
+  const weekItem = (w: string) => weekItemFor(w, ws);
   if (!q) return [];
   const out: SearchItem[] = [];
   let m: RegExpMatchArray | null;
@@ -83,9 +85,9 @@ export function parseJumpTargets(raw: string, today: LocalDate, events: Event[])
   if (q === 'today' || q === 'now') out.push(dateItem(today, 'Today'));
   else if (q === 'tomorrow' || q === 'tmr') out.push(dateItem(addDays(today, 1), 'Tomorrow'));
   else if (q === 'yesterday') out.push(dateItem(addDays(today, -1), 'Yesterday'));
-  else if (q === 'this week') out.push(weekItem(isoWeekOf(today)));
-  else if (q === 'next week') out.push(weekItem(isoWeekOf(addDays(today, 7))));
-  else if (q === 'last week') out.push(weekItem(isoWeekOf(addDays(today, -7))));
+  else if (q === 'this week') out.push(weekItem(isoWeekOf(today, ws)));
+  else if (q === 'next week') out.push(weekItem(isoWeekOf(addDays(today, 7), ws)));
+  else if (q === 'last week') out.push(weekItem(isoWeekOf(addDays(today, -7), ws)));
 
   if ((m = q.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) {
     const d = validDate(+m[1], +m[2], +m[3]);
@@ -140,7 +142,7 @@ export function parseJumpTargets(raw: string, today: LocalDate, events: Event[])
     const n = (m[1] === '-' ? -1 : 1) * +m[2];
     const unit = m[3];
     if (unit === 'd') out.push(dateItem(addDays(today, n), `${n >= 0 ? '+' : ''}${n} day${Math.abs(n) === 1 ? '' : 's'}`));
-    else if (unit === 'w') out.push({ ...weekItem(isoWeekOf(addDays(today, 7 * n))), subtitle: `${n >= 0 ? '+' : ''}${n} weeks from today` });
+    else if (unit === 'w') out.push({ ...weekItem(isoWeekOf(addDays(today, 7 * n), ws)), subtitle: `${n >= 0 ? '+' : ''}${n} weeks from today` });
     else {
       const months = unit === 'm' ? n : 12 * n;
       const y0 = Number(today.slice(0, 4));
@@ -218,11 +220,11 @@ const LIMIT = 8;
 /** Mounted at /api — define full paths here (see docs/ARCHITECTURE.md → API surface). */
 export const searchRoutes = new Hono<AppEnv>().get('/search', validate('query', z.object({ q: z.string().max(200).default('') })), async (c) => {
   const q = c.req.valid('query').q.trim();
-  const today = await getToday(c.env);
+  const { today, weekStart: ws } = await getClock(c.env);
   const db = c.env.DB;
   const events = (await all(db, 'SELECT * FROM events WHERE date >= ? ORDER BY date, id LIMIT 50', addDays(today, -1))).map(eventFromRow);
   const groups: SearchGroup[] = [];
-  const jump = parseJumpTargets(q, today, events);
+  const jump = parseJumpTargets(q, today, events, ws);
   if (jump.length) groups.push({ type: 'jump', label: 'Go to', items: jump });
   // words: drop tokens shorter than 2 chars, cap at 5
   const words = q

@@ -114,7 +114,9 @@ function ActivityView({ a }: { a: ActivityDetail }) {
 function ActivityBody({ a }: { a: ActivityDetail }) {
   const units = useUnits();
   const patch = usePatchActivity();
-  const set = (p: Parameters<typeof patch.mutate>[0]['patch']) => patch.mutateAsync({ id: a.id, patch: p });
+  // Optimistic: the page updates at once; a failed save rolls back and says so.
+  const set = (p: Parameters<typeof patch.mutate>[0]['patch']) =>
+    patch.mutateAsync({ id: a.id, patch: p }, { onError: (e) => toast.error(`Couldn’t save: ${e.message}`) });
   const [rpe, setRpe] = useState<number | null>(a.rpe ?? null);
   useEffect(() => setRpe(a.rpe ?? null), [a.rpe]);
   const liveLoad = a.loadSource === 'rpe' && rpe ? rpeLoad(rpe, a.durationSec) : undefined;
@@ -328,8 +330,16 @@ function ActionsMenu({ a, set, gps }: { a: ActivityDetail; set: Setter; gps: boo
             label: 'Unpair from planned workout',
             icon: <Unlink />,
             onSelect: async () => {
-              await unpair.mutateAsync(w.id);
-              toast.undo(<>Unpaired from <b>{w.title}</b></>, () => pair.mutate(w.id));
+              // Re-pairing recomputes compliance server-side: show progress, then offer undo.
+              const busy = toast.loading('Unpairing…');
+              try {
+                await unpair.mutateAsync(w.id);
+                toast.undo(<>Unpaired from <b>{w.title}</b></>, () => pair.mutate(w.id));
+              } catch (e) {
+                toast.error(`Couldn’t unpair: ${(e as Error).message}`);
+              } finally {
+                toast.dismiss(busy);
+              }
             },
           },
         ]

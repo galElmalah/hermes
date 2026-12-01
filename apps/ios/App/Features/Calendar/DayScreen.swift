@@ -15,7 +15,7 @@ struct DayScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 if let cal = remote.value {
-                    content(CalendarModels.day(date, calendar: cal, today: cal.today, units: model.units), c)
+                    content(CalendarModels.day(date, calendar: cal, today: cal.today, units: model.units, weekStart: model.weekStart), c)
                 } else if remote.failedEmpty {
                     FailedBlock(error: remote.error) { Task { await load() } }
                 } else {

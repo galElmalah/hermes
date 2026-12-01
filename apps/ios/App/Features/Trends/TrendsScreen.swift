@@ -19,7 +19,7 @@ struct TrendsScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text(range.subtitle(today: todayDay))
+                    Text(range.subtitle(today: todayDay, weekStart: model.weekStart))
                         .font(Theme.Typography.bodySmall)
                         .foregroundStyle(c.fg3)
                         .contentTransition(.opacity)
@@ -75,7 +75,7 @@ struct TrendsScreen: View {
             IntensitySection(chart: IntensityChartModel(trend: intensity))
         }
         if let consistency = store.consistency.value {
-            ConsistencySection(model: ConsistencyModel(trend: consistency, weeks: max(range.weeks, 26)))
+            ConsistencySection(model: ConsistencyModel(trend: consistency, weeks: max(range.weeks, 26), weekStart: model.weekStart))
         }
     }
 

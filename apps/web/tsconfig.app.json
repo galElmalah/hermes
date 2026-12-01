@@ -12,5 +12,5 @@
     "paths": { "@/*": ["./src/*"] },
     "types": ["vite/client", "./worker-configuration.d.ts"]
   },
-  "include": ["src"]
+  "include": ["src", "test/**/*.web.test.ts"]
 }

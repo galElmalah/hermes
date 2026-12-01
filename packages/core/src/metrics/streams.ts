@@ -84,9 +84,57 @@ function validator(ch: Channel, sport: Sport | undefined, powerCap: number): (v:
       return (v) => v >= 0;
     case 'grade':
       return (v) => v >= -1 && v <= 1;
+    case 'altitude':
+      // −500 m is FIT's encoding of a raw 0 (no reading); nothing on foot or wheels is above 9 km.
+      return (v) => v > ALTITUDE_MIN_M && v < ALTITUDE_MAX_M;
     default:
       return () => true;
   }
+}
+
+export const ALTITUDE_MIN_M = -450;
+export const ALTITUDE_MAX_M = 9000;
+/** Fastest believable climb or descent between two altitude readings (m/s); skiing descends faster. */
+const maxVerticalRate = (sport: Sport | undefined) => (sport === 'ski' ? 15 : 6);
+/** More jumps than this (count, or share of readings) means the sensor is broken: drop the channel. */
+const ALTITUDE_MAX_JUMPS = 5;
+const ALTITUDE_MAX_JUMP_SHARE = 0.002;
+
+/**
+ * Altitude readings (seconds, metres) → the believable ones, or null when the sensor is unusable.
+ * A reading that moves faster than any athlete can climb or descend is a spike and is dropped; a
+ * recording full of them (a failing barometer, or junk around FIT's no-data value) is dropped whole,
+ * because every grade, grade-adjusted pace and elevation gain derived from it would be fiction.
+ */
+export function cleanAltitude(px: number[], py: number[], sport?: Sport): { px: number[]; py: number[] } | null {
+  if (px.length < 2) return { px, py };
+  const maxRate = maxVerticalRate(sport);
+  const ox: number[] = [px[0]];
+  const oy: number[] = [py[0]];
+  let jumps = 0;
+  for (let k = 1; k < px.length; k++) {
+    const dt = Math.max(1, px[k] - ox[ox.length - 1]);
+    const dy = Math.abs(py[k] - oy[oy.length - 1]);
+    if (dy > 3 + maxRate * dt) {
+      jumps++;
+      continue;
+    }
+    ox.push(px[k]);
+    oy.push(py[k]);
+  }
+  if (jumps > ALTITUDE_MAX_JUMPS && jumps > ALTITUDE_MAX_JUMP_SHARE * px.length) return null;
+  if (ox.length < px.length / 2) return null;
+  return { px: ox, py: oy };
+}
+
+/**
+ * A device-reported total ascent, or undefined when it cannot be real for the distance covered
+ * (more than 350 m of climbing per km on average). Same broken-sensor case as cleanAltitude.
+ */
+export function plausibleElevationGain(gainM: number | undefined, distanceM: number | undefined): number | undefined {
+  if (gainM === undefined || !Number.isFinite(gainM) || gainM < 0) return undefined;
+  if (distanceM !== undefined && distanceM > 500 && gainM > 0.35 * distanceM) return undefined;
+  return gainM;
 }
 
 function emptyPrepared(): PreparedStreams {
@@ -163,6 +211,14 @@ export function prepareStreams(raw: ActivityStreams | null | undefined, opts: Pr
       }
     }
     if (px.length === 0) continue;
+    if (ch === 'altitude') {
+      const cleaned = cleanAltitude(px, py, sport);
+      if (!cleaned) continue;
+      px.length = 0;
+      py.length = 0;
+      px.push(...cleaned.px);
+      py.push(...cleaned.py);
+    }
     const out = new Float64Array(N).fill(NaN);
     let j = 0;
     for (let g = 0; g < N; g++) {

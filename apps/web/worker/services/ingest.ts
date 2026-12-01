@@ -30,6 +30,7 @@ import {
   volumeLoad,
   type ActivityMetrics,
   type PreparedStreams,
+  plausibleElevationGain,
 } from '@cadence/core/metrics';
 import { localDateOf } from '@cadence/core/time';
 import { extractFitFromDownload, parseFit, type FitParseResult } from '@cadence/garmin';
@@ -287,7 +288,10 @@ export function analyzeActivity(input: AnalyzeInput): { columns: Record<string, 
   }
   if (metrics.intensitySec) zones.three = metrics.intensitySec;
 
-  const elevation = input.elevationGainM ?? (hasStreams && SPORT_META[sport].hasDistance ? elevationGainOf(prep!.elapsed.altitude) : undefined);
+  // Garmin's own total is preferred, unless it is impossible for the distance (a broken barometer).
+  const elevation =
+    plausibleElevationGain(input.elevationGainM, metrics.distanceM ?? input.distanceM) ??
+    (hasStreams && SPORT_META[sport].hasDistance ? plausibleElevationGain(elevationGainOf(prep!.elapsed.altitude), metrics.distanceM ?? input.distanceM) : undefined);
   const cadence = input.avgCadence ?? (hasStreams ? meanNonZero(prep!.active.cadence) : undefined);
   const sets = input.strengthSets;
   const volume = sets?.length ? volumeLoad(sets) : undefined;

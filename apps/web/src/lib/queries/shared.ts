@@ -4,10 +4,12 @@
  */
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Settings } from '@cadence/core/domain';
+import type { WeekStartDay } from '@cadence/core/time';
 import { useEffect, useRef } from 'react';
 import { api, call } from '../api';
 import { invalidateTraining, qk, queryClient } from '../query';
 import { setUnits } from '../units';
+import { setWeekStartPref } from '../weekStart';
 import { setSyncStatus } from '@/shell/sync';
 
 // ── auth ────────────────────────────────────────────────────────────────
@@ -51,6 +53,12 @@ export const settingsQuery = queryOptions({
 });
 export const useSettings = () => useQuery(settingsQuery);
 
+/**
+ * The athlete's week start (Settings.weekStart; 'monday' until settings load). Pass it to the
+ * week helpers in @cadence/core/time (weekStart, weekEnd, isoWeekOf, isoWeekStart, eachWeek).
+ */
+export const useWeekStart = (): WeekStartDay => useSettings().data?.weekStart ?? 'monday';
+
 export function useUpdateSettings() {
   const qc = useQueryClient();
   return useMutation({
@@ -71,12 +79,15 @@ export function useUpdateSettings() {
   });
 }
 
-/** Mount once in the shell: mirrors server settings into the per-device unit store. */
+/** Mount once in the shell: mirrors server settings into the per-device unit store and the week-start store. */
 export function useSettingsSync(): void {
   const { data } = useSettings();
   useEffect(() => {
     if (data) setUnits({ system: data.units });
   }, [data?.units]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (data) setWeekStartPref(data.weekStart);
+  }, [data?.weekStart]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 // ── thresholds ──────────────────────────────────────────────────────────

@@ -7,17 +7,24 @@
 import { useQueries } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
 import type { CalendarResponse, DayMarker, DayNote, Event, LocalDate, Phase, WeekSummary, WellnessDay, Activity, PlannedWorkout } from '@cadence/core/domain';
-import { addDays, diffDays, isoWeekOf, weekStart } from '@cadence/core/time';
+import { addDays, diffDays, isoWeekOf, weekStart, type WeekStartDay } from '@cadence/core/time';
 import { calendarQuery, dayCards, type CalendarCard } from '@/lib/queries/training';
 
+/**
+ * Week 0 of the virtualised grid, per week start: a Monday for ISO weeks, the Sunday before it for
+ * Sunday-start weeks. Being one day apart, a given week keeps (almost always) the same index after
+ * the setting is toggled, so scroll anchors survive the switch.
+ */
 export const EPOCH = '2000-01-03'; // a Monday
+export const SUNDAY_EPOCH = '2000-01-02'; // a Sunday
+export const epochOf = (ws: WeekStartDay = 'monday'): LocalDate => (ws === 'sunday' ? SUNDAY_EPOCH : EPOCH);
 export const PAGE_WEEKS = 12;
 
-export const weekIndexOf = (d: LocalDate) => Math.floor(diffDays(EPOCH, weekStart(d)) / 7);
-export const weekStartOf = (i: number): LocalDate => addDays(EPOCH, i * 7);
+export const weekIndexOf = (d: LocalDate, ws: WeekStartDay = 'monday') => Math.floor(diffDays(epochOf(ws), weekStart(d, ws)) / 7);
+export const weekStartOf = (i: number, ws: WeekStartDay = 'monday'): LocalDate => addDays(epochOf(ws), i * 7);
 export const pageOfWeek = (i: number) => Math.floor(i / PAGE_WEEKS);
-export const pageRange = (p: number) => {
-  const from = weekStartOf(p * PAGE_WEEKS);
+export const pageRange = (p: number, ws: WeekStartDay = 'monday') => {
+  const from = weekStartOf(p * PAGE_WEEKS, ws);
   return { from, to: addDays(from, PAGE_WEEKS * 7 - 1) };
 };
 
@@ -124,7 +131,7 @@ export function buildIndex(pages: (CalendarResponse | undefined)[]): Index {
 const sameRefs = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** Day/week view-model factory with structural sharing across index rebuilds. */
-export function useCalendarModel(pages: (CalendarResponse | undefined)[]) {
+export function useCalendarModel(pages: (CalendarResponse | undefined)[], ws: WeekStartDay = 'monday') {
   const index = useMemo(() => buildIndex(pages), [pages]);
   const dayCache = useRef(new Map<LocalDate, { sig: unknown[]; data: DayData }>());
   const weekCache = useRef(new Map<LocalDate, { sig: unknown[]; data: WeekData }>());
@@ -163,7 +170,7 @@ export function useCalendarModel(pages: (CalendarResponse | undefined)[]) {
     };
     const getWeek = (start: LocalDate): WeekData => {
       const days = Array.from({ length: 7 }, (_, i) => getDay(addDays(start, i)));
-      const iso = isoWeekOf(start);
+      const iso = isoWeekOf(start, ws);
       const summary = index.weeks.get(iso);
       const phase = phaseFor(start);
       const sig = [...days, summary, phase?.phase, phase?.index];
@@ -180,19 +187,19 @@ export function useCalendarModel(pages: (CalendarResponse | undefined)[]) {
       const card = getDay(date).cards.find((c) => c.key === key);
       return card ? { card, date } : null;
     };
-    return { index, getDay, getWeek, findCard, today: index.today };
-  }, [index]);
+    return { index, getDay, getWeek, findCard, today: index.today, weekStart: ws };
+  }, [index, ws]);
 }
 
 export type CalendarModel = ReturnType<typeof useCalendarModel>;
 
 /** Fetch the 12-week pages covering week indices [first, last]. */
-export function useCalendarPages(first: number, last: number, enabled = true) {
+export function useCalendarPages(first: number, last: number, enabled = true, ws: WeekStartDay = 'monday') {
   const pages: number[] = [];
   for (let p = pageOfWeek(first); p <= pageOfWeek(last); p++) pages.push(p);
   const results = useQueries({
     queries: pages.map((p) => {
-      const { from, to } = pageRange(p);
+      const { from, to } = pageRange(p, ws);
       return { ...calendarQuery(from, to), enabled };
     }),
   });

@@ -3,7 +3,8 @@
  * ("dec 24", "next tue", "w48", "+2w", "2026-12-24"). Features add their own sources with
  * `usePaletteSource` (see src/ui/palette/registry.ts).
  */
-import { addDays, isoWeekOf, isoWeekStart, isoWeekday } from '@cadence/core/time';
+import { addDays, isoWeekOf, isoWeekStart, isoWeekday, type WeekStartDay } from '@cadence/core/time';
+import { getWeekStartPref } from '@/lib/weekStart';
 import { SPORT_META, type Sport } from '@cadence/core';
 import type { AnyRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -42,7 +43,7 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
 /** Parses a natural date query relative to today. Returns a LocalDate, an IsoWeek, or null. */
-export function parseDateQuery(q: string, today: string): { date?: string; week?: string } | null {
+export function parseDateQuery(q: string, today: string, ws: WeekStartDay = 'monday'): { date?: string; week?: string } | null {
   const t = q.trim().toLowerCase();
   if (!t) return null;
   if (t === 'today' || t === 'tod') return { date: today };
@@ -53,13 +54,13 @@ export function parseDateQuery(q: string, today: string): { date?: string; week?
   m = /^([+-])(\d{1,3})\s*([dw])$/.exec(t);
   if (m) {
     const n = Number(m[2]) * (m[3] === 'w' ? 7 : 1) * (m[1] === '-' ? -1 : 1);
-    return m[3] === 'w' ? { week: isoWeekOf(addDays(today, n)) } : { date: addDays(today, n) };
+    return m[3] === 'w' ? { week: isoWeekOf(addDays(today, n), ws) } : { date: addDays(today, n) };
   }
   m = /^(?:w|wk|week)\s*(\d{1,2})$/.exec(t);
   if (m) {
     const n = Number(m[1]);
     if (n < 1 || n > 53) return null;
-    const year = Number(isoWeekOf(today).slice(0, 4));
+    const year = Number(isoWeekOf(today, ws).slice(0, 4));
     return { week: `${year}-W${String(n).padStart(2, '0')}` };
   }
   m = /^(?:(next|this)\s+)?(mon|tue|wed|thu|fri|sat|sun)[a-z]*$/.exec(t);
@@ -106,7 +107,7 @@ export function installDefaultCommands(router: AnyRouter, opts: { toggleRail: ()
     { id: 'nav.today', group: 'Navigate', title: 'Today', icon: <Sunrise />, kbd: 'g t', perform: go('/today') },
     { id: 'nav.calendar', group: 'Navigate', title: 'Calendar', icon: <CalendarDays />, kbd: 'g c', perform: go('/calendar') },
     { id: 'nav.agenda', group: 'Navigate', title: 'Agenda', icon: <CalendarRange />, perform: go('/calendar/agenda') },
-    { id: 'nav.thisweek', group: 'Navigate', title: 'This week', subtitle: 'Weekly review', icon: <CalendarRange />, keywords: ['review', 'week'], perform: () => void router.navigate({ to: '/week/$isoWeek', params: { isoWeek: isoWeekOf(localToday()) } } as never) },
+    { id: 'nav.thisweek', group: 'Navigate', title: 'This week', subtitle: 'Weekly review', icon: <CalendarRange />, keywords: ['review', 'week'], perform: () => void router.navigate({ to: '/week/$isoWeek', params: { isoWeek: isoWeekOf(localToday(), getWeekStartPref()) } } as never) },
     { id: 'nav.trends', group: 'Navigate', title: 'Trends', icon: <ChartSpline />, kbd: 'g r', perform: go('/trends') },
     { id: 'nav.fitness', group: 'Navigate', title: 'Fitness, Fatigue & Form', subtitle: 'Trends', icon: <Gauge />, keywords: ['pmc', 'ctl', 'form'], perform: go('/trends/fitness') },
     { id: 'nav.volume', group: 'Navigate', title: 'Volume & load', subtitle: 'Trends', icon: <ChartSpline />, perform: go('/trends/volume') },
@@ -184,12 +185,13 @@ export function installDefaultCommands(router: AnyRouter, opts: { toggleRail: ()
     minQuery: 2,
     search: (q) => {
       const today = localToday();
-      const r = parseDateQuery(q, today);
+      const ws = getWeekStartPref();
+      const r = parseDateQuery(q, today, ws);
       if (!r) return [];
       if (r.week) {
-        const start = isoWeekStart(r.week);
+        const start = isoWeekStart(r.week, ws);
         return [
-          { id: `date.week.${r.week}`, group: 'Jump to date', title: `Week ${Number(r.week.slice(6))}`, subtitle: formatIsoWeekRange(r.week, true), icon: <CalendarRange />, perform: () => void router.navigate({ to: '/calendar/week/$isoWeek', params: { isoWeek: r.week } } as never) },
+          { id: `date.week.${r.week}`, group: 'Jump to date', title: `Week ${Number(r.week.slice(6))}`, subtitle: formatIsoWeekRange(r.week, true, ws), icon: <CalendarRange />, perform: () => void router.navigate({ to: '/calendar/week/$isoWeek', params: { isoWeek: r.week } } as never) },
           { id: `date.review.${r.week}`, group: 'Jump to date', title: `Review week ${Number(r.week.slice(6))}`, subtitle: formatDateMedium(start), icon: <CalendarRange />, perform: () => void router.navigate({ to: '/week/$isoWeek', params: { isoWeek: r.week } } as never) },
         ];
       }

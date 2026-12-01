@@ -864,8 +864,8 @@ export const Phase = z.object({
   id: z.string(),
   type: z.enum(PHASE_TYPES),
   label: z.string(),
-  startDate: LocalDate, // inclusive, a Monday
-  endDate: LocalDate, // inclusive, a Sunday
+  startDate: LocalDate, // inclusive, the first day of a week (Monday, or Sunday when Settings.weekStart = 'sunday')
+  endDate: LocalDate, // inclusive, the last day of a week (Sunday, or Saturday)
   weeklyLoadTarget: z.number().optional(),
 });
 export type Phase = z.infer<typeof Phase>;
@@ -1189,6 +1189,8 @@ export const MobileSnapshot = z.object({
   generatedAt: IsoInstant,
   today: LocalDate,
   units: z.enum(['metric', 'imperial']),
+  /** First day of the athlete's week (Settings.weekStart); `week` and `recentWeeks` follow it. */
+  weekStart: z.enum(['monday', 'sunday']),
   athleteName: z.string().nullable(),
   status: z.object({
     fitness: z.number().nullable(),

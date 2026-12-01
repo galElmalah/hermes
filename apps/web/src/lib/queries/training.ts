@@ -19,6 +19,7 @@ import type {
 import type { WorkoutCardModel } from '@/ui/domain/WorkoutCard';
 import { api, call } from '../api';
 import { invalidateTraining, qk } from '../query';
+import { patchTrainingCaches, restoreTrainingCaches, settleTraining, TRAINING_PATCH_KEY, type TrainingSnapshot } from './optimistic';
 
 // ───────────────────────── calendar window ─────────────────────────
 
@@ -134,7 +135,6 @@ function restoreCalendars(qc: QueryClient, snapshot: Array<[readonly unknown[], 
   for (const [key, data] of snapshot) qc.setQueryData(key, data);
 }
 
-const mapWorkouts = (fn: (w: PlannedWorkout) => PlannedWorkout): CalPatch => (cal) => ({ ...cal, workouts: cal.workouts.map(fn) });
 
 const inWindow = (cal: CalendarResponse, date: LocalDate) => date >= cal.from && date <= cal.to;
 
@@ -142,26 +142,34 @@ const inWindow = (cal: CalendarResponse, date: LocalDate) => date >= cal.from &&
 
 export type WorkoutPatch = Partial<PlannedWorkoutInput>;
 
+/** Optimistic view of a planned-workout PATCH (used for every cached copy of the workout). */
+export const applyWorkoutPatch = (w: PlannedWorkout, patch: WorkoutPatch): PlannedWorkout => ({ ...w, ...patch }) as PlannedWorkout;
+
+type WorkoutPatchVars = { id: string; patch: WorkoutPatch; scope?: 'this' | 'following' };
+const sendWorkoutPatch = ({ id, patch, scope }: WorkoutPatchVars) =>
+  call(api.workouts[':id'].$patch({ param: { id }, query: scope ? { scope } : {}, json: patch })) as Promise<PlannedWorkout>;
+
+/**
+ * Mutation options for a planned-workout PATCH: every cached copy (calendar windows, today, week
+ * bundles, the detail page …) updates in onMutate, rolls back in onError, and training data is
+ * refetched once the last overlapping patch settles. Callers own the error toast.
+ */
+export function patchWorkoutMutation(qc: QueryClient, send: (v: WorkoutPatchVars) => Promise<PlannedWorkout> = sendWorkoutPatch) {
+  return {
+    mutationKey: TRAINING_PATCH_KEY,
+    mutationFn: send,
+    onMutate: async ({ id, patch }: WorkoutPatchVars) => ({
+      snapshot: await patchTrainingCaches(qc, { workoutId: id, workout: (w) => applyWorkoutPatch(w, patch) }),
+    }),
+    onError: (_e: unknown, _v: WorkoutPatchVars, ctx: { snapshot: TrainingSnapshot } | undefined) => restoreTrainingCaches(qc, ctx?.snapshot),
+    onSettled: () => settleTraining(qc),
+  };
+}
+
 /** PATCH a planned workout (move date, toggle key, set intensity, edit fields). Optimistic. */
 export function usePatchWorkout() {
   const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, patch, scope }: { id: string; patch: WorkoutPatch; scope?: 'this' | 'following' }) =>
-      call(api.workouts[':id'].$patch({ param: { id }, query: scope ? { scope } : {}, json: patch })) as Promise<PlannedWorkout>,
-    onMutate: async ({ id, patch }) => {
-      await qc.cancelQueries({ queryKey: qk.calendar.all });
-      const snapshot = patchCalendars(qc, mapWorkouts((w) => (w.id === id ? ({ ...w, ...patch } as PlannedWorkout) : w)));
-      const prevDetail = qc.getQueryData<PlannedWorkout>(qk.workouts.detail(id));
-      if (prevDetail) qc.setQueryData<PlannedWorkout>(qk.workouts.detail(id), { ...prevDetail, ...patch } as PlannedWorkout);
-      return { snapshot, prevDetail };
-    },
-    onError: (_e, { id }, ctx) => {
-      if (ctx?.snapshot) restoreCalendars(qc, ctx.snapshot);
-      if (ctx?.prevDetail) qc.setQueryData(qk.workouts.detail(id), ctx.prevDetail);
-    },
-    onSuccess: (w) => qc.setQueryData(qk.workouts.detail(w.id), w),
-    onSettled: () => invalidateTraining(),
-  });
+  return useMutation(patchWorkoutMutation(qc));
 }
 
 /** Move a planned workout to another day. Resolves with the previous date so the caller can offer undo. */
@@ -247,41 +255,49 @@ export function useRestoreWorkouts() {
   });
 }
 
-export function useSetWorkoutKey() {
-  const patch = usePatchWorkout();
-  return (id: string, isKey: boolean) => patch.mutate({ id, patch: { isKey } });
-}
+/** Skip (with a reason) or unskip a planned workout. Optimistic, like the PATCH above. */
+export const applySkip = (w: PlannedWorkout, reason: SkipReason | null): PlannedWorkout =>
+  reason
+    ? { ...w, status: 'skipped', skipReason: reason, compliance: { metric: 'duration', ratio: 0, state: 'excused' } }
+    : { ...w, status: 'planned', skipReason: undefined, compliance: w.compliance?.state === 'excused' ? undefined : w.compliance };
 
-export function useSetWorkoutIntensity() {
-  const patch = usePatchWorkout();
-  return (id: string, intensity: IntensityClass) => patch.mutate({ id, patch: { intensity } });
+export type SkipReason = NonNullable<PlannedWorkout['skipReason']>;
+
+export function useSkipWorkout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: TRAINING_PATCH_KEY,
+    mutationFn: ({ id, reason }: { id: string; reason: SkipReason | null }) =>
+      (reason
+        ? call(api.workouts[':id'].skip.$post({ param: { id }, json: { reason } }))
+        : call(api.workouts[':id'].skip.$delete({ param: { id } }))) as Promise<PlannedWorkout>,
+    onMutate: async ({ id, reason }) => ({ snapshot: await patchTrainingCaches(qc, { workoutId: id, workout: (w) => applySkip(w, reason) }) }),
+    onError: (_e, _v, ctx) => restoreTrainingCaches(qc, ctx?.snapshot),
+    onSettled: () => settleTraining(qc),
+  });
 }
 
 // ───────────────────────── activity mutations ─────────────────────────
 
-/** PATCH an activity (title, key, intensity override, RPE, feel, note, tags). Optimistic. */
+/** Optimistic view of an activity PATCH: nulls clear fields, the effective intensity follows the override. */
+export function applyActivityPatch(a: Activity, patch: ActivityPatch): Activity {
+  const clean = Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === null ? undefined : v])) as Partial<Activity>;
+  return {
+    ...a,
+    ...clean,
+    intensity: (clean.intensityOverride ?? ('intensityOverride' in patch ? a.intensityAuto : a.intensity)) as IntensityClass,
+  };
+}
+
+/** PATCH an activity (title, key, intensity override, RPE, feel, note, tags). Optimistic everywhere it is cached. */
 export function usePatchActivity() {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: TRAINING_PATCH_KEY,
     mutationFn: ({ id, patch }: { id: string; patch: ActivityPatch }) =>
       call(api.activities[':id'].$patch({ param: { id }, json: patch })) as Promise<Activity>,
-    onMutate: async ({ id, patch }) => {
-      await qc.cancelQueries({ queryKey: qk.calendar.all });
-      const clean = Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === null ? undefined : v])) as Partial<Activity>;
-      const apply = <T extends Activity>(a: T): T => ({
-        ...a,
-        ...clean,
-        intensity: (clean.intensityOverride ?? ('intensityOverride' in patch ? a.intensityAuto : a.intensity)) as IntensityClass,
-      });
-      const snapshot = patchCalendars(qc, (cal) => ({ ...cal, activities: cal.activities.map((a) => (a.id === id ? apply(a) : a)) }));
-      const prevDetail = qc.getQueryData<Activity>(qk.activities.detail(id));
-      if (prevDetail) qc.setQueryData(qk.activities.detail(id), apply(prevDetail));
-      return { snapshot, prevDetail };
-    },
-    onError: (_e, { id }, ctx) => {
-      if (ctx?.snapshot) restoreCalendars(qc, ctx.snapshot);
-      if (ctx?.prevDetail) qc.setQueryData(qk.activities.detail(id), ctx.prevDetail);
-    },
-    onSettled: () => invalidateTraining(),
+    onMutate: async ({ id, patch }) => ({ snapshot: await patchTrainingCaches(qc, { activityId: id, activity: (a) => applyActivityPatch(a, patch) }) }),
+    onError: (_e, _v, ctx) => restoreTrainingCaches(qc, ctx?.snapshot),
+    onSettled: () => settleTraining(qc),
   });
 }

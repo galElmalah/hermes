@@ -10,5 +10,7 @@
     "verbatimModuleSyntax": true,
     "types": ["./worker-configuration.d.ts", "@cloudflare/vitest-plugin/types"]
   },
-  "include": ["worker", "test"]
+  "include": ["worker", "test"],
+  // *.web.test.ts exercise the SPA (DOM lib, @/ paths): type-checked with tsconfig.app.json
+  "exclude": ["test/**/*.web.test.ts"]
 }

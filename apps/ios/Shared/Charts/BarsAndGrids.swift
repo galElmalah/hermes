@@ -112,7 +112,7 @@ struct IntensityShareLegend: View {
     }
 }
 
-/// The consistency heatmap: one column per week, Monday at the top; one hue (accent tints, §8).
+/// The consistency heatmap: one column per week, the week's first day (Settings.weekStart) at the top; one hue (accent tints, §8).
 /// Lives in a horizontal ScrollView anchored to the latest week.
 @MainActor
 struct HeatmapGrid: View {
@@ -128,7 +128,7 @@ struct HeatmapGrid: View {
                 VStack(alignment: .trailing, spacing: gap) {
                     Text(" ").font(Theme.Typography.caption).frame(height: 16)
                     ForEach(1...7, id: \.self) { d in
-                        Text(d == 1 ? "Mon" : d == 3 ? "Wed" : d == 5 ? "Fri" : "")
+                        Text(model.rowLabel(d))
                             .font(.caption2)
                             .foregroundStyle(c.fg3)
                             .frame(height: cell)

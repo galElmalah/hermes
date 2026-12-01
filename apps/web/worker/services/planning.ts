@@ -423,7 +423,7 @@ export async function repeatWorkout(
   return refreshed(env, [original, ...copies]);
 }
 
-/** Copy the 7 days starting `fromMonday` onto the week starting `toMonday`, scaled by progressionPct. */
+/** Copy the 7 days starting `fromMonday` (the source week's first day) onto the week starting `toMonday`, scaled by progressionPct. */
 export async function copyWeekPlan(
   env: Env,
   fromMonday: LocalDate,

@@ -12,12 +12,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { flushSync } from 'react-dom';
 import { RotateCcw, TriangleAlert } from 'lucide-react';
 import type { LocalDate } from '@cadence/core/domain';
-import { addDays, isoWeekOf, weekStart } from '@cadence/core/time';
+import { addDays, isoWeekOf, weekStart, type WeekStartDay } from '@cadence/core/time';
 import { cn } from '@/lib/cn';
 import { formatMonthYear, formatMonthYearLong, weekdayShort } from '@/lib/format';
 import { BP, useMediaQuery } from '@/lib/hooks/useMediaQuery';
 import { localToday } from '@/lib/hooks/useToday';
-import { useSettings } from '@/lib/queries/shared';
+import { useSettings, useWeekStart } from '@/lib/queries/shared';
 import { isReducedMotion } from '@/motion/prefs';
 import { tween } from '@/motion/tokens';
 import { links } from '@/shell/links';
@@ -41,7 +41,8 @@ import { COL_GAP, COLS, WeekRow, type MonthLayout } from './WeekRow';
 const HALF = 520; // weeks each side of the anchor: effectively infinite
 const ROWS = HALF * 2 + 1;
 const EST: Record<MonthLayout, number> = { xl: 146, lg: 146, md: 200, sm: 124 };
-const WEEKDAYS = ['2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22'];
+/** Seven sample dates in weekday order for the header (Mon…Sun, or Sun…Sat). */
+const weekdaysFor = (ws: WeekStartDay) => Array.from({ length: 7 }, (_, i) => addDays(weekStart('2026-11-16', ws), i));
 
 /** Remembered position for Back navigation (card → page → back lands where you were). */
 let saved: { href: string; row: number; within: number; base: number } | null = null;
@@ -63,7 +64,13 @@ function useLayoutMode(ref: React.RefObject<HTMLElement | null>): MonthLayout {
   return !md ? 'sm' : wide ? 'xl' : 'md';
 }
 
+/** Remounts when the week start changes: rows, indices and the header all depend on it. */
 export function MonthView({ anchor }: { anchor?: LocalDate }) {
+  const ws = useWeekStart();
+  return <MonthGrid key={ws} anchor={anchor} ws={ws} />;
+}
+
+function MonthGrid({ anchor, ws }: { anchor?: LocalDate; ws: WeekStartDay }) {
   const navigate = useNavigate();
   const router = useRouter();
   const settings = useSettings();
@@ -73,8 +80,8 @@ export function MonthView({ anchor }: { anchor?: LocalDate }) {
   const guess = useMemo(() => anchor ?? localToday(settings.data?.timezone), [anchor, settings.data?.timezone]);
   const href = typeof location !== 'undefined' ? location.pathname + location.search : '';
   const restore = saved && saved.href === href ? saved : null;
-  const [base] = useState(() => (restore ? restore.base : weekIndexOf(guess) - HALF));
-  const anchorRow = weekIndexOf(guess) - base;
+  const [base] = useState(() => (restore ? restore.base : weekIndexOf(guess, ws) - HALF));
+  const anchorRow = weekIndexOf(guess, ws) - base;
   const headerRef = useRef<HTMLDivElement>(null);
   const [dayW, setDayW] = useState(140);
   const actions = useCardActions();
@@ -100,12 +107,12 @@ export function MonthView({ anchor }: { anchor?: LocalDate }) {
   });
   const items = virtualizer.getVirtualItems();
   const range = virtualizer.range ?? { startIndex: anchorRow, endIndex: anchorRow + 4 };
-  const pages = useCalendarPages(base + Math.max(0, range.startIndex - 8), base + range.endIndex + 8);
-  const model = useCalendarModel(pages.data);
+  const pages = useCalendarPages(base + Math.max(0, range.startIndex - 8), base + range.endIndex + 8, true, ws);
+  const model = useCalendarModel(pages.data, ws);
   const today = model.today;
 
   // keep the drag source + target rows mounted
-  keep.current = preview ? [weekIndexOf(preview.from) - base, weekIndexOf(preview.to) - base] : [];
+  keep.current = preview ? [weekIndexOf(preview.from, ws) - base, weekIndexOf(preview.to, ws) - base] : [];
 
   // ── measure the day column width once per resize (one observer, not per card) ──
   useLayoutEffect(() => {
@@ -158,7 +165,7 @@ export function MonthView({ anchor }: { anchor?: LocalDate }) {
     (date: LocalDate, smooth = true) => {
       const el = scrollRef.current;
       if (!el) return;
-      const row = weekIndexOf(date) - base;
+      const row = weekIndexOf(date, ws) - base;
       const target = Math.max(0, row - 1);
       const offset = virtualizer.getOffsetForIndex(target, 'start')?.[0] ?? target * est;
       const from = el.scrollTop;
@@ -189,7 +196,7 @@ export function MonthView({ anchor }: { anchor?: LocalDate }) {
   useEffect(() => {
     if (!today || settled.current) return;
     settled.current = true;
-    if (!anchor && !restore && weekStart(today) !== weekStart(guess)) scrollToDate(today, false);
+    if (!anchor && !restore && weekStart(today, ws) !== weekStart(guess, ws)) scrollToDate(today, false);
     if (!calStore.get().cursor) calStore.set({ cursor: anchor ?? today });
   }, [today, anchor, guess, restore, scrollToDate]);
 
@@ -197,7 +204,7 @@ export function MonthView({ anchor }: { anchor?: LocalDate }) {
   useEffect(() => {
     if (!today) return;
     const id = setTimeout(() => {
-      void router.preloadRoute(links.calendarWeek(isoWeekOf(today))).catch(() => {});
+      void router.preloadRoute(links.calendarWeek(isoWeekOf(today, ws))).catch(() => {});
       void router.preloadRoute(links.calendarDay(today)).catch(() => {});
     }, 600);
     return () => clearTimeout(id);
@@ -211,7 +218,7 @@ export function MonthView({ anchor }: { anchor?: LocalDate }) {
 
   const ensureVisible = useCallback(
     (date: LocalDate) => {
-      const row = weekIndexOf(date) - base;
+      const row = weekIndexOf(date, ws) - base;
       const el = scrollRef.current;
       const it = virtualizer.measurementsCache[row];
       if (!el || !it) return;
@@ -226,8 +233,8 @@ export function MonthView({ anchor }: { anchor?: LocalDate }) {
       const d = date || today || guess;
       if (view === 'month') return;
       if (view === 'week') {
-        flushSync(() => calStore.set({ focus: { kind: 'week', start: weekStart(d) }, cursor: d }));
-        void navigate(links.calendarWeek(isoWeekOf(d)));
+        flushSync(() => calStore.set({ focus: { kind: 'week', start: weekStart(d, ws) }, cursor: d }));
+        void navigate(links.calendarWeek(isoWeekOf(d, ws)));
       } else if (view === 'day') {
         flushSync(() => calStore.set({ focus: { kind: 'day', date: d }, cursor: d }));
         void navigate(links.calendarDay(d));
@@ -238,7 +245,7 @@ export function MonthView({ anchor }: { anchor?: LocalDate }) {
 
   const openShift = useCallback(
     (date: LocalDate) => {
-      const a = document.querySelector<HTMLElement>(`[data-week="${weekStart(date)}"] [data-summary]`);
+      const a = document.querySelector<HTMLElement>(`[data-week="${weekStart(date, ws)}"] [data-summary]`);
       if (a) setBulk({ kind: 'shift', from: date, anchor: a });
     },
     [],
@@ -268,7 +275,7 @@ export function MonthView({ anchor }: { anchor?: LocalDate }) {
   // ── month label: the month of the top row's last day ──
   const off = virtualizer.scrollOffset ?? 0;
   const topItem = items.find((it) => it.end > off + 40) ?? items[0];
-  const topStart = topItem ? weekStartOf(base + topItem.index) : weekStart(guess);
+  const topStart = topItem ? weekStartOf(base + topItem.index, ws) : weekStart(guess, ws);
   const month = addDays(topStart, 6).slice(0, 7);
   const prevMonth = useRef(month);
   const dir = month >= prevMonth.current ? 1 : -1;
@@ -301,7 +308,7 @@ export function MonthView({ anchor }: { anchor?: LocalDate }) {
 
   const onCopyWeek = useCallback((isoWeek: string, a: HTMLElement) => setBulk({ kind: 'copy', isoWeek, anchor: a }), []);
   const onShiftWeek = useCallback(
-    (from: string, a: HTMLElement) => setBulk({ kind: 'shift', from: today && weekStart(today) === from ? today : from, anchor: a }),
+    (from: string, a: HTMLElement) => setBulk({ kind: 'shift', from: today && weekStart(today, ws) === from ? today : from, anchor: a }),
     [today],
   );
   const focusWeekStart = focus?.kind === 'week' ? focus.start : null;
@@ -330,7 +337,7 @@ export function MonthView({ anchor }: { anchor?: LocalDate }) {
           >
             <div ref={headerRef} role="row" className="sticky top-0 z-(--z-sticky) flex bg-canvas" aria-hidden>
               <div className="grid min-w-0 flex-1" style={{ gridTemplateColumns: COLS[layout], columnGap: COL_GAP[layout] }}>
-                {WEEKDAYS.map((d, i) => (
+                {weekdaysFor(ws).map((d, i) => (
                   <div key={d} data-col={i} className={cn('flex h-8 items-center text-label text-fg-3', layout === 'sm' ? 'justify-center' : 'px-1.5')}>
                     {layout === 'sm' ? weekdayShort(d).slice(0, 1) : weekdayShort(d)}
                   </div>
@@ -350,7 +357,7 @@ export function MonthView({ anchor }: { anchor?: LocalDate }) {
             ) : (
               <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
                 {items.map((it) => {
-                  const start = weekStartOf(base + it.index);
+                  const start = weekStartOf(base + it.index, ws);
                   const week = model.getWeek(start);
                   const end = addDays(start, 6);
                   const pv = preview && ((preview.from >= start && preview.from <= end) || (preview.to >= start && preview.to <= end)) ? preview : null;

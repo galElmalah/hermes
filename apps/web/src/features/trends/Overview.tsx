@@ -6,7 +6,7 @@
  * fatigue, plan progress, ramp) is on the week review page, in the chart tooltips or on the sub-pages.
  */
 import type { Activity, CalendarResponse, FitnessDay, LocalDate, Sport, WeekSummary } from '@cadence/core';
-import { addDays, isoWeekday, weekStart } from '@cadence/core/time';
+import { addDays, diffDays } from '@cadence/core/time';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -25,6 +25,7 @@ import {
 } from '@/charts';
 import { formatDayMonth, formatIsoWeek, formatNumber, formatPercent, formatSigned, weekdayShort } from '@/lib/format';
 import { useCalendar } from '@/lib/queries/training';
+import { useWeekStart } from '@/lib/queries/shared';
 import { spring, tween } from '@/motion/tokens';
 import { Section, Segmented, Skeleton, StatRow, StatTile } from '@/ui';
 import {
@@ -94,6 +95,7 @@ export function OverviewPage() {
   const metric: Metric = search.metric ?? 'hours';
   const sport = search.sport;
   const navigate = useNavigate();
+  const weekStartDay = useWeekStart();
   const { today } = useApiToday();
   const weekly = useWeekly(104);
   const fitness = useFitness(today, sport);
@@ -175,6 +177,7 @@ export function OverviewPage() {
           <ConsistencyHeatmap
             days={consistency.data.days.map((d) => ({ date: d.date, load: d.load, sessions: d.count, key: d.key }))}
             today={consistency.data.to}
+            weekStart={weekStartDay}
             onDayClick={(d) => navigate({ to: '/calendar/day/$date', params: { date: d } })}
             showStreaks={false}
           />
@@ -193,13 +196,13 @@ export function OverviewPage() {
 function Headline({ all, today, compare, sport, fitness, loading }: { all: WeekSummary[]; today?: LocalDate; compare: CompareKey; sport?: Sport; fitness?: FitnessDay[]; loading: boolean }) {
   const idx = all.length - 1;
   const cur = all[idx];
-  const dow = today && cur && today <= cur.endDate ? isoWeekday(today) : 7;
+  const dow = today && cur && today <= cur.endDate ? diffDays(cur.startDate, today) + 1 : 7; // 1…7 within the week
   const inProgress = dow < 7;
   const ws = cur?.startDate;
   // Calendar window: the 4 previous weeks + this one (to-date comparisons), and last year's week.
   const calFrom = ws ? addDays(ws, -28) : '1970-01-01';
   const cal = useCalendar(calFrom, ws ? addDays(ws, 6) : '1970-01-01', { enabled: !!ws });
-  const lyStart = ws ? weekStart(addDays(ws, -364)) : '1970-01-01';
+  const lyStart = ws ? addDays(ws, -364) : '1970-01-01'; // 52 weeks back: also a week start
   const calLy = useCalendar(lyStart, addDays(lyStart, 6), { enabled: !!ws && compare === 'year' });
 
   const curT = cur ? weekTotals(cur) : null;

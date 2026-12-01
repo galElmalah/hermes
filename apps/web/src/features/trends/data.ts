@@ -157,7 +157,7 @@ export const METRIC_VALUE: Record<Metric, (w: WeekSummary) => number> = {
 };
 export const METRIC_NAME: Record<Metric, string> = { hours: 'Hours', load: 'Load', distance: 'Distance' };
 
-/** Baseline week value for a compare mode: previous week, mean of the 4 before, or same ISO week a year ago. */
+/** Baseline week value for a compare mode: previous week, mean of the 4 before, or the same week (52 weeks) a year ago. */
 export function baselineOf(all: WeekSummary[], idx: number, mode: CompareKey, f: (w: WeekSummary) => number): number | null {
   if (mode === 'prev') return idx > 0 ? f(all[idx - 1]) : null;
   if (mode === 'avg') {
@@ -165,8 +165,8 @@ export function baselineOf(all: WeekSummary[], idx: number, mode: CompareKey, f:
     return win.length ? win.reduce((a, w) => a + f(w), 0) / win.length : null;
   }
   const w = all[idx];
-  const target = isoWeekOf(addDays(w.startDate, -364));
-  const hit = all.find((x) => x.isoWeek === target);
+  const target = addDays(w.startDate, -364); // 52 weeks back: the same week of the year, either week start
+  const hit = all.find((x) => x.startDate === target);
   return hit && (hit.doneSec > 0 || hit.plannedSec > 0) ? f(hit) : null;
 }
 

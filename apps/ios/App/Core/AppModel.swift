@@ -125,6 +125,13 @@ final class AppModel {
         return p == .unknown ? .metric : p
     }
 
+    /// The athlete's week start (Settings.weekStart, else the snapshot's); Monday by default.
+    var weekStart: WeekStart {
+        if let w = settings?.weekStart, w != .unknown { return w }
+        if let w = snapshot?.weekStart, w != .unknown { return w }
+        return .monday
+    }
+
     var accent: Accent {
         if let a = settings?.accent, a != .unknown { return a }
         let p = preferences.accent

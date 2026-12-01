@@ -89,6 +89,32 @@ public struct Day: Hashable, Comparable, Sendable, CustomStringConvertible {
         return jan4.weekStart.adding(days: (w - 1) * 7)
     }
 
+    // MARK: Athlete week start (Settings.weekStart)
+    //
+    // Mirrors packages/core/src/time.ts: weeks run Mon–Sun, or Sun–Sat when the athlete's week starts
+    // on Sunday. Week identifiers stay ISO week strings either way — a Sunday-start week is identified
+    // by the ISO week of the Monday inside it — so routes, week notes and API `isoWeek` fields agree.
+
+    /// 1 … 7 position inside a week starting on `ws` (1 = the week's first day).
+    public func weekdayIndex(_ ws: WeekStart) -> Int {
+        ws == .sunday ? isoWeekday % 7 + 1 : isoWeekday
+    }
+
+    /// First day of the week containing `self` (Monday, or Sunday for `.sunday`).
+    public func weekStart(_ ws: WeekStart) -> Day { adding(days: 1 - weekdayIndex(ws)) }
+    /// Last day of the week containing `self` (Sunday, or Saturday for `.sunday`).
+    public func weekEnd(_ ws: WeekStart) -> Day { adding(days: 7 - weekdayIndex(ws)) }
+
+    /// Identifier of the week containing `self`: the ISO week (of the Monday inside a Sunday-start week).
+    public func isoWeek(_ ws: WeekStart) -> IsoWeek {
+        ws == .sunday ? weekStart(.sunday).adding(days: 1).isoWeek : isoWeek
+    }
+
+    /// First day of the week identified by `week` (the Sunday before the ISO Monday for `.sunday`).
+    public static func isoWeekStart(_ week: IsoWeek, _ ws: WeekStart) -> Day? {
+        isoWeekStart(week).map { ws == .sunday ? $0.adding(days: -1) : $0 }
+    }
+
     /// Start of this day in `timeZone` as a `Date`.
     public func startDate(in timeZone: TimeZone = .current) -> Date {
         var cal = Calendar(identifier: .gregorian)

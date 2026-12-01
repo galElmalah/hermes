@@ -121,7 +121,8 @@ extension WidgetModels {
     ///   in the morning while something is still planned, low otherwise;
     /// - check-in: high in the morning (05:00–11:00) until today's feel is logged;
     /// - race: rises in the final week;
-    /// - week: Sunday evening and Monday morning (review / plan the week);
+    /// - week: the evening of the week's last day and the morning of its first (Sun eve / Mon morning,
+    ///   or Sat eve / Sun morning when the athlete's week starts on Sunday) — review / plan the week;
     /// - form: a little in the morning.
     public static func relevance(_ kind: HermesWidgetKind, snapshot s: MobileSnapshot?, checkInLogged: Bool = false,
                                  now: Date, timeZone: TimeZone = .current) -> WidgetRelevanceHint {
@@ -154,7 +155,7 @@ extension WidgetModels {
             let score: Double = r.daysTo <= 1 ? 1 : (r.daysTo <= 7 ? 0.7 : 0.1)
             return WidgetRelevanceHint(score: score, duration: untilMidnight)
         case .week:
-            let weekday = today.isoWeekday
+            let weekday = today.weekdayIndex(s.weekStart ?? .monday)
             if (weekday == 7 && minute >= 17 * 60) || (weekday == 1 && minute < 10 * 60) {
                 return WidgetRelevanceHint(score: 0.5, duration: 0)
             }

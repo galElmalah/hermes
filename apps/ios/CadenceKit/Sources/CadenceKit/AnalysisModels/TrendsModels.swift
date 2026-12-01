@@ -34,12 +34,14 @@ public enum TrendRange: String, CaseIterable, Hashable, Sendable, Identifiable {
 
     public var accessibilityLabel: String { title }
 
-    /// First day shown: Monday of the week `weeks − 1` before today's week.
-    public func startDay(today: Day) -> Day { today.weekStart.adding(days: -7 * (weeks - 1)) }
+    /// First day shown: the first day (Monday, or Sunday for `.sunday`) of the week `weeks − 1` before today's week.
+    public func startDay(today: Day, weekStart: WeekStart = .monday) -> Day {
+        today.weekStart(weekStart.resolved).adding(days: -7 * (weeks - 1))
+    }
 
     /// "Last 12 weeks · 31 Aug – 22 Nov"
-    public func subtitle(today: Day) -> String {
-        let a = startDay(today: today)
+    public func subtitle(today: Day, weekStart: WeekStart = .monday) -> String {
+        let a = startDay(today: today, weekStart: weekStart)
         return "\(title)\(Format.dot)\(Format.dayMonth(a.string)) \(Format.enDash) \(Format.dayMonth(today.string))"
     }
 }
@@ -667,7 +669,7 @@ public struct HeatCell: Hashable, Sendable, Identifiable {
     public var date: LocalDate
     /// 0 none … 4 most
     public var level: Int
-    /// 1 = Monday … 7 = Sunday (row)
+    /// row 1 … 7 (1 = the week's first day: Monday, or Sunday with weekStart = sunday)
     public var weekday: Int
     public var isFuture: Bool
     public var accessibilityLabel: String
@@ -678,7 +680,7 @@ public struct HeatColumn: Hashable, Sendable, Identifiable {
     public var weekStart: LocalDate
     /// month label above the column when a month starts in it ("Dec")
     public var monthLabel: String?
-    /// 7 cells, Monday first
+    /// 7 cells, the week's first day first
     public var cells: [HeatCell]
 }
 
@@ -688,8 +690,18 @@ public struct ConsistencyModel: Hashable, Sendable {
     public var sentence: String
     /// level thresholds in seconds (for the legend's accessibility)
     public var thresholds: [Double]
+    /// row order (Settings.weekStart)
+    public var weekStart: WeekStart = .monday
 
-    public init(trend: ConsistencyTrend, weeks: Int? = nil) {
+    /// Row label for row 1…7: "Mon" / "Wed" / "Fri" on their rows, "" elsewhere.
+    public func rowLabel(_ row: Int) -> String {
+        let iso = weekStart == .sunday ? (row == 1 ? 7 : row - 1) : row
+        return iso == 1 ? "Mon" : iso == 3 ? "Wed" : iso == 5 ? "Fri" : ""
+    }
+
+    public init(trend: ConsistencyTrend, weeks: Int? = nil, weekStart: WeekStart = .monday) {
+        let wsDay = weekStart.resolved
+        self.weekStart = wsDay
         let byDate = Dictionary(trend.days.map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
         let nonZero = trend.days.filter { $0.durationSec > 0 }.map(\.durationSec)
         let q = [0.25, 0.5, 0.75].map { ChartMath.percentile(nonZero, $0) ?? 0 }
@@ -697,8 +709,8 @@ public struct ConsistencyModel: Hashable, Sendable {
         guard let from = Day(trend.from), let to = Day(trend.to) else {
             columns = []; sentence = ""; return
         }
-        var start = from.weekStart
-        if let weeks { start = max(start, to.weekStart.adding(days: -7 * (weeks - 1))) }
+        var start = from.weekStart(wsDay)
+        if let weeks { start = max(start, to.weekStart(wsDay).adding(days: -7 * (weeks - 1))) }
         var cols: [HeatColumn] = []
         var ws = start
         while ws <= to {

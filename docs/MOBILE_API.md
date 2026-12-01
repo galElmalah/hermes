@@ -288,7 +288,7 @@ type ExecutionMetric = 'speed' | 'power' | 'hr' | 'cadence';
 type ExecutionVerdict = 'on_target' | 'over' | 'under' | 'skipped' | 'extra';
 
 type ExecutionAnalysis = {
-  version: number;                 // 2 (scoring model of Nov 2026); bump = semantics changed
+  version: number;                 // 3 (v2 scoring model of Nov 2026 + easy-session distribution, Dec 2026); bump = semantics changed
   workoutId: string;
   activityId: string;
   method: 'laps' | 'streams' | 'session';
@@ -376,7 +376,7 @@ type ExecutionTarget = {
 - **Duration verdict.** `on` within ±max(10 s, 8 %) for time steps, ±max(20 m, 5 %) for distance steps.
   Pool swims: pace is over the time swimming (wall rest inside a rep is not pace), and rest laps
   (`isRest` / 0 m) are dropped before lap matching when the plan has no step for them.
-- **Score (version 2).** What a coach would say, in numbers:
+- **Score (version 2; version 3 adds the easy-main-set distribution and its 0.4 long-volume half).** What a coach would say, in numbers:
   - *Step score* = 100 × intensity fit × volume fit (a missing part counts 1).
   - *Intensity fit*: credit for a relative deviation `d` outside the band is `exp(−ln2 · (d/h)^1.5)` —
     1 at the band edge, ½ at the half-credit deviation `h`, no cliff. `h` by what the step is for:
@@ -386,10 +386,16 @@ type ExecutionTarget = {
     the fit is the lower of the average's fit and 40 % average + 60 % per-sample fit (30 s-smoothed
     pace, 60 s power), so a rep or tempo that faded late loses credit even when its average scrapes
     into the band (`deviation` "faded to 5:18/km over the last 6:40"). Ramps: start and end each
-    against their end of the ramp, samples against the ramp line.
+    against their end of the ramp, samples against the ramp line. The steady main set of an easy
+    session (key step with an endurance-or-easier target, ≥ 10 min) is also judged on its
+    distribution: intensity fit ≤ 0.2 + 0.8 × fit(hard share, ½ at 15 %), the hard share being the
+    time well above max(ceiling, the step's average) (from ½ h, full from 1½ h), or, with ≥ 3 surges
+    of ≥ 40 s (in the target metric, or pace / power ≥ 10 % / 25 % over the step's median with some
+    time well above the target), the surge time. Such a step reads `over` and its `deviation` starts
+    "intervals on an easy day: 5 surges, 15:00 hard" (or "6:30 well above 130–150 bpm").
   - *Volume fit*: 1 within the duration tolerance; short → `(r ÷ (1 − tol))^1.4` for key work
     (linear for warm-up, cool-down, recoveries, and easy main sets); long → the same curve as
-    intensity on `ln r − ln(1 + tol)` with `h` 0.3 for key work, 0.7 otherwise.
+    intensity on `ln r − ln(1 + tol)` with `h` 0.3 for key work, 0.4 for an easy main set, 0.7 otherwise.
   - *Weights*: the step's planned load (≈ hours × IF² × 100) × role factor (active / other 1,
     recovery 0.5, warm-up / cool-down 0.4, rest 0.25); key steps under 1 min in a plan with ≥ 5 min of
     key work (strides) count half. `weight` = share of the score.
@@ -400,8 +406,10 @@ type ExecutionTarget = {
   - *Session method*: the totals ratio of `compliance.metric` (100 within ±8 %, ≈ 75 at 75 %, ≈ 40 at
     half, ≈ 50 at double). With a structured plan and a recording, the planned hard work (key steps
     above endurance) is looked for in the recording at its target; the missing share costs its share
-    of the plan (a steady jog instead of 5 × 4′ scores ≈ 25 although its totals match).
-    `subScores` = { completion: totals score, intensity: hard work found (or null), volume: null }.
+    of the plan (a steady jog instead of 5 × 4′ scores ≈ 25 although its totals match). An easy plan
+    (no hard key work): the recording's distribution against its easy main set, as above, costs that
+    step's share of the plan (intervals on an easy day score ≈ 25 although its totals are fine).
+    `subScores` = { completion: totals score, intensity: hard work found / easy distribution fit (or null), volume: null }.
   - Load is compared only when comparable: `compliance.metric` is `load` only for a structured plan
     and a power / pace / swim-pace activity load (else duration, then distance; load when it is the
     only planned value) — an HR-load yoga hour done for its planned 45′ is 100, not "10 of 32".
@@ -423,7 +431,7 @@ type ExecutionTarget = {
 
 ```json
 {
-  "version": 2, "workoutId": "wk_m6o6z2bkjo", "activityId": "act_0ut8lqp7mo",
+  "version": 3, "workoutId": "wk_m6o6z2bkjo", "activityId": "act_0ut8lqp7mo",
   "method": "streams", "confidence": "medium",
   "note": "Laps don't line up with the plan's 12 steps; aligned on the pace stream",
   "score": 38, "state": "off_short",

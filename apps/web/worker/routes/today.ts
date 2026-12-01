@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { ComplianceState } from '@cadence/core/domain';
 import { hrvBaseline, readiness, restingHrTrend, sleepShort } from '@cadence/core/metrics';
-import { addDays, diffDays, eachDay, weekEnd, weekStart } from '@cadence/core/time';
+import { addDays, diffDays, eachDay } from '@cadence/core/time';
 import type { AppEnv } from '../env';
 import { getToday } from '../services/context';
 import { computeWeeks, loadWindow } from '../services/analytics';
@@ -26,7 +26,8 @@ export const todayRoutes = new Hono<AppEnv>().get('/today', async (c) => {
   const rd = readiness(data.wellness, today, { formPct: fitnessToday.formPct });
   const ms = (v: number | null) => (v === null ? null : r(Math.exp(v), 1));
 
-  const weekStrip = eachDay(weekStart(today), weekEnd(today)).map((date) => {
+  // The window is exactly this week (per Settings.weekStart).
+  const weekStrip = eachDay(data.start, data.end).map((date) => {
     const ws = data.workouts.filter((w) => w.date === date);
     const as = data.activities.filter((a) => a.localDate === date);
     const states: ComplianceState[] = [
@@ -66,6 +67,7 @@ export const todayRoutes = new Hono<AppEnv>().get('/today', async (c) => {
       readiness: { state: rd.state, reasons: rd.reasons, inputs: rd.inputs, label: rd.label },
     },
     fitness: fitnessToday,
+    weekStart: data.weekStart,
     weekStrip,
     week,
     nextEvent: next ? { event: next, daysUntil: diffDays(today, next.date) } : null,

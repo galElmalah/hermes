@@ -51,9 +51,9 @@ public struct Phase: Codable, Hashable, Sendable, Identifiable {
     public var id: String
     public var type: PhaseType
     public var label: String
-    /// inclusive, a Monday
+    /// inclusive, the first day of a week (Monday, or Sunday with weekStart = sunday)
     public var startDate: LocalDate
-    /// inclusive, a Sunday
+    /// inclusive, the last day of a week (Sunday, or Saturday)
     public var endDate: LocalDate
     public var weeklyLoadTarget: Double?
 }

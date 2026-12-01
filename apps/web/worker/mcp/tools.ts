@@ -279,7 +279,7 @@ export const TOOLS: ToolDef[] = [
     name: 'get_calendar',
     title: 'Calendar',
     description:
-      'Planned workouts, completed activities, events, phases, day markers (sick/travel/rest…), day notes and per-ISO-week summaries for a date range (max 92 days). Only days with something on them are listed. Workouts carry `compliance` (actualVsPlannedPct of load/duration/distance and a state: on_target 80–120 %, partial_short, partial_long, off_short, off_long, missed, excused, planned). Use get_workout / get_activity for details.',
+      'Planned workouts, completed activities, events, phases, day markers (sick/travel/rest…), day notes and per-week summaries (weeks follow the athlete’s week start — Monday or Sunday, see get_athlete_context profile.weekStart) for a date range (max 92 days). Only days with something on them are listed. Workouts carry `compliance` (actualVsPlannedPct of load/duration/distance and a state: on_target 80–120 %, partial_short, partial_long, off_short, off_long, missed, excused, planned). Use get_workout / get_activity for details.',
     input: z.object({ from: date('First day'), to: date('Last day (inclusive)') }),
     annotations: READ,
     run: async ({ from, to }, { api }) => {
@@ -641,7 +641,7 @@ export const TOOLS: ToolDef[] = [
     name: 'get_weekly_summary',
     title: 'Weekly summaries',
     description:
-      'Per ISO week (Mon–Sun): planned vs done time (s), load and distance (m), per-sport breakdown, key sessions planned/done, compliance %, easy/moderate/hard time split (s), end-of-week fitness/fatigue/form, week-over-week load change, and weekly targets. Give a range (from/to, max 52 weeks) or `weeks` back from today.',
+      'Per week (Mon–Sun, or Sun–Sat when the athlete’s week starts on Sunday; startDate/endDate give the exact days, isoWeek is the ISO week of the Monday inside it): planned vs done time (s), load and distance (m), per-sport breakdown, key sessions planned/done, compliance %, easy/moderate/hard time split (s), end-of-week fitness/fatigue/form, week-over-week load change, and weekly targets. Give a range (from/to, max 52 weeks) or `weeks` back from today.',
     input: z.object({
       from: date('Any day in the first week').optional(),
       to: date('Any day in the last week').optional(),

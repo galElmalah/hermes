@@ -6,6 +6,7 @@
 import { useCallback, useId, useMemo } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { LocalDate } from '@cadence/core';
+import type { WeekStartDay } from '@cadence/core/time';
 import { ChartFrame } from './core/ChartFrame';
 import { T, TXT } from './core/tokens';
 import { useChartSize } from './core/useChartSize';
@@ -33,17 +34,26 @@ export interface ConsistencyHeatmapProps {
   showStreaks?: boolean;
   loading?: boolean;
   className?: string;
+  /** First row of each column (the athlete's week start); default Monday. */
+  weekStart?: WeekStartDay;
 }
+
+/** 0-based row of a date's weekday inside a week starting on `ws`. */
+const rowOf = (ms: number, ws: WeekStartDay = 'monday') => (new Date(ms).getUTCDay() + (ws === 'sunday' ? 7 : 6)) % 7;
+const ROW_LABELS: Record<WeekStartDay, { label: string; row: number }[]> = {
+  monday: [{ label: 'Mon', row: 0 }, { label: 'Wed', row: 2 }, { label: 'Fri', row: 4 }],
+  sunday: [{ label: 'Mon', row: 1 }, { label: 'Wed', row: 3 }, { label: 'Fri', row: 5 }],
+};
 
 /** Load quartiles → the lower half of the opaque zone ramp (soft; the bright steps stay for intensity). */
 /** One hue (DESIGN_V2 §8): accent tints at load quartiles — never the zone colours. */
 const ALPHAS = [T.a3, T.a5, T.a6, T.a7];
 
 /** Streaks: consecutive weeks with ≥ minSessions, and days since last full rest day. */
-export function computeStreaks(days: HeatDay[], today: LocalDate, minSessions = 3) {
+export function computeStreaks(days: HeatDay[], today: LocalDate, minSessions = 3, ws: WeekStartDay = 'monday') {
   const byDate = new Map(days.map((d) => [d.date, d]));
   const tMs = dateMs(today);
-  const dow = (new Date(tMs).getUTCDay() + 6) % 7;
+  const dow = rowOf(tMs, ws);
   let weeks = 0;
   for (let w = 0; w < 104; w++) {
     const mon = tMs - (dow + w * 7) * DAY_MS;
@@ -69,9 +79,9 @@ export function computeStreaks(days: HeatDay[], today: LocalDate, minSessions = 
 }
 
 export function ConsistencyHeatmap(props: ConsistencyHeatmapProps) {
-  const { days, today, loading, showStreaks = true, className } = props;
+  const { days, today, loading, showStreaks = true, className, weekStart } = props;
   const [ref, size] = useChartSize<HTMLDivElement>();
-  const st = useMemo(() => computeStreaks(days, today), [days, today]);
+  const st = useMemo(() => computeStreaks(days, today, 3, weekStart), [days, today, weekStart]);
   const trained = days.filter((d) => d.load > 0).length;
   return (
     <div className={`min-w-0 ${className ?? ''}`}>
@@ -101,7 +111,7 @@ function Streak({ value, unit, label }: { value: number; unit: string; label: st
   );
 }
 
-function HeatInner({ days, today, weeks: weeksWanted = 52, onDayClick, sync: ext, width }: ConsistencyHeatmapProps & { width: number }) {
+function HeatInner({ days, today, weeks: weeksWanted = 52, onDayClick, sync: ext, width, weekStart: ws = 'monday' }: ConsistencyHeatmapProps & { width: number }) {
   const id = useId();
   const reduce = useReducedMotion();
   const sync = useHoverSync<LocalDate>(ext);
@@ -112,7 +122,7 @@ function HeatInner({ days, today, weeks: weeksWanted = 52, onDayClick, sync: ext
   const cell = Math.max(8, Math.min(13, Math.floor((width - labelW) / weeks) - gap));
   const step = cell + gap;
   const tMs = dateMs(today);
-  const dow = (new Date(tMs).getUTCDay() + 6) % 7;
+  const dow = rowOf(tMs, ws);
   const startMon = tMs - (dow + (weeks - 1) * 7) * DAY_MS;
   const byDate = useMemo(() => new Map(days.map((d) => [d.date, d])), [days]);
   const thresholds = useMemo(() => {
@@ -157,9 +167,9 @@ function HeatInner({ days, today, weeks: weeksWanted = 52, onDayClick, sync: ext
             {m.label}
           </text>
         ))}
-        {['Mon', 'Wed', 'Fri'].map((l, i) => (
-          <text key={l} x={0} y={top + (i * 2) * step + cell / 2} dominantBaseline="central" style={{ ...TXT, fill: T.fg3 }} aria-hidden>
-            {l}
+        {ROW_LABELS[ws].map(({ label, row }) => (
+          <text key={label} x={0} y={top + row * step + cell / 2} dominantBaseline="central" style={{ ...TXT, fill: T.fg3 }} aria-hidden>
+            {label}
           </text>
         ))}
         {cells.map((c) => {

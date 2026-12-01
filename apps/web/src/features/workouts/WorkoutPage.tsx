@@ -96,6 +96,8 @@ function WorkoutView({ w, edit }: { w: PlannedWorkoutDetail; edit: boolean }) {
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [hovered, setHovered] = useState<string | null>(null);
 
+  // Optimistic: every cached copy updates at once (usePatchWorkout); this only drives the Saved tick
+  // and the error toast (the cache has already rolled back by then).
   const patch = async (p: WorkoutPatch, s: 'this' | 'following' = 'this') => {
     setStatus('saving');
     try {
@@ -159,7 +161,7 @@ function WorkoutView({ w, edit }: { w: PlannedWorkoutDetail; edit: boolean }) {
       id: 'workout.page',
       commands: [
         { id: 'wk.edit', group: 'Workout', title: 'Edit structure', perform: goEdit },
-        { id: 'wk.key', group: 'Workout', title: w.isKey ? 'Unmark key session' : 'Mark as key session', perform: () => void patch({ isKey: !w.isKey }) },
+        { id: 'wk.key', group: 'Workout', title: w.isKey ? 'Unmark key session' : 'Mark as key session', perform: () => void patch({ isKey: !w.isKey }).catch(() => undefined) },
         { id: 'wk.delete', group: 'Workout', title: 'Delete workout', perform: () => void onDelete() },
       ],
     },
@@ -189,7 +191,7 @@ function WorkoutView({ w, edit }: { w: PlannedWorkoutDetail; edit: boolean }) {
       }
       meta={
         <>
-          <KeyStar pressed={w.isKey} onPressedChange={(isKey) => void patch({ isKey })} />
+          <KeyStar pressed={w.isKey} onPressedChange={(isKey) => void patch({ isKey }).catch(() => undefined)} />
           <Popover
             title="Intensity"
             trigger={
@@ -199,7 +201,7 @@ function WorkoutView({ w, edit }: { w: PlannedWorkoutDetail; edit: boolean }) {
               </button>
             }
           >
-            <IntensityPicker value={w.intensity} onValueChange={(intensity) => void patch({ intensity })} />
+            <IntensityPicker value={w.intensity} onValueChange={(intensity) => void patch({ intensity }).catch(() => undefined)} />
           </Popover>
           <MoveDate w={w} today={today} onMove={(date) => patch({ date })} />
           {past && compliance && compliance !== 'planned' && !w.execution && (
@@ -339,7 +341,10 @@ function MoveDate({ w, today, onMove }: { w: PlannedWorkout; today: LocalDate; o
             close();
             if (d === w.date) return;
             const from = w.date;
-            void onMove(d).then(() => toast.undo(<>Moved to <b>{formatDayShort(d)}</b></>, () => void onMove(from)));
+            onMove(d).then(
+              () => toast.undo(<>Moved to <b>{formatDayShort(d)}</b></>, () => void onMove(from).catch(() => undefined)),
+              () => undefined,
+            );
           }}
         />
       )}
@@ -354,11 +359,10 @@ function UnskipButton({ id }: { id: string }) {
       size="sm"
       variant="ghost"
       icon={<RotateCcw />}
-      loading={skip.isPending}
       onClick={() => {
         if (skipToast) toast.dismiss(skipToast);
         skipToast = null;
-        skip.mutate({ id, reason: null });
+        skip.mutate({ id, reason: null }, { onError: (e) => toast.error(`Couldn’t unskip: ${e.message}`) });
       }}
     >
       Unskip
@@ -570,6 +574,7 @@ function PlanActions({ w, today }: { w: PlannedWorkout; today: LocalDate }) {
                           setOpen(null);
                           skipToast = toast.undo(<>Skipped · {SKIP_LABEL[r]}</>, () => skip.mutate({ id: w.id, reason: null }));
                         },
+                        onError: (e) => toast.error(`Couldn’t skip: ${e.message}`),
                       },
                     )
                   }

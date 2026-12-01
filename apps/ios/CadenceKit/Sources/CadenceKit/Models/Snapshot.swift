@@ -79,7 +79,7 @@ public struct SnapshotWeek: Codable, Hashable, Sendable {
     public var plannedLoad: Double
     public var keyDone: Int
     public var keyPlanned: Int
-    /// 7 entries, Mon–Sun
+    /// 7 entries, Mon–Sun (Sun–Sat when `MobileSnapshot.weekStart` is sunday)
     public var days: [SnapshotDay]
 }
 
@@ -109,6 +109,8 @@ public struct MobileSnapshot: Codable, Hashable, Sendable {
     public var generatedAt: IsoInstant
     public var today: LocalDate
     public var units: UnitSystem
+    /// The athlete's week start (Settings.weekStart); `week` / `recentWeeks` follow it. Absent from older servers (= Monday).
+    public var weekStart: WeekStart?
     public var athleteName: String?
     public var status: SnapshotStatus
     /// in day order

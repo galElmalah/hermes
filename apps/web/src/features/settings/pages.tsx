@@ -212,6 +212,11 @@ export function SettingsProfilePage() {
                 itemToLabel={(z) => z.replaceAll('_', ' ')}
                 itemToKey={(z) => z}
               />
+              {s.timezone !== detectedTz && (
+                <Button size="sm" variant="ghost" onClick={() => void saver.save({ timezone: detectedTz })}>
+                  Use {detectedTz.replaceAll('_', ' ')}
+                </Button>
+              )}
             </Row>
             <Row title="Home page" description="Where Hermes opens on a wide screen.">
               <Segmented

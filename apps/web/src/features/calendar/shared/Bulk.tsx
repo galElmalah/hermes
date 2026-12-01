@@ -55,7 +55,7 @@ export function CopyWeekPopover({ isoWeek, anchor, model, actions, onClose }: { 
   const [pct, setPct] = useState(0);
   const [busy, setBusy] = useState(false);
   const target = addWeeks(isoWeek, offset);
-  const src = model.getWeek(isoWeekStart(isoWeek));
+  const src = model.getWeek(isoWeekStart(isoWeek, model.weekStart));
   const planned = src.days.flatMap((d) => d.cards.filter((c) => c.workout)).map((c) => c.workout!);
   const sec = planned.reduce((a, w) => a + (w.plannedDurationSec ?? 0), 0);
   const apply = () => {
@@ -84,7 +84,7 @@ export function CopyWeekPopover({ isoWeek, anchor, model, actions, onClose }: { 
         <Stepper
           label={
             <>
-              <span className="font-medium">{formatIsoWeek(target)}</span> <span className="text-fg-3">· {formatIsoWeekRange(target)}</span>
+              <span className="font-medium">{formatIsoWeek(target)}</span> <span className="text-fg-3">· {formatIsoWeekRange(target, false, model.weekStart)}</span>
             </>
           }
           onPrev={() => setOffset((o) => (o - 1 === 0 ? -1 : o - 1))}
