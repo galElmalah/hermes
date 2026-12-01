@@ -93,12 +93,18 @@ final class AthleteModelTests: XCTestCase {
         XCTAssertEqual(run.volume.last?.value, 36)
         XCTAssertEqual(run.volume.last?.valueText, "36\u{202F}km")
         XCTAssertTrue(run.volume.last?.isCurrent ?? false)
+        XCTAssertEqual(run.scrubLabel(week: run.volume.last?.isoWeek)?.position, "This week")
+        XCTAssertEqual(run.scrubLabel(week: run.volume.first?.isoWeek)?.items.first?.value, "36\u{202F}km")
+        XCTAssertNil(run.scrubLabel(week: "1999-W01"))
+        XCTAssertEqual(run.labelledWeeks.last, run.volume.last?.isoWeek)
+        XCTAssertLessThanOrEqual(run.labelledWeeks.count, 5)
+        XCTAssertEqual(run.volumeTicks.first?.label, "0")
         let swim = AthleteSportModel(sport: .swim, weeks: weeks, today: "2026-12-01", units: .metric)
         XCTAssertEqual(swim.volume.count, 8, "at least 8 weeks")
         XCTAssertEqual(swim.tiles[2].unit, "m")
         let strength = AthleteSportModel(sport: .strength, weeks: weeks, today: "2026-12-01", units: .metric)
         XCTAssertEqual(strength.tiles.map(\.label), ["Sessions", "Time"])
-        XCTAssertEqual(strength.volumeCaption, "Hours per week")
+        XCTAssertEqual(strength.volumeCaption, "Hours per week. Tap a week to review it.")
     }
 
     func testThresholds() throws {
@@ -137,6 +143,16 @@ final class AthleteModelTests: XCTestCase {
         XCTAssertTrue(e.rows.allSatisfy { $0.other == "\u{2014}" && $0.activityId != nil })
         XCTAssertTrue(e.rows[0].detail.contains("/km"))
         XCTAssertNil(RecordsModel(sport: .run, range: nil, other: nil, today: run.today, units: .metric))
+    }
+
+    func testAthleteDeepLink() {
+        XCTAssertEqual(DeepLink.athlete(sport: .run).url.absoluteString, "hermes://athlete/run")
+        XCTAssertEqual(DeepLink.athlete(sport: nil).url.absoluteString, "hermes://athlete")
+        XCTAssertEqual(DeepLink(url: URL(string: "hermes://athlete/bike")!), .athlete(sport: .bike))
+        XCTAssertEqual(DeepLink(url: URL(string: "hermes://athlete")!), .athlete(sport: nil))
+        XCTAssertEqual(DeepLink(url: URL(string: "hermes://athlete/kayak")!), .athlete(sport: nil))
+        XCTAssertEqual(DeepLink(webPath: "/athlete?sport=run"), .athlete(sport: .run))
+        XCTAssertEqual(DeepLink(webPath: "/athlete"), .athlete(sport: nil))
     }
 
     func testLabels() {

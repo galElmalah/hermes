@@ -34,6 +34,7 @@ public enum DetailSection: String, CaseIterable, Hashable, Sendable {
     case trendsProgression = "trends.progression"
     case trendsIntensity = "trends.intensity"
     case trendsConsistency = "trends.consistency"
+    case trendsPeaks = "trends.peaks"
     // Week review
     case weekDays = "week.days"
     case weekBySport = "week.bySport"

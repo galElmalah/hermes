@@ -90,7 +90,7 @@ struct TabStack<Root: View>: View {
     }
 }
 
-/// The More tab: Journal, Settings, devices, Garmin.
+/// The More tab: Athlete and gear, Journal, Settings, devices, Garmin.
 @MainActor
 struct MoreScreen: View {
     @Environment(AppModel.self) private var model
@@ -99,6 +99,10 @@ struct MoreScreen: View {
     var body: some View {
         let c = Theme.colors(accent)
         List {
+            Section {
+                row("Athlete", symbol: "person.crop.circle", route: .athlete(sport: nil))
+                row("Gear", symbol: "shoe", route: .gear)
+            }
             Section {
                 row("Journal", symbol: "book", route: .journal)
             }
@@ -134,5 +138,6 @@ struct MoreScreen: View {
             }
         }
         .listRowBackground(c.surface1)
+        .accessibilityIdentifier("more-\(title.lowercased())")
     }
 }

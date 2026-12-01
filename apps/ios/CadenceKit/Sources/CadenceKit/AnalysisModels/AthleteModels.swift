@@ -233,9 +233,12 @@ public struct AthleteSportModel: Hashable, Sendable {
     public var tiles: [AthleteTile]
     /// up to the last 26 weeks of this sport (at least 8)
     public var volume: [SportWeekBar]
-    /// "Distance per week" / "Hours per week"
+    /// "Distance per week (km). Tap a week to review it."
     public var volumeCaption: String
-    public var volumeTicks: [Double]
+    public var volumeTicks: [ChartTick]
+    public var volumeDomain: ClosedRange<Double>
+    /// the weeks that carry an x-axis label (about four)
+    public var labelledWeeks: [IsoWeek]
 
     public init(sport: Sport, weeks: [WeekSummary], today: LocalDate, units: UnitSystem) {
         self.sport = sport
@@ -272,9 +275,27 @@ public struct AthleteSportModel: Hashable, Sendable {
             return SportWeekBar(isoWeek: w.isoWeek, label: Format.dayMonth(w.startDate), value: v, valueText: text,
                              isCurrent: w.startDate <= today && today <= w.endDate)
         }
-        volumeCaption = hasDist ? "\(u.unit) per week" : "Hours per week"
-        let hi = volume.map(\.value).max() ?? 0
-        volumeTicks = ChartMath.niceTicks(lo: 0, hi: max(hi, 1), maxCount: 3)
+        volumeCaption = hasDist ? "Distance per week (\(u.unit)). Tap a week to review it." : "Hours per week. Tap a week to review it."
+        let hi = max(volume.map(\.value).max() ?? 0, 1)
+        volumeDomain = 0...(hi * 1.1)
+        volumeTicks = ChartMath.niceTicks(lo: 0, hi: hi, maxCount: 3).map {
+            ChartTick(value: $0, label: hasDist ? Format.number($0) : Format.number($0, decimals: 1, trim: true) + "h")
+        }
+        let stride = max(1, Int((Double(volume.count) / 4).rounded(.up)))
+        var labelled: [IsoWeek] = []
+        var i = volume.count - 1
+        while i >= 0 { labelled.append(volume[i].isoWeek); i -= stride }
+        labelledWeeks = labelled.reversed()
+    }
+
+    public func bar(_ week: IsoWeek?) -> SportWeekBar? { volume.first { $0.isoWeek == week } }
+
+    /// The in-chart label of a selected week: "36 km" and "Week of 16 Nov" / "This week".
+    public func scrubLabel(week: IsoWeek?) -> ChartScrubLabel? {
+        guard let i = volume.firstIndex(where: { $0.isoWeek == week }) else { return nil }
+        let b = volume[i]
+        return ChartScrubLabel(x: Double(i), items: [ChartScrubLabel.Item(value: b.valueText)],
+                               position: b.isCurrent ? "This week" : "Week of \(b.label)", plotY: b.value)
     }
 
     static func distance(_ m: Double, sport: Sport, units: UnitSystem) -> String {

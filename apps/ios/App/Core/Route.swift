@@ -16,6 +16,10 @@ enum Route: Hashable {
     case settings
     case devices
     case garmin
+    /// the athlete's own space; `sport` nil = All
+    case athlete(sport: Sport?)
+    /// Settings → Gear
+    case gear
 
     /// The id a zoom transition (iOS 18) morphs from: the tapped row carries `.zoomSource(route)`.
     var zoomID: String {
@@ -32,6 +36,8 @@ enum Route: Hashable {
         case .settings: return "settings"
         case .devices: return "devices"
         case .garmin: return "garmin"
+        case .athlete(let s): return "athlete-" + (s?.rawValue ?? "all")
+        case .gear: return "gear"
         }
     }
 
@@ -52,6 +58,7 @@ enum Route: Hashable {
         case .week(let w): self = .week(w)
         case .calendar(let d?): self = .day(d)
         case .newWorkout(let d?): self = .newWorkout(date: d)
+        case .athlete(let s): self = .athlete(sport: s)
         default: return nil
         }
     }
@@ -74,6 +81,8 @@ func routeDestination(_ route: Route) -> some View {
     case .settings: SettingsScreen()
     case .devices: DevicesScreen()
     case .garmin: GarminScreen()
+    case .athlete(let sport): AthleteScreen(sport: sport)
+    case .gear: GearScreen()
     }
 }
 
