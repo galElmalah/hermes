@@ -40,13 +40,48 @@ public struct ProfileBar: Hashable, Sendable, Identifiable {
     public var height: Double
     /// zone ramp 1…7
     public var rampIndex: Int
+    /// index into `StepProfile.segments` (a ramp's staircase bars share one segment)
+    public var segment: Int = 0
+}
+
+/// One step of the expanded workout (every repeat iteration is its own segment): what a tap on the
+/// profile shows, like the web's hover details.
+public struct ProfileSegment: Hashable, Sendable, Identifiable {
+    public var id: Int
+    /// fractions of the chart
+    public var start: Double
+    public var width: Double
+    /// "Warm-up", "Interval", a custom label
+    public var title: String
+    /// "Rep 2 of 4" inside a repeat
+    public var repText: String?
+    /// "8m", "400 m"
+    public var amountText: String
+    /// "95–105% FTP", "Z2"
+    public var targetText: String?
+    /// "12:00–20:00" (estimated clock time into the session)
+    public var timeText: String
+    public var rampIndex: Int
+
+    /// "Interval · Rep 2 of 4"
+    public var heading: String { [title, repText].compactMap { $0 }.joined(separator: Format.dot) }
+    /// "8m · 95–105% FTP"
+    public var detail: String { [amountText, targetText].compactMap { $0 }.joined(separator: Format.dot) }
 }
 
 public struct StepProfile: Hashable, Sendable {
     public var bars: [ProfileBar]
     /// estimated seconds the profile spans
     public var totalSec: Double
+    public var segments: [ProfileSegment] = []
     public var isEmpty: Bool { bars.isEmpty }
+
+    /// The segment under `x` (a fraction 0…1 of the chart width), clamped to the ends.
+    public func segment(at x: Double) -> ProfileSegment? {
+        guard !segments.isEmpty else { return nil }
+        let x = min(max(x, 0), 1)
+        return segments.first { x >= $0.start && x < $0.start + $0.width } ?? (x <= 0.5 ? segments.first : segments.last)
+    }
 }
 
 public struct WorkoutScreenModel: Hashable, Sendable {
@@ -109,7 +144,7 @@ public struct WorkoutScreenModel: Hashable, Sendable {
             description: w.description.flatMap { $0.isEmpty ? nil : $0 },
             preNote: w.preNote ?? "",
             steps: stepRows(structure, sport: w.sport, units: units),
-            profile: profile(structure, sport: w.sport),
+            profile: profile(structure, sport: w.sport, units: units),
             garminText: w.garmin.statusText(now: now),
             sendTitle: w.garmin.sendButtonTitle,
             canSendToWatch: card.canSendToWatch,
@@ -308,42 +343,53 @@ public struct WorkoutScreenModel: Hashable, Sendable {
     }
 
     /// Bars for the profile chart. Repeats are expanded; ramps become a staircase of six bars.
-    public static func profile(_ nodes: [StructureNode], sport: Sport) -> StepProfile {
+    public static func profile(_ nodes: [StructureNode], sport: Sport, units: UnitSystem = .metric) -> StepProfile {
         guard sport != .strength else { return StepProfile(bars: [], totalSec: 0) }
-        var blocks: [(sec: Double, from: Double, to: Double)] = []
-        func walk(_ list: [StructureNode]) {
+        struct Block { var sec: Double; var from: Double; var to: Double; var node: StructureNode; var rep: (n: Int, of: Int)? }
+        var blocks: [Block] = []
+        func walk(_ list: [StructureNode], rep: (n: Int, of: Int)?) {
             for n in list {
                 if n.kind == .repeat {
-                    for _ in 0..<max(1, n.count ?? 1) { walk(n.steps ?? []) }
+                    let count = max(1, n.count ?? 1)
+                    for i in 0..<count { walk(n.steps ?? [], rep: count > 1 ? (i + 1, count) : rep) }
                 } else {
                     let sec = stepSeconds(n, sport: sport)
                     guard sec > 0 else { continue }
                     if let t = n.target, t.type == .ramp {
-                        blocks.append((sec, (t.from ?? 0) / 100, (t.to ?? 0) / 100))
+                        blocks.append(Block(sec: sec, from: (t.from ?? 0) / 100, to: (t.to ?? 0) / 100, node: n, rep: rep))
                     } else {
                         let f = intensityFraction(n.target, role: n.role, sport: sport)
-                        blocks.append((sec, f, f))
+                        blocks.append(Block(sec: sec, from: f, to: f, node: n, rep: rep))
                     }
                 }
             }
         }
-        walk(nodes)
+        walk(nodes, rep: nil)
         let total = blocks.reduce(0.0) { $0 + $1.sec }
         guard total > 0 else { return StepProfile(bars: [], totalSec: 0) }
         let top = 1.3
         func height(_ f: Double) -> Double { min(1, max(0.08, f / top)) }
         var bars: [ProfileBar] = []
+        var segments: [ProfileSegment] = []
         var t = 0.0
         for b in blocks {
+            let row = stepRow(b.node, sport: sport, units: units, depth: 0)
+            segments.append(ProfileSegment(
+                id: segments.count, start: t / total, width: b.sec / total,
+                title: row.title, repText: b.rep.map { "Rep \($0.n) of \($0.of)" },
+                amountText: row.amountText, targetText: row.targetText,
+                timeText: Format.duration(t, style: .hms) + Format.enDash + Format.duration(t + b.sec, style: .hms),
+                rampIndex: zoneIndex(max(b.from, b.to))))
             let pieces = b.from == b.to ? 1 : 6
             let w = b.sec / Double(pieces)
             for k in 0..<pieces {
                 let f = pieces == 1 ? b.from : b.from + (b.to - b.from) * (Double(k) + 0.5) / Double(pieces)
-                bars.append(ProfileBar(id: bars.count, start: t / total, width: w / total, height: height(f), rampIndex: zoneIndex(f)))
+                bars.append(ProfileBar(id: bars.count, start: t / total, width: w / total, height: height(f),
+                                       rampIndex: zoneIndex(f), segment: segments.count - 1))
                 t += w
             }
         }
-        return StepProfile(bars: bars, totalSec: total)
+        return StepProfile(bars: bars, totalSec: total, segments: segments)
     }
 
     // MARK: Labels

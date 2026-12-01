@@ -87,6 +87,8 @@ struct TodayScreen: View {
                 OfflineNotice(storedAt: remote.storedAt)
                     .padding(.top, Theme.Space.xxs)
             }
+            TimeZoneNotice()
+                .padding(.top, Theme.Space.xs)
         }
 
         sessions(m, c)

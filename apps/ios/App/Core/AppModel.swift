@@ -270,6 +270,24 @@ final class AppModel {
     }
 
     /// Applies settings fetched or patched elsewhere (appearance + the widgets' shared preferences).
+    /// Sets the account's time zone to this iPhone's (optimistic; rolls back on failure).
+    func useDeviceTimeZone() {
+        guard var local = settings, let client else { return }
+        let before = local
+        let tz = TimeZone.current.identifier
+        local.timezone = tz
+        withAnimation(Theme.Motion.smooth) { apply(local) }
+        Task {
+            do {
+                apply(try await client.patchSettings(SettingsPatch(timezone: tz)))
+                await didWrite()
+            } catch {
+                withAnimation(Theme.Motion.smooth) { apply(before) }
+                showError(error, doing: "change the time zone")
+            }
+        }
+    }
+
     func apply(_ s: AthleteSettings) {
         settings = s
         preferences.apply(s)

@@ -420,7 +420,8 @@ struct StepRowView: View {
 }
 
 /// Step profile: one bar per step (ramps as a staircase), height = intensity, colour = zone.
-/// Grows in on appear (skipped with Reduce Motion).
+/// Tap a segment (or slide sideways across the chart) to see its details: the phone's version of
+/// the web's hover. Grows in on appear (skipped with Reduce Motion).
 @MainActor
 struct StepProfileChart: View {
     let profile: StepProfile
@@ -428,26 +429,19 @@ struct StepProfileChart: View {
     @Environment(\.hermesAccent) private var accent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var grown = false
+    @State private var selected: Int?
 
     var body: some View {
         let c = Theme.colors(accent)
+        let current = selected.flatMap { i in profile.segments.indices.contains(i) ? profile.segments[i] : nil }
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            SegmentReadout(segment: current, count: profile.segments.count) { selected = nil }
             GeometryReader { geo in
-                ZStack(alignment: .bottomLeading) {
-                    Rectangle()
-                        .fill(c.line1)
-                        .frame(height: 1)
-                    ForEach(profile.bars) { bar in
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(DataColor.zone(bar.rampIndex))
-                            .frame(width: max(1, geo.size.width * bar.width - 1),
-                                   height: max(2, geo.size.height * bar.height * (grown ? 1 : 0.05)))
-                            .offset(x: geo.size.width * bar.start)
-                    }
-                }
-                .frame(width: geo.size.width, height: geo.size.height, alignment: .bottomLeading)
+                bars(size: geo.size, current: current, c: c)
             }
             .frame(height: height)
+            .sensoryFeedback(.selection, trigger: selected)
+            .animation(Theme.Motion.fast, value: selected)
             HStack {
                 Text("0:00")
                 Spacer()
@@ -461,5 +455,112 @@ struct StepProfileChart: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Step profile, about \(Format.duration(profile.totalSec, style: .short))")
+        .accessibilityValue(current.map { "\($0.heading), \($0.detail), \($0.timeText)" } ?? "No segment selected")
+        .accessibilityHint("Swipe up or down to step through the segments")
+        .accessibilityAdjustableAction { dir in
+            guard !profile.segments.isEmpty else { return }
+            let last = profile.segments.count - 1
+            switch dir {
+            case .increment: selected = min(last, (selected ?? -1) + 1)
+            case .decrement: selected = max(0, (selected ?? 1) - 1)
+            @unknown default: break
+            }
+        }
+        .accessibilityIdentifier("step-profile")
+    }
+    private func bars(size: CGSize, current: ProfileSegment?, c: ThemeColors) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            Rectangle()
+                .fill(c.line1)
+                .frame(height: 1)
+            ForEach(profile.bars) { bar in
+                bar_(bar, size: size)
+            }
+            if let seg = current {
+                // the selected segment's span, edge to edge
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .stroke(c.fg1, lineWidth: 1.5)
+                    .frame(width: max(3, size.width * seg.width - 1), height: size.height)
+                    .offset(x: size.width * seg.start)
+                    .allowsHitTesting(false)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .bottomLeading)
+        .contentShape(Rectangle())
+        // tap selects (tap the same segment again to clear); a sideways slide moves through the
+        // segments; a vertical swipe still scrolls the page
+        .onTapGesture { p in
+            let id = profile.segment(at: p.x / max(1, size.width))?.id
+            selected = id == selected ? nil : id
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 10)
+                .onChanged { g in
+                    guard abs(g.translation.width) > abs(g.translation.height) else { return }
+                    selected = profile.segment(at: g.location.x / max(1, size.width))?.id
+                }
+        )
+    }
+
+    private func bar_(_ bar: ProfileBar, size: CGSize) -> some View {
+        let w: CGFloat = max(1, size.width * bar.width - 1)
+        let h: CGFloat = max(2, size.height * bar.height * (grown ? 1 : 0.05))
+        let dimmed = selected != nil && selected != bar.segment
+        return RoundedRectangle(cornerRadius: 2, style: .continuous)
+            .fill(DataColor.zone(bar.rampIndex))
+            .opacity(dimmed ? 0.35 : 1)
+            .frame(width: w, height: h)
+            .offset(x: size.width * bar.start)
+    }
+}
+
+/// The line above the step profile: a hint until a segment is picked, then its details.
+private struct SegmentReadout: View {
+    let segment: ProfileSegment?
+    let count: Int
+    let onClear: () -> Void
+    @Environment(\.hermesAccent) private var accent
+
+    var body: some View {
+        let c = Theme.colors(accent)
+        HStack(alignment: .center, spacing: Theme.Space.s) {
+            if let seg = segment {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(DataColor.zone(seg.rampIndex))
+                    .frame(width: 4, height: 30)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(seg.heading)
+                        .font(Theme.Typography.bodySmall.weight(.semibold))
+                        .foregroundStyle(c.fg1)
+                    Text(seg.detail + Format.dot + seg.timeText)
+                        .font(Theme.Typography.caption.monospacedDigit())
+                        .foregroundStyle(c.fg2)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Text("\(seg.id + 1)/\(count)")
+                    .font(Theme.Typography.caption.monospacedDigit())
+                    .foregroundStyle(c.fg3)
+                Button(action: onClear) {
+                    Image(systemName: "xmark")
+                        .font(.caption.weight(.semibold))
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(c.fg3)
+                .accessibilityLabel("Clear selection")
+                .accessibilityIdentifier("step-profile-clear")
+            } else {
+                Text("Tap a segment for its details.")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(c.fg3)
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(minHeight: 32)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("step-profile-readout")
     }
 }

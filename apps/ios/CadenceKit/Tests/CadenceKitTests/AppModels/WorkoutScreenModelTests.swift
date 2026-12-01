@@ -115,4 +115,37 @@ final class WorkoutScreenModelTests: XCTestCase {
         XCTAssertNil(w.garmin.statusText(now: now))
         XCTAssertEqual(w.garmin.sendButtonTitle, "Send to watch")
     }
+
+    // MARK: Profile segments (tap for details)
+
+    func testProfileSegmentsCarryStepDetails() {
+        let nodes: [StructureNode] = [
+            .step(id: "wu", role: .warmup, measure: .time(600)),
+            .repeatBlock(id: "r", count: 3, steps: [
+                .step(id: "on", role: .active, measure: .time(240), target: Target(type: .powerPct, low: 105, high: 110)),
+                .step(id: "off", role: .recovery, measure: .time(120)),
+            ]),
+            .step(id: "ramp", role: .cooldown, measure: .time(300), target: Target(type: .ramp, basis: "power_pct", from: 70, to: 50)),
+        ]
+        let p = WorkoutScreenModel.profile(nodes, sport: .bike, units: .metric)
+        XCTAssertEqual(p.segments.count, 1 + 6 + 1, "every repeat iteration is a segment")
+        XCTAssertEqual(p.bars.count, 1 + 6 + 6, "the ramp is drawn as six bars")
+        XCTAssertEqual(Set(p.bars.suffix(6).map(\.segment)), [7], "the ramp's bars share one segment")
+
+        let rep2 = p.segments[3]
+        XCTAssertEqual(rep2.repText, "Rep 2 of 3")
+        XCTAssertEqual(rep2.targetText, "105\u{2013}110% FTP")
+        XCTAssertEqual(rep2.timeText, "16:00\u{2013}20:00")
+        XCTAssertTrue(rep2.heading.hasSuffix("Rep 2 of 3"))
+        XCTAssertNil(p.segments[0].repText, "the warm-up is not in a repeat")
+        XCTAssertEqual(p.segments[0].timeText, "0:00\u{2013}10:00")
+
+        // hit testing by x fraction, clamped to the ends
+        XCTAssertEqual(p.segment(at: 0)?.id, 0)
+        XCTAssertEqual(p.segment(at: rep2.start + rep2.width / 2)?.id, 3)
+        XCTAssertEqual(p.segment(at: 1)?.id, 7)
+        XCTAssertEqual(p.segment(at: -3)?.id, 0)
+        XCTAssertEqual(p.segment(at: 7)?.id, 7)
+        XCTAssertNil(StepProfile(bars: [], totalSec: 0).segment(at: 0.5))
+    }
 }

@@ -70,7 +70,13 @@ struct SettingsScreen: View {
             Picker("Week starts on", selection: binding(\.weekStart, s) { SettingsPatch(weekStart: $0) }) {
                 ForEach(WeekStart.knownCases, id: \.self) { w in Text(w.settingsLabel).tag(w) }
             }
-            LabeledContent("Time zone", value: s.timezone)
+            LabeledContent("Time zone", value: TimeZoneCheck.city(s.timezone))
+            if TimeZoneCheck(account: s.timezone, device: TimeZone.current.identifier).isMismatch() {
+                Button(TimeZoneCheck(account: s.timezone, device: TimeZone.current.identifier).actionTitle) {
+                    model.useDeviceTimeZone()
+                }
+                .accessibilityIdentifier("settings-tz-use-device")
+            }
             NavigationLink(value: Route.gear) {
                 Text("Gear")
             }
