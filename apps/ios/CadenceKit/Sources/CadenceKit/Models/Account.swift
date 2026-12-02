@@ -98,11 +98,29 @@ public struct SettingsPatch: Codable, Hashable, Sendable {
     public var accent: Accent?
     public var reducedMotion: Bool?
     public var garminAutoPushDays: Int?
+    public var sex: Sex?
+    public var birthYear: Int?
 
     public init(name: String? = nil, units: UnitSystem? = nil, weekStart: WeekStart? = nil, timezone: String? = nil,
-                theme: ThemePreference? = nil, accent: Accent? = nil, reducedMotion: Bool? = nil, garminAutoPushDays: Int? = nil) {
+                theme: ThemePreference? = nil, accent: Accent? = nil, reducedMotion: Bool? = nil, garminAutoPushDays: Int? = nil,
+                sex: Sex? = nil, birthYear: Int? = nil) {
         self.name = name; self.units = units; self.weekStart = weekStart; self.timezone = timezone; self.theme = theme
         self.accent = accent; self.reducedMotion = reducedMotion; self.garminAutoPushDays = garminAutoPushDays
+        self.sex = sex; self.birthYear = birthYear
+    }
+}
+
+/// `POST /api/thresholds` body: a new dated value (weight, heart rates, FTP …). History keeps the old one.
+public struct ThresholdInput: Codable, Hashable, Sendable {
+    public var kind: ThresholdKind
+    /// a Sport raw value or "all"
+    public var sport: String
+    public var value: Double
+    public var effectiveFrom: LocalDate
+    public var source: ThresholdSource
+
+    public init(kind: ThresholdKind, sport: String = "all", value: Double, effectiveFrom: LocalDate, source: ThresholdSource = .manual) {
+        self.kind = kind; self.sport = sport; self.value = value; self.effectiveFrom = effectiveFrom; self.source = source
     }
 }
 

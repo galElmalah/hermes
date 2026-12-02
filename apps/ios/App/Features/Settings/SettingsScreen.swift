@@ -60,17 +60,20 @@ struct SettingsScreen: View {
                     .focused($nameFocused)
                     .onSubmit { saveName() }
             }
-            if let born = SettingsText.birthYear(s.birthYear) {
-                LabeledContent("Birth year", value: born)
+            NavigationLink(value: Route.editProfile) {
+                LabeledContent("Profile", value: SettingsText.profileSummary(s))
             }
-            LabeledContent("Sex", value: s.sex.settingsLabel)
+            .accessibilityIdentifier("settings-profile")
             Picker("Units", selection: binding(\.units, s) { SettingsPatch(units: $0) }) {
                 ForEach(UnitSystem.knownCases, id: \.self) { u in Text(u.settingsLabel).tag(u) }
             }
             Picker("Week starts on", selection: binding(\.weekStart, s) { SettingsPatch(weekStart: $0) }) {
                 ForEach(WeekStart.knownCases, id: \.self) { w in Text(w.settingsLabel).tag(w) }
             }
-            LabeledContent("Time zone", value: TimeZoneCheck.city(s.timezone))
+            NavigationLink(value: Route.timeZone) {
+                LabeledContent("Time zone", value: TimeZoneCheck.city(s.timezone))
+            }
+            .accessibilityIdentifier("settings-tz")
             if TimeZoneCheck(account: s.timezone, device: TimeZone.current.identifier).isMismatch() {
                 Button(TimeZoneCheck(account: s.timezone, device: TimeZone.current.identifier).actionTitle) {
                     model.useDeviceTimeZone()

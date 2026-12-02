@@ -179,7 +179,7 @@ private struct AthleteHeaderView: View {
                 }
             }
             Spacer(minLength: 0)
-            NavigationLink(value: Route.settings) {
+            NavigationLink(value: Route.editProfile) {
                 Image(systemName: "pencil")
                     .font(.body.weight(.medium))
                     .foregroundStyle(c.fg3)
@@ -199,17 +199,35 @@ private struct SportChips: View {
     @Environment(\.hermesAccent) private var accent
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Theme.Space.xxs) {
-                chip(nil)
-                ForEach(sports, id: \.self) { chip($0) }
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Theme.Space.xxs) {
+                    chip(nil)
+                    ForEach(sports, id: \.self) { chip($0) }
+                }
+                .padding(.horizontal, Theme.Space.gutter)
+                .padding(.vertical, Theme.Space.xs)
             }
-            .padding(.horizontal, Theme.Space.gutter)
-            .padding(.vertical, Theme.Space.xs)
+            // a soft edge on both sides says "there is more" when chips run off screen
+            .mask {
+                HStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: Theme.Space.gutter)
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: Theme.Space.xl)
+                }
+            }
+            // keep the selected sport in view (a deep link to a sport far right, or after a tap near the edge)
+            .onAppear { proxy.scrollTo(key(selection), anchor: .center) }
+            .onChange(of: selection) { _, s in
+                withAnimation(Theme.Motion.smooth) { proxy.scrollTo(key(s), anchor: .center) }
+            }
+            .onChange(of: sports) { _, _ in proxy.scrollTo(key(selection), anchor: .center) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Sports")
     }
+
+    private func key(_ s: Sport?) -> String { s?.rawValue ?? "all" }
 
     private func chip(_ s: Sport?) -> some View {
         let c = Theme.colors(accent)
@@ -217,18 +235,26 @@ private struct SportChips: View {
         return Button { select(s) } label: {
             HStack(spacing: 6) {
                 if let s { SportMark(sport: s, size: 18).opacity(on ? 1 : 0.7) }
-                Text(s?.label ?? "All")
-                    .font(on ? Theme.Typography.bodySmall.weight(.semibold) : Theme.Typography.bodySmall)
+                // sized by the semibold label so a chip keeps its width when selected (no sideways jump)
+                ZStack {
+                    Text(s?.label ?? "All").font(Theme.Typography.bodySmall.weight(.semibold)).hidden()
+                    Text(s?.label ?? "All")
+                        .font(on ? Theme.Typography.bodySmall.weight(.semibold) : Theme.Typography.bodySmall)
+                }
             }
             .foregroundStyle(on ? c.fg1 : c.fg3)
             .padding(.horizontal, Theme.Space.s)
             .frame(minHeight: 36)
-            .background(on ? c.surface2 : Color.clear, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+            .background {
+                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                    .fill(on ? c.surface2 : Color.clear)
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .id(key(s))
         .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("athlete-tab-\(s?.rawValue ?? "all")")
+        .accessibilityIdentifier("athlete-tab-\(key(s))")
     }
 }
 

@@ -61,6 +61,14 @@ public enum SettingsText {
     /// "Born 1987" / nil
     public static func birthYear(_ y: Int?) -> String? { y.map { "Born \($0)" } }
 
+    /// The Settings → Profile row: "Male · born 1987" / "Weight, birth year".
+    public static func profileSummary(_ s: AthleteSettings) -> String {
+        var parts: [String] = []
+        if s.sex == .male || s.sex == .female { parts.append(s.sex.settingsLabel) }
+        if let y = s.birthYear { parts.append("born \(y)") }
+        return parts.isEmpty ? "Weight, birth year" : parts.joined(separator: Format.dot)
+    }
+
     /// "hermes.example.com" (host[:port]) for the server row.
     public static func serverHost(_ url: URL) -> String {
         guard let host = url.host else { return url.absoluteString }

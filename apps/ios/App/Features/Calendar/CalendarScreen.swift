@@ -57,7 +57,8 @@ struct CalendarScreen: View {
         .screenBackground()
         .refreshable { await load() }
         .navigationTitle("Calendar")
-        .navigationBarTitleDisplayMode(.inline)
+        // large like the other tabs, so switching tabs does not move the title
+        .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 NavigationLink(value: Route.newWorkout(date: selected)) {
@@ -332,13 +333,13 @@ private struct DayCellView: View {
                     }
                 }
                 .frame(height: 8)
-                if cell.hasEvent {
-                    Image(systemName: "flag.fill")
-                        .font(.system(size: 8))
-                        .foregroundStyle(c.fg3)
-                } else if !compact {
-                    Color.clear.frame(height: 8)
-                }
+                // the flag row is always there, so a race day's number lines up with its row
+                Image(systemName: "flag.fill")
+                    .font(.system(size: 8))
+                    .foregroundStyle(c.fg3)
+                    .frame(height: 8)
+                    .opacity(cell.hasEvent ? 1 : 0)
+                    .accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, minHeight: compact ? 50 : 72)
             .background {

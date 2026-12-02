@@ -54,6 +54,9 @@ extension Endpoints {
 
     /// The thresholds effective today, resolved per sport.
     public static func currentThresholds() -> Endpoint<CurrentThresholds> { .get("/api/thresholds/current") }
+
+    /// `POST /api/thresholds` → the saved threshold (201). The server checks the value range per kind.
+    public static func createThreshold(_ input: ThresholdInput) -> Endpoint<Threshold> { .send(.post, "/api/thresholds", json: input) }
 }
 
 extension APIClient {
@@ -78,4 +81,5 @@ extension APIClient {
     }
 
     public func currentThresholds() async throws -> CurrentThresholds { try await send(Endpoints.currentThresholds()) }
+    public func createThreshold(_ input: ThresholdInput) async throws -> Threshold { try await send(Endpoints.createThreshold(input)) }
 }
