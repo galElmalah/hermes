@@ -78,6 +78,7 @@ struct TrendsScreen: View {
         if let consistency = store.consistency.value {
             ConsistencySection(model: ConsistencyModel(trend: consistency, weeks: max(range.weeks, 26), weekStart: model.weekStart))
         }
+        WeightCard()
         PeaksSection()
     }
 

@@ -307,6 +307,7 @@ private struct AthleteOverview: View {
                     TileGrid(tiles: vm.fitness, columns: 3)
                 }
             }
+            WeightCard()
             GearInUseSection(sport: nil, store: store)
             ThresholdsSection(sport: nil, thresholds: store.thresholds)
         }

@@ -26,6 +26,8 @@ enum Route: Hashable {
     case editProfile
     /// Settings → Time zone
     case timeZone
+    /// body weight: trend, log, goal, readings
+    case weight
 
     /// The id a zoom transition (iOS 18) morphs from: the tapped row carries `.zoomSource(route)`.
     var zoomID: String {
@@ -47,6 +49,7 @@ enum Route: Hashable {
         case .gear: return "gear"
         case .editProfile: return "edit-profile"
         case .timeZone: return "time-zone"
+        case .weight: return "weight"
         }
     }
 
@@ -95,6 +98,7 @@ func routeDestination(_ route: Route) -> some View {
     case .gear: GearScreen()
     case .editProfile: ProfileEditScreen()
     case .timeZone: TimeZoneScreen()
+    case .weight: WeightScreen()
     }
 }
 

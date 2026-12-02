@@ -58,6 +58,11 @@ struct ProfileEditScreen: View {
                 } else {
                     ForEach(ProfileField.allCases) { f in fieldRow(f, units: units, c) }
                 }
+                NavigationLink(value: Route.weight) {
+                    Label("Weight trend, log and goal", systemImage: "chart.line.downtrend.xyaxis")
+                        .foregroundStyle(c.fg1)
+                }
+                .accessibilityIdentifier("profile-weight-trend")
             } header: {
                 Text("Body")
             } footer: {
@@ -140,7 +145,16 @@ struct ProfileEditScreen: View {
         Task {
             defer { saving = nil }
             do {
-                _ = try await client.createThreshold(ThresholdInput(kind: f.kind, value: value, effectiveFrom: date))
+                if f == .weight {
+                    // a reading in the weight log (the trend and history); the server moves the dated
+                    // threshold only on a ≥ 0.5 kg change, so keep it exact here like the web Profile does
+                    let logged = try await client.logWeight(date: date, kg: (value * 100).rounded() / 100)
+                    if !logged.thresholdUpdated {
+                        _ = try await client.createThreshold(ThresholdInput(kind: f.kind, value: value, effectiveFrom: date))
+                    }
+                } else {
+                    _ = try await client.createThreshold(ThresholdInput(kind: f.kind, value: value, effectiveFrom: date))
+                }
                 model.showToast("\(f.title) saved from \(Format.dateMedium(date))")
                 await load()
                 await model.didWrite()
