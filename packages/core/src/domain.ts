@@ -1075,6 +1075,7 @@ export const WeekSummary = z.object({
   /** Done so far + still-planned remainder (current/future weeks). */
   projectedSec: z.number(),
   projectedLoad: z.number(),
+  projectedDistanceM: z.number().optional(),
   targetHours: z.number().optional(),
   targetLoad: z.number().optional(),
   bySport: z.array(SportTotals),
@@ -1093,6 +1094,10 @@ export const WeekSummary = z.object({
   wowSec: z.number().nullable(),
   wowLoad: z.number().nullable(),
   wowDistanceM: z.number().nullable(),
+  /** Week-over-week change of projected (done + still planned) volume, as a fraction; null without a previous week. */
+  rampSec: z.number().nullable().optional(),
+  rampLoad: z.number().nullable().optional(),
+  rampDistanceM: z.number().nullable().optional(),
   isProjected: z.boolean(), // week ends in the future
   hasNote: z.boolean(),
   phaseId: z.string().optional(),
@@ -1111,6 +1116,8 @@ export const CalendarResponse = z.object({
   phases: z.array(Phase),
   markers: z.array(DayMarker),
   dayNotes: z.array(DayNote),
+  /** Notes for the weeks in range (week opening / review, Markdown). */
+  weekNotes: z.array(WeekNote).optional(),
   wellness: z.array(WellnessDay),
   weeks: z.array(WeekSummary),
 });

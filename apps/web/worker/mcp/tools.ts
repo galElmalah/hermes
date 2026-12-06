@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   DAY_MARKER_TYPES,
   INTENSITY_CLASSES,
+  PHASE_TYPES,
   SKIP_REASONS,
   SPORTS,
   STREAM_CHANNELS,
@@ -20,6 +21,8 @@ import {
   type DayNote,
   type Event,
   type FitnessDay,
+  type Phase,
+  type WeekNote,
   type PlannedWorkout,
   type PlannedWorkoutDetail,
   type Settings,
@@ -32,7 +35,7 @@ import {
   type WeightSummary,
   type WellnessDay,
 } from '@cadence/core/domain';
-import { addDays, diffDays } from '@cadence/core/time';
+import { addDays, diffDays, isoWeekOf, isoWeekStart, weekStart as weekStartOf } from '@cadence/core/time';
 import type { ApiClient } from './api';
 import { executionAnalysis } from './execution';
 import {
@@ -279,7 +282,7 @@ export const TOOLS: ToolDef[] = [
     name: 'get_calendar',
     title: 'Calendar',
     description:
-      'Planned workouts, completed activities, events, phases, day markers (sick/travel/rest…), day notes and per-week summaries (weeks follow the athlete’s week start — Monday or Sunday, see get_athlete_context profile.weekStart) for a date range (max 92 days). Only days with something on them are listed. Workouts carry `compliance` (actualVsPlannedPct of load/duration/distance and a state: on_target 80–120 %, partial_short, partial_long, off_short, off_long, missed, excused, planned). Use get_workout / get_activity for details.',
+      'Planned workouts, completed activities, events, phases (training periods), day markers (sick/travel/rest…), day notes, week notes and per-week summaries (with the ramp vs the previous week) (weeks follow the athlete’s week start — Monday or Sunday, see get_athlete_context profile.weekStart) for a date range (max 92 days). Only days with something on them are listed. Workouts carry `compliance` (actualVsPlannedPct of load/duration/distance and a state: on_target 80–120 %, partial_short, partial_long, off_short, off_long, missed, excused, planned). Use get_workout / get_activity for details.',
     input: z.object({ from: date('First day'), to: date('Last day (inclusive)') }),
     annotations: READ,
     run: async ({ from, to }, { api }) => {
@@ -307,8 +310,18 @@ export const TOOLS: ToolDef[] = [
         today: cal.today,
         days: list,
         events: cal.events.filter((e) => inRange(e.date)).map(eventOut),
-        phases: cal.phases.map((p) => clean({ ...p })),
-        weeks: cal.weeks.filter((w) => w.endDate >= from && w.startDate <= to).map(weekSummary),
+        phases: cal.phases.map((p) => clean({ ...p, weeks: Math.round((diffDays(p.startDate, p.endDate) + 1) / 7) })),
+        weeks: cal.weeks
+          .filter((w) => w.endDate >= from && w.startDate <= to)
+          .map((w) => {
+            const p = w.phaseId ? cal.phases.find((x) => x.id === w.phaseId) : undefined;
+            const note = cal.weekNotes?.find((n) => n.isoWeek === w.isoWeek);
+            return clean({
+              ...weekSummary(w),
+              phase: p ? `${p.label} (${p.type}) · week ${Math.floor(diffDays(p.startDate, w.startDate) / 7) + 1} of ${Math.round((diffDays(p.startDate, p.endDate) + 1) / 7)}` : undefined,
+              note: note?.body,
+            });
+          }),
       };
     },
   }),
@@ -868,6 +881,87 @@ export const TOOLS: ToolDef[] = [
     run: async ({ date, body }, { api }) => {
       const r = await api.send<DayNote | null>('PUT', `/day-notes/${date}`, { body });
       return r ? { date: r.date, note: r.body, updatedAt: r.updatedAt } : { date, note: null, deleted: true };
+    },
+  }),
+
+  tool({
+    name: 'set_week_note',
+    title: 'Set week note',
+    description:
+      'Write (replace) the note for a training week — the week opening (focus, plan rationale, what changes vs last week and why) or its review. Markdown (headings, lists, tables, bold) is rendered in the calendar on web and iPhone. Give any date in the week (weeks follow the athlete’s week start). Optional targetHours / targetLoad set that week’s targets. An empty body clears the text.',
+    input: z.object({
+      date: date('Any day in the week'),
+      body: z.string().max(50_000).describe('Note text (Markdown); "" clears it'),
+      targetHours: z.number().positive().max(80).nullable().optional().describe('Planned hours target; null clears'),
+      targetLoad: z.number().positive().max(5000).nullable().optional().describe('Planned load target; null clears'),
+    }),
+    annotations: WRITE({ destructiveHint: true, idempotentHint: true }),
+    run: async ({ date: d, body, targetHours, targetLoad }, { api }) => {
+      const ws = (await api.get<Settings>('/settings')).weekStart;
+      const isoWeek = isoWeekOf(d, ws);
+      const r = await api.send<WeekNote>('PUT', `/week-notes/${isoWeek}`, clean({ body, targetHours, targetLoad }));
+      return clean({ isoWeek, startDate: isoWeekStart(isoWeek, ws), note: r.body || null, targetHours: r.targetHours, targetLoad: r.targetLoad, updatedAt: r.updatedAt });
+    },
+  }),
+  tool({
+    name: 'create_phase',
+    title: 'Create phase (training period)',
+    description:
+      'Mark a run of whole weeks as a training period: type base | build | peak | taper | race | recovery | transition, with a label (e.g. "Block 1 · 5k build"). The calendar shows each week with its period and "week n of N", so a cycle reads at a glance. For a classic 4-week cycle create a 3-week build and a 1-week recovery phase. Dates are snapped to whole weeks (athlete’s week start). Phases must not overlap.',
+    input: z.object({
+      type: z.enum(PHASE_TYPES),
+      label: z.string().min(1).max(120),
+      startDate: date('Any day in the first week'),
+      weeks: z.number().int().min(1).max(52).describe('Length in weeks'),
+      weeklyLoadTarget: z.number().positive().max(5000).optional().describe('Planned weekly load target'),
+    }),
+    annotations: WRITE(),
+    run: async ({ startDate, weeks, ...rest }, { api }) => {
+      const ws = (await api.get<Settings>('/settings')).weekStart;
+      const start = weekStartOf(startDate, ws);
+      const end = addDays(start, weeks * 7 - 1);
+      const existing = await api.get<Phase[]>('/phases', { from: start, to: end });
+      const clash = existing.find((p) => p.startDate <= end && p.endDate >= start);
+      if (clash) throw new ToolError(`Overlaps phase "${clash.label}" (${clash.startDate} – ${clash.endDate}); update or delete it first`);
+      return { created: await api.send<Phase>('POST', '/phases', clean({ ...rest, startDate: start, endDate: end })) };
+    },
+  }),
+  tool({
+    name: 'update_phase',
+    title: 'Update phase',
+    description: 'Change a training period: type, label, weekly load target, or its span (startDate snaps to the week start; weeks = new length).',
+    input: z.object({
+      id: id('Phase id'),
+      type: z.enum(PHASE_TYPES).optional(),
+      label: z.string().min(1).max(120).optional(),
+      startDate: date('Any day in the new first week').optional(),
+      weeks: z.number().int().min(1).max(52).optional(),
+      weeklyLoadTarget: z.number().positive().max(5000).nullable().optional(),
+    }),
+    annotations: WRITE({ destructiveHint: true, idempotentHint: true }),
+    run: async ({ id, startDate, weeks, ...patch }, { api }) => {
+      const cur = await api.get<Phase>(`/phases/${encodeURIComponent(id)}`);
+      const body: Record<string, unknown> = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+      if (startDate !== undefined || weeks !== undefined) {
+        const ws = (await api.get<Settings>('/settings')).weekStart;
+        const start = startDate ? weekStartOf(startDate, ws) : cur.startDate;
+        const n = weeks ?? Math.round((diffDays(cur.startDate, cur.endDate) + 1) / 7);
+        body.startDate = start;
+        body.endDate = addDays(start, n * 7 - 1);
+      }
+      if (!Object.keys(body).length) throw new ToolError('Nothing to change: pass at least one field');
+      return { updated: await api.send<Phase>('PATCH', `/phases/${encodeURIComponent(id)}`, body) };
+    },
+  }),
+  tool({
+    name: 'delete_phase',
+    title: 'Delete phase',
+    description: 'Remove a training period (its workouts stay).',
+    input: z.object({ id: id('Phase id') }),
+    annotations: WRITE({ destructiveHint: true, idempotentHint: true }),
+    run: async ({ id }, { api }) => {
+      await api.send('DELETE', `/phases/${encodeURIComponent(id)}`);
+      return { deleted: id };
     },
   }),
 

@@ -138,6 +138,8 @@ export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
   };
 
   const out: WeekSummary[] = [];
+  /** the previous week's projected totals (done + still planned), for the ramp */
+  let prevProjected: { sec: number; load: number; dist: number } | null = null;
   for (const isoWeek of eachWeek(from, to, ws)) {
     const start = isoWeekStart(isoWeek, ws);
     const end = addDays(start, 6);
@@ -153,6 +155,7 @@ export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
     let plannedDistanceM = 0;
     let remainSec = 0;
     let remainLoad = 0;
+    let remainDist = 0;
     let keyPlanned = 0;
     let keyDone = 0;
     let compSum = 0;
@@ -177,6 +180,7 @@ export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
       if (!paired && w.status === 'planned' && w.date >= today) {
         remainSec += sec;
         remainLoad += load;
+        remainDist += dist;
       }
       if (w.date < today && w.status !== 'skipped') {
         compSum += complianceRatio(w, paired);
@@ -226,6 +230,7 @@ export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
       elevationGainM,
       projectedSec: doneSec + remainSec,
       projectedLoad: doneLoad + remainLoad,
+      projectedDistanceM: doneDistanceM + remainDist,
       bySport: SPORTS.filter((s) => bySport.has(s)).map((s) => bySport.get(s)!),
       keyPlanned,
       keyDone,
@@ -249,6 +254,13 @@ export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
     if (targetHours !== undefined) summary.targetHours = targetHours;
     if (targetLoad !== undefined) summary.targetLoad = targetLoad;
     if (phase) summary.phaseId = phase.id;
+    // Ramp: this week's projected volume (done + still planned) against last week's, so a planned
+    // week already shows how much it adds. Past weeks compare what was done.
+    const before = prevProjected ?? prev;
+    summary.rampSec = wow(summary.projectedSec, before.sec);
+    summary.rampLoad = wow(summary.projectedLoad, before.load);
+    summary.rampDistanceM = wow(summary.projectedDistanceM ?? 0, before.dist);
+    prevProjected = { sec: summary.projectedSec, load: summary.projectedLoad, dist: summary.projectedDistanceM ?? 0 };
     out.push(summary);
   }
   return out;

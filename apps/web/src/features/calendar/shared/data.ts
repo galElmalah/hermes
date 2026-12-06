@@ -6,7 +6,7 @@
  */
 import { useQueries } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
-import type { CalendarResponse, DayMarker, DayNote, Event, LocalDate, Phase, WeekSummary, WellnessDay, Activity, PlannedWorkout } from '@cadence/core/domain';
+import type { CalendarResponse, DayMarker, DayNote, Event, LocalDate, Phase, WeekNote, WeekSummary, WellnessDay, Activity, PlannedWorkout } from '@cadence/core/domain';
 import { addDays, diffDays, isoWeekOf, weekStart, type WeekStartDay } from '@cadence/core/time';
 import { calendarQuery, dayCards, type CalendarCard } from '@/lib/queries/training';
 
@@ -53,6 +53,8 @@ export interface WeekData {
   days: DayData[];
   summary?: WeekSummary;
   phase?: PhaseInfo;
+  /** the week's note (opening / review, Markdown), when it has text */
+  note?: WeekNote;
   loaded: boolean;
 }
 
@@ -64,6 +66,7 @@ interface Index {
   notes: Map<LocalDate, DayNote>;
   wellness: Map<LocalDate, WellnessDay>;
   weeks: Map<string, WeekSummary>;
+  weekNotes: Map<string, WeekNote>;
   phases: Phase[];
   loadedFrom: Array<[LocalDate, LocalDate]>;
   today: LocalDate | null;
@@ -85,6 +88,7 @@ export function buildIndex(pages: (CalendarResponse | undefined)[]): Index {
   const notes = new Map<LocalDate, DayNote>();
   const wellness = new Map<LocalDate, WellnessDay>();
   const weeks = new Map<string, WeekSummary>();
+  const weekNotes = new Map<string, WeekNote>();
   const loadedFrom: Array<[LocalDate, LocalDate]> = [];
   let today: LocalDate | null = null;
   for (const p of pages) {
@@ -99,6 +103,7 @@ export function buildIndex(pages: (CalendarResponse | undefined)[]): Index {
     for (const n of p.dayNotes) notes.set(n.date, n);
     for (const w of p.wellness) wellness.set(w.date, w);
     for (const s of p.weeks) if (s.startDate >= p.from && s.endDate <= p.to) weeks.set(s.isoWeek, s);
+    for (const n of p.weekNotes ?? []) if (n.body.trim()) weekNotes.set(n.isoWeek, n);
   }
   const workouts = new Map<LocalDate, PlannedWorkout[]>();
   const activities = new Map<LocalDate, Activity[]>();
@@ -121,6 +126,7 @@ export function buildIndex(pages: (CalendarResponse | undefined)[]): Index {
     notes,
     wellness,
     weeks,
+    weekNotes,
     phases: [...phById.values()],
     loadedFrom,
     today,
@@ -173,10 +179,11 @@ export function useCalendarModel(pages: (CalendarResponse | undefined)[], ws: We
       const iso = isoWeekOf(start, ws);
       const summary = index.weeks.get(iso);
       const phase = phaseFor(start);
-      const sig = [...days, summary, phase?.phase, phase?.index];
+      const note = index.weekNotes.get(iso);
+      const sig = [...days, summary, phase?.phase, phase?.index, note];
       const prev = weekCache.current.get(start);
       if (prev && sameRefs(prev.sig, sig)) return prev.data;
-      const data: WeekData = { start, isoWeek: iso, days, summary, phase, loaded: days[0]!.loaded };
+      const data: WeekData = { start, isoWeek: iso, days, summary, phase, note, loaded: days[0]!.loaded };
       weekCache.current.set(start, { sig, data });
       return data;
     };

@@ -145,4 +145,26 @@ final class CalendarScreenModelTests: XCTestCase {
         XCTAssertEqual(SessionCardModel.chip(sport: .strength, done: true, durationSec: 1500, distanceM: nil, units: .metric), "25m")
         XCTAssertNil(SessionCardModel.chip(sport: .run, done: false, durationSec: nil, distanceM: nil, units: .metric))
     }
+
+    func testPhaseWeekAndRamp() throws {
+        let phase = Phase(id: "p", type: .build, label: "Block 1", startDate: "2026-12-06", endDate: "2026-12-26", weeklyLoadTarget: nil)
+        let w2 = try XCTUnwrap(PhaseWeek(phase: phase, weekStart: "2026-12-13"))
+        XCTAssertEqual(w2.text, "Build \u{00B7} week 2 of 3")
+        XCTAssertEqual(w2.short, "2/3")
+        XCTAssertNil(PhaseWeek(phase: phase, weekStart: "2026-12-27"))
+        XCTAssertEqual(CalendarModels.percentChange(0.052), "+5%")
+        XCTAssertEqual(CalendarModels.percentChange(-0.12), "\u{2212}12%")
+        XCTAssertEqual(CalendarModels.percentChange(0.001), "\u{00B1}0%")
+
+        let cal = try Fixtures.decode(CalendarResponse.self, "calendar")
+        var w = cal.weeks[1]
+        w.rampLoad = 0.45; w.rampSec = nil; w.rampDistanceM = 0.1
+        let line = CalendarModels.weekSummary(w, phase: phase, today: cal.today,
+                                              note: WeekNote(isoWeek: w.isoWeek, body: "## Plan\n- easy", updatedAt: "2026-11-01T00:00:00Z"))
+        XCTAssertEqual(line.ramp.map(\.label), ["Load", "Dist"])
+        XCTAssertTrue(line.ramp[0].isSteep)
+        XCTAssertFalse(line.ramp[1].isSteep)
+        XCTAssertEqual(line.note, "## Plan\n- easy")
+        XCTAssertTrue(line.accessibilityLabel.contains("Versus last week: Load +45%, Dist +10%"))
+    }
 }

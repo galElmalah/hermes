@@ -48,6 +48,7 @@ import {
   SportGlyph,
   sportColor,
   Textarea,
+  MarkdownNote,
   WorkoutCard,
   complianceLabel,
   toast,
@@ -622,16 +623,21 @@ function Reflection({ data, mode }: { data: WeekBundle; mode: Mode }) {
         </div>
         <SaveIndicator status={status} />
       </div>
-      <Textarea
-        aria-label="Weekly reflection"
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        minRows={6}
-        maxRows={24}
-        placeholder={mode === 'future' ? 'What is this week for?' : 'What went well? What would you change? One line is enough.'}
-        className="!border-0 !bg-transparent !px-0 text-body-lg"
-      />
-      <p className="text-body-sm text-fg-3">Autosaves. Appears in your journal and on the calendar week.</p>
+      <MarkdownNote value={body} label="Week note">
+        {() => (
+          <Textarea
+            aria-label="Weekly reflection"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            minRows={6}
+            maxRows={24}
+            autoFocus={!!body}
+            placeholder={mode === 'future' ? 'What is this week for?' : 'What went well? What would you change? One line is enough.'}
+            className="!border-0 !bg-transparent !px-0 text-body-lg"
+          />
+        )}
+      </MarkdownNote>
+      <p className="text-body-sm text-fg-3">Autosaves · Markdown. Appears in your journal and on the calendar week.</p>
     </div>
   );
 }

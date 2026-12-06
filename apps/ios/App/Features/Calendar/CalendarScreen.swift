@@ -17,7 +17,15 @@ struct CalendarScreen: View {
     @State private var swipeEdge: Edge = .trailing
     @State private var drops = 0
     @State private var didApplyInitialFocus = false
+    @State private var periodWeek: PeriodTarget?
     @Namespace private var selection
+
+    /// The week a "Set period" sheet is open for.
+    struct PeriodTarget: Identifiable {
+        var id: LocalDate { weekStart }
+        var weekStart: LocalDate
+        var phase: Phase?
+    }
 
     /// The range loaded: the grid of the displayed month (week mode: of the selected day's month).
     private var loadedMonth: MonthID { mode == .month ? month : MonthID(Day(selected) ?? Day(Date())) }
@@ -29,6 +37,7 @@ struct CalendarScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 header(c)
+                if mode == .week { weekCards }
                 VStack(spacing: Theme.Space.xs) {
                     if mode == .month { weekdayRow(c) }
                     calendarBody(c, units: units)
@@ -43,9 +52,7 @@ struct CalendarScreen: View {
                     OfflineNotice(storedAt: remote.storedAt)
                 }
 
-                if let cal = remote.value, let line = CalendarModels.weekSummary(containing: selected, calendar: cal, today: today) {
-                    WeekSummaryCard(line: line)
-                }
+                if mode == .month { weekCards }
 
                 selectedDay(c, units: units)
             }
@@ -70,6 +77,9 @@ struct CalendarScreen: View {
         .task(id: "\(loadedMonth.string)|\(model.dataVersion)|\(model.weekStart.rawValue)") { await load() }
         .onAppear(perform: applyFocus)
         .onChange(of: model.calendarFocus) { _, _ in applyFocus() }
+        .sheet(item: $periodWeek) { t in
+            PeriodSheet(weekStart: t.weekStart, phase: t.phase) { Task { await load() } }
+        }
         .sensoryFeedback(.success, trigger: drops)
         .sensoryFeedback(.selection, trigger: selected)
     }
@@ -116,8 +126,25 @@ struct CalendarScreen: View {
         return Format.weekLabel(d.isoWeek(ws)) + Format.dot + Format.weekRange(from: d.weekStart(ws))
     }
 
+    /// The selected week's summary (period, ramp vs last week) and its note.
+    @ViewBuilder
+    private var weekCards: some View {
+        if let cal = remote.value, let line = CalendarModels.weekSummary(containing: selected, calendar: cal, today: today) {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                WeekSummaryCard(line: line) {
+                    let start = Day(selected)?.weekStart(model.weekStart).string ?? selected
+                    periodWeek = PeriodTarget(weekStart: start, phase: cal.phase(on: start))
+                }
+                if let note = line.note {
+                    WeekNoteCard(isoWeek: line.isoWeek, note: note)
+                }
+            }
+        }
+    }
+
     private func weekdayRow(_ c: ThemeColors) -> some View {
         HStack(spacing: 0) {
+            Color.clear.frame(width: PhaseBand.width + 2)
             ForEach(Array(CalendarModels.weekdayInitials(model.weekStart).enumerated()), id: \.offset) { _, d in
                 Text(d)
                     .font(Theme.Typography.label)
@@ -138,6 +165,7 @@ struct CalendarScreen: View {
             VStack(spacing: 2) {
                 ForEach(grid.weeks) { week in
                     HStack(spacing: 2) {
+                        PhaseBand(phase: week.phase)
                         ForEach(week.cells) { cell in dayCell(cell, compact: true, c) }
                     }
                 }
@@ -179,6 +207,14 @@ struct CalendarScreen: View {
                         .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
                 }
                 ForEach(cards) { card in sessionRow(card) }
+                if let note = remote.value?.dayNote(on: cell.date)?.body, let line = SectionSummary.firstLine(note, limit: 80) {
+                    Label(line, systemImage: "note.text")
+                        .font(Theme.Typography.bodySmall)
+                        .foregroundStyle(c.fg2)
+                        .lineLimit(2)
+                        .padding(.horizontal, Theme.Space.s)
+                        .accessibilityLabel("Day note: \(line)")
+                }
             }
         }
     }
@@ -466,17 +502,17 @@ private struct AgendaDayRow<Content: View>: View {
     }
 }
 
-/// One session in a grid cell: its sport colour as a left edge and a short summary ("40m", "10.3k").
-/// Done = tinted fill; planned = outline; missed = dim and struck; key sessions carry a star.
+/// One session in a grid cell: a sport-colour dot and a short summary ("40m", "10.3k").
+/// Done = soft sport tint; planned = hairline outline; missed = dim and struck; key sessions carry a star.
 private struct SessionChip: View {
     let mark: CalendarMark
     @Environment(\.hermesAccent) private var accent
 
     var body: some View {
         let c = Theme.colors(accent)
-        let color = DataColor.sport(mark.sport)
         let dim = mark.state == .missed || mark.state == .skipped
-        HStack(spacing: 1) {
+        HStack(spacing: 2) {
+            Circle().fill(dim ? c.fg4 : DataColor.sport(mark.sport)).frame(width: 4, height: 4)
             if mark.isKey {
                 Image(systemName: "star.fill").font(.system(size: 6, weight: .bold))
             }
@@ -489,65 +525,199 @@ private struct SessionChip: View {
         }
         .foregroundStyle(dim ? c.fg4 : (mark.state == .done ? c.fg1 : c.fg2))
         .frame(maxWidth: .infinity, minHeight: 15)
-        .padding(.leading, 2)
         .background {
             RoundedRectangle(cornerRadius: 3, style: .continuous)
                 .fill(mark.state == .done ? DataColor.sportTint(mark.sport) : Color.clear)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .strokeBorder(dim ? c.fg4.opacity(0.5) : color.opacity(mark.state == .done ? 0 : 0.7), lineWidth: 1)
-        }
-        .overlay(alignment: .leading) {
-            Capsule().fill(dim ? c.fg4 : color).frame(width: 2.5).padding(.vertical, 2).padding(.leading, 1)
+            if mark.state != .done {
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .strokeBorder(c.fg4.opacity(dim ? 0.4 : 0.8), lineWidth: 0.75)
+            }
         }
     }
 }
 
-/// The selected week's summary: "W47 · Run base", hours done of plan + thin bar, "Load 464 · Form −6".
+/// The colour of a training period (a data mark beside the grid and on the week card).
+enum PhaseColor {
+    static func of(_ type: PhaseType) -> Color {
+        switch type {
+        case .base: return DataColor.zone(2)
+        case .build: return DataColor.zone(4)
+        case .peak: return DataColor.zone(5)
+        case .race: return DataColor.zone(7)
+        case .taper: return DataColor.zone(6)
+        case .recovery: return DataColor.good
+        case .transition, .unknown: return DataColor.zone(1)
+        }
+    }
+}
+
+/// The period band beside a month row: one capsule segment per week, joined across the weeks of a
+/// period (rounded at its first and last week), so a 3 + 1 cycle reads down the grid at a glance.
+private struct PhaseBand: View {
+    static let width: CGFloat = 6
+    let phase: PhaseWeek?
+
+    var body: some View {
+        if let phase {
+            UnevenRoundedRectangle(topLeadingRadius: phase.isFirst ? 3 : 0, bottomLeadingRadius: phase.isLast ? 3 : 0,
+                                   bottomTrailingRadius: phase.isLast ? 3 : 0, topTrailingRadius: phase.isFirst ? 3 : 0,
+                                   style: .continuous)
+                .fill(PhaseColor.of(phase.type))
+                .frame(width: Self.width)
+                .padding(.top, phase.isFirst ? 4 : -1)
+                .padding(.bottom, phase.isLast ? 4 : -1)
+                .accessibilityLabel("\(phase.label), \(phase.text)")
+        } else {
+            Color.clear.frame(width: Self.width)
+        }
+    }
+}
+
+/// The selected week's summary: "W47 · Run base", the period ("Build · week 2 of 3"), hours done of
+/// plan + thin bar, "Load 464 · Form −6", and the change vs last week (load, time, distance).
 @MainActor
 struct WeekSummaryCard: View {
     let line: WeekSummaryLine
+    var onSetPeriod: (() -> Void)? = nil
     @Environment(\.hermesAccent) private var accent
 
     var body: some View {
         let c = Theme.colors(accent)
-        NavigationLink(value: Route.week(line.isoWeek)) {
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                HStack {
-                    Text(line.title)
-                        .font(Theme.Typography.label)
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            NavigationLink(value: Route.week(line.isoWeek)) {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    HStack {
+                        Text(line.title)
+                            .font(Theme.Typography.label)
+                            .foregroundStyle(c.fg2)
+                            .lineLimit(1)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(c.fg3)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
+                        Text(line.hoursText)
+                            .font(Theme.Typography.statMedium)
+                            .foregroundStyle(c.fg1)
+                            .contentTransition(.numericText())
+                        Text(line.ofText)
+                            .font(Theme.Typography.bodySmall)
+                            .foregroundStyle(c.fg3)
+                    }
+                    if !line.isFuture {
+                        ThinProgressBar(fraction: line.fraction)
+                    }
+                    Text(line.detailText)
+                        .font(Theme.Typography.bodySmall)
                         .foregroundStyle(c.fg2)
                         .lineLimit(1)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(c.fg3)
+                        .minimumScaleFactor(0.85)
+                    if !line.ramp.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("vs last week").font(Theme.Typography.caption).foregroundStyle(c.fg3)
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: Theme.Space.m) { rampItems(c) }
+                                VStack(alignment: .leading, spacing: 2) { rampItems(c) }
+                            }
+                        }
+                    }
                 }
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
-                    Text(line.hoursText)
-                        .font(Theme.Typography.statMedium)
-                        .foregroundStyle(c.fg1)
-                        .contentTransition(.numericText())
-                    Text(line.ofText)
-                        .font(Theme.Typography.bodySmall)
-                        .foregroundStyle(c.fg3)
-                }
-                if !line.isFuture {
-                    ThinProgressBar(fraction: line.fraction)
-                }
-                Text(line.detailText)
-                    .font(Theme.Typography.bodySmall)
-                    .foregroundStyle(c.fg2)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                .contentShape(Rectangle())
             }
-            .hermesCard(padding: Theme.Space.m)
+            .buttonStyle(.plain)
+            .zoomSource(.week(line.isoWeek))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(line.accessibilityLabel)
+
+            if onSetPeriod != nil || line.phase != nil {
+            Divider().overlay(c.line1)
+            Button {
+                onSetPeriod?()
+            } label: {
+                HStack(spacing: Theme.Space.xs) {
+                    if let p = line.phase {
+                        Capsule().fill(PhaseColor.of(p.type)).frame(width: 10, height: 10)
+                        Text(p.text).font(Theme.Typography.bodySmall.weight(.semibold)).foregroundStyle(c.fg1)
+                        Spacer(minLength: Theme.Space.xs)
+                        if onSetPeriod != nil {
+                            Text("Edit period").font(Theme.Typography.bodySmall).foregroundStyle(c.fg3)
+                        }
+                    } else {
+                        Image(systemName: "rectangle.stack.badge.plus").foregroundStyle(c.fg3)
+                        Text("Set period").font(Theme.Typography.bodySmall).foregroundStyle(c.fg2)
+                        Spacer()
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(onSetPeriod == nil)
+            .accessibilityIdentifier("week-set-period")
+            }
         }
-        .buttonStyle(.plain)
-        .zoomSource(.week(line.isoWeek))
+        .hermesCard(padding: Theme.Space.m)
         .animation(Theme.Motion.smooth, value: line)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(line.accessibilityLabel)
+    }
+
+    @ViewBuilder
+    private func rampItems(_ c: ThemeColors) -> some View {
+        ForEach(line.ramp) { part in
+            HStack(spacing: 3) {
+                Image(systemName: part.fraction >= 0 ? "arrow.up.right" : "arrow.down.right")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(part.isSteep ? DataColor.warn : c.fg3)
+                Text("\(part.label) \(part.text)")
+                    .font(Theme.Typography.bodySmall.weight(part.isSteep ? .semibold : .regular))
+                    .monospacedDigit()
+                    .foregroundStyle(c.fg1)
+            }
+        }
+    }
+}
+
+/// The week note (week opening / review) rendered as Markdown; long notes fold to their start.
+@MainActor
+struct WeekNoteCard: View {
+    let isoWeek: IsoWeek
+    let note: String
+    @Environment(\.hermesAccent) private var accent
+    @State private var expanded = false
+
+    var body: some View {
+        let c = Theme.colors(accent)
+        let long = note.count > 420
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack {
+                Label("Week note", systemImage: "text.alignleft")
+                    .font(Theme.Typography.label)
+                    .foregroundStyle(c.fg2)
+                Spacer()
+                NavigationLink(value: Route.week(isoWeek)) {
+                    Text("Edit").font(Theme.Typography.bodySmall).foregroundStyle(c.fg3)
+                }
+            }
+            MarkdownView(text: note)
+                .frame(maxHeight: long && !expanded ? 220 : nil, alignment: .top)
+                .clipped()
+                .mask {
+                    if long && !expanded {
+                        LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom)
+                    } else {
+                        Rectangle()
+                    }
+                }
+            if long {
+                Button(expanded ? "Show less" : "Show all") {
+                    withAnimation(Theme.Motion.smooth) { expanded.toggle() }
+                }
+                .font(Theme.Typography.bodySmall.weight(.medium))
+                .foregroundStyle(c.accentInk)
+            }
+        }
+        .hermesCard(padding: Theme.Space.m)
+        .accessibilityIdentifier("week-note-card")
     }
 }

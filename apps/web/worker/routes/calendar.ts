@@ -33,6 +33,7 @@ export async function buildCalendar(env: Env, from: LocalDate, to: LocalDate): P
     phases: data.phases,
     markers: data.markers.filter((m) => (m.endDate ?? m.date) >= data.start),
     dayNotes: data.dayNotes,
+    weekNotes: data.weekNotes.filter((n) => n.body.trim().length > 0),
     wellness: data.wellness,
     weeks,
     roundTrips: data.roundTrips,

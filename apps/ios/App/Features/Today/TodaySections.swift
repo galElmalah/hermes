@@ -376,13 +376,8 @@ struct DayNoteEditor: View {
     var body: some View {
         let c = Theme.colors(accent)
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            TextField("How did today go? Sleep, legs, life\u{2026}", text: $draft, axis: .vertical)
-                .font(Theme.Typography.body)
-                .foregroundStyle(c.fg1)
-                .lineLimit(3...10)
-                .padding(Theme.Space.s)
-                .background(c.surface1, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
-                .accessibilityLabel("Day note")
+            MarkdownNoteField(prompt: "How did today go? Sleep, legs, life\u{2026}", text: $draft, lineLimit: 3...14,
+                              accessibilityLabel: "Day note")
             Text(stateText)
                 .font(Theme.Typography.caption)
                 .foregroundStyle(c.fg3)

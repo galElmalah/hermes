@@ -132,10 +132,7 @@ struct WorkoutScreen: View {
         if m.description != nil || m.tagsText != nil {
             CollapsibleSection(.workoutAbout, title: "About", summary: SectionSummary.firstLine(m.description) ?? m.tagsText) {
                 if let description = m.description {
-                    Text(description)
-                        .font(Theme.Typography.body)
-                        .foregroundStyle(c.fg2)
-                        .fixedSize(horizontal: false, vertical: true)
+                    MarkdownView(text: description, color: c.fg2)
                 }
                 if let tags = m.tagsText {
                     Text(tags)
@@ -146,13 +143,8 @@ struct WorkoutScreen: View {
         }
 
         CollapsibleSection(.workoutNotes, title: "Notes", summary: SectionSummary.firstLine(noteDraft) ?? "None yet") {
-            TextField("Notes for this session \u{2014} cues, fuelling, route\u{2026}", text: $noteDraft, axis: .vertical)
-                .font(Theme.Typography.body)
-                .foregroundStyle(c.fg1)
-                .lineLimit(3...10)
-                .padding(Theme.Space.s)
-                .background(c.surface1, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
-                .accessibilityLabel("Notes")
+            MarkdownNoteField(prompt: "Notes for this session \u{2014} cues, fuelling, route\u{2026}", text: $noteDraft,
+                              accessibilityLabel: "Notes")
             Text(noteStatusText)
                 .font(Theme.Typography.caption)
                 .foregroundStyle(c.fg3)

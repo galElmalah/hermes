@@ -58,6 +58,30 @@ public struct Phase: Codable, Hashable, Sendable, Identifiable {
     public var weeklyLoadTarget: Double?
 }
 
+extension Phase {
+    /// whole weeks in the phase
+    public var weekCount: Int { max(1, ((Day(startDate).flatMap { a in Day(endDate).map { a.days(until: $0) } } ?? 6) + 1) / 7) }
+    /// 1-based week of the phase that starts on `weekStart`
+    public func weekIndex(of weekStart: LocalDate) -> Int? {
+        guard let a = Day(startDate), let b = Day(weekStart), startDate <= weekStart, weekStart <= endDate else { return nil }
+        return a.days(until: b) / 7 + 1
+    }
+}
+
+/// `POST /api/phases`, `PATCH /api/phases/:id`
+public struct PhaseInput: Codable, Hashable, Sendable {
+    public var type: PhaseType?
+    public var label: String?
+    public var startDate: LocalDate?
+    public var endDate: LocalDate?
+    public var weeklyLoadTarget: Nullable<Double>?
+
+    public init(type: PhaseType? = nil, label: String? = nil, startDate: LocalDate? = nil, endDate: LocalDate? = nil,
+                weeklyLoadTarget: Nullable<Double>? = nil) {
+        self.type = type; self.label = label; self.startDate = startDate; self.endDate = endDate; self.weeklyLoadTarget = weeklyLoadTarget
+    }
+}
+
 public struct DayMarker: Codable, Hashable, Sendable, Identifiable {
     public var id: String
     public var type: DayMarkerType

@@ -39,3 +39,4 @@ export {
 export { ShareBar, Legend, type ShareBarProps, type SharePart, type LegendItem } from './ShareBar';
 export { ExecutionSummary, ExecutionSubScores, ExecutionStrip, ExecutionSteps, ExecutionTotals, StepByStep, VerdictGlyph, VERDICT_COLOR, VERDICT_LABEL } from './Execution';
 export { GearGlyph, GearDueMark, GEAR_KIND_LABEL } from './Gear';
+export { PHASE_TYPE_LABEL, phaseColor, phaseWeekLabel } from './phase';

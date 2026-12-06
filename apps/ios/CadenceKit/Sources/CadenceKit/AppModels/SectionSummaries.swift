@@ -21,7 +21,7 @@ public enum SectionSummary {
     /// The first non-empty line of a text, cut at `limit` characters with an ellipsis; nil when empty.
     public static func firstLine(_ text: String?, limit: Int = 32) -> String? {
         guard let line = text?.split(whereSeparator: \.isNewline)
-            .map({ $0.trimmingCharacters(in: .whitespaces) })
+            .map({ MarkdownBlocks.plainLine(String($0)) })
             .first(where: { !$0.isEmpty }) else { return nil }
         guard line.count > limit else { return line }
         return String(line.prefix(max(1, limit - 1))).trimmingCharacters(in: .whitespaces) + "\u{2026}"

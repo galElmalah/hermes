@@ -69,7 +69,7 @@ struct SessionCardView: View {
                     .padding(.leading, 36)
             }
             if let note = card.preNote {
-                Text("\u{201C}\(note)\u{201D}")
+                Text(MarkdownView.inline(note))
                     .font(Theme.Typography.bodySmall)
                     .foregroundStyle(c.fg2)
                     .lineLimit(4)

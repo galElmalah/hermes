@@ -468,6 +468,9 @@ extension APIClient {
     public func patchEvent(id: String, _ patch: EventPatch) async throws -> Event { try await send(Endpoints.patchEvent(id: id, patch)) }
     public func deleteEvent(id: String) async throws -> Event { try await send(Endpoints.deleteEvent(id: id)) }
     public func phases() async throws -> [Phase] { try await send(Endpoints.phases()) }
+    public func createPhase(_ input: PhaseInput) async throws -> Phase { try await send(Endpoints.createPhase(input)) }
+    public func patchPhase(id: String, _ input: PhaseInput) async throws -> Phase { try await send(Endpoints.patchPhase(id: id, input)) }
+    public func deletePhase(id: String) async throws -> Phase { try await send(Endpoints.deletePhase(id: id)) }
 
     // Settings & Garmin
 

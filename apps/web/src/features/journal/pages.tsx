@@ -20,6 +20,7 @@ import { spring, tween } from '@/motion/tokens';
 import { Button } from '@/ui/Button';
 import { EmptyState } from '@/ui/EmptyState';
 import { Textarea } from '@/ui/Field';
+import { Markdown } from '@/ui/Markdown';
 import { Page, PageHeader } from '@/ui/PageHeader';
 import { SaveIndicator, type SaveStatus } from '@/ui/SaveIndicator';
 import { Section } from '@/ui/Section';
@@ -50,11 +51,14 @@ function escapeRe(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 function Body({ text, words, onTag }: { text: string; words: string[]; onTag: (t: string) => void }) {
+  // Rendered Markdown when reading; while searching, the plain text with matches and #tags marked.
+  const plain = words.length > 0 || !/[*_`#|>\[]|^\s*([-+]|\d+[.)])\s/m.test(text);
   const parts = useMemo(() => {
     const pattern = [`#[\\p{L}\\p{N}_-]+`, ...words.map(escapeRe)].join('|');
     const re = new RegExp(`(${pattern})`, 'giu');
     return text.split(re);
   }, [text, words]);
+  if (!plain) return <Markdown source={text} links={false} className="max-w-[65ch]" />;
   return (
     <p className="max-w-[65ch] whitespace-pre-wrap break-words text-body-lg leading-relaxed text-fg-1">
       {parts.map((p, i) => {

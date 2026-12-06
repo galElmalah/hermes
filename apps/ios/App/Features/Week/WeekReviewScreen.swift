@@ -427,12 +427,9 @@ private struct WeekNoteSection: View {
         let c = Theme.colors(accent)
         CollapsibleSection(.weekNote, title: "Week note", summary: SectionSummary.firstLine(store.note) ?? "None yet") {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                TextField("How did the week go? What will you change next week?",
-                          text: Binding(get: { store.note }, set: { store.note = $0 }), axis: .vertical)
-                    .lineLimit(4...16)
-                    .font(Theme.Typography.body)
-                    .padding(Theme.Space.s)
-                    .background(c.surface1, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+                MarkdownNoteField(prompt: "The week's focus, how it went, what changes next week\u{2026}",
+                                  text: Binding(get: { store.note }, set: { store.note = $0 }), lineLimit: 4...20,
+                                  accessibilityLabel: "Week note")
                 Text(store.noteState.text ?? "Saves as you type.")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(c.fg3)

@@ -128,6 +128,15 @@ describe('buildWeekSummaries', () => {
     expect(weeks[0].wowSec).toBeNull();
   });
 
+  it('ramp compares projected volume (done + still planned) with the previous week', () => {
+    // W46 done: 3000 s, load 50, 25 km. W47 projected: 6200 + 2700 + 5400 s, load 220, 30 + 9 + 45 km.
+    expect(w.projectedDistanceM).toBe(84000);
+    near(w.rampSec!, (14300 - 3000) / 3000, 1e-12);
+    near(w.rampLoad!, (220 - 50) / 50, 1e-12);
+    near(w.rampDistanceM!, (84000 - 25000) / 25000, 1e-12);
+    expect(weeks[0].rampLoad).toBeNull();
+  });
+
   it('end-of-week fitness from the (projected) series', () => {
     const end = fitness.find((f) => f.date === '2026-11-22')!;
     const prevEnd = fitness.find((f) => f.date === '2026-11-15')!;

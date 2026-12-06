@@ -40,6 +40,8 @@ import {
   SportGlyph,
   sportVars,
   Textarea,
+  MarkdownNote,
+  Markdown,
   toast,
   type SaveStatus,
 } from '@/ui';
@@ -534,16 +536,18 @@ export function ActivityLogger({ activity, compact, className }: { activity: Act
   );
 }
 
-/** Autosaving day note editor (plain text, markdown-ish). Mount once the note is loaded. */
+/** Autosaving day note: shown as rendered Markdown, click to edit as plain text. Mount once the note is loaded. */
 export function DayNoteEditor({ date, initial, minRows = 3, placeholder = 'How did today go? Sleep, legs, life…' }: { date: LocalDate; initial: string; minRows?: number; placeholder?: string }) {
   const [body, setBody] = useState(initial);
   const m = useSaveDayNote();
   const status = useChangeAutosave(body, (v) => m.mutateAsync({ date, body: v }), 800);
   return (
     <div className="flex flex-col gap-2">
-      <Textarea aria-label="Day note" value={body} onChange={(e) => setBody(e.target.value)} minRows={minRows} maxRows={18} placeholder={placeholder} />
+      <MarkdownNote value={body} label="Day note">
+        {() => <Textarea aria-label="Day note" value={body} onChange={(e) => setBody(e.target.value)} minRows={minRows} maxRows={18} placeholder={placeholder} autoFocus={!!body} />}
+      </MarkdownNote>
       <div className="flex h-5 items-center justify-between">
-        <span className="text-body-sm text-fg-3">Saves as you type · shows in the journal</span>
+        <span className="text-body-sm text-fg-3">Saves as you type · Markdown · shows in the journal</span>
         <SaveIndicator status={status} />
       </div>
     </div>
@@ -836,7 +840,7 @@ export function SessionCard({
         <div className="min-w-0 pl-8 empty:hidden">
           {a ? a.sparkline && a.sparkline.length > 1 ? <MiniProfile values={a.sparkline} height={28} tone="fg" /> : null : <WorkoutProfile workout={w} height={40} />}
         </div>
-        {!a && w?.preNote && <p className="pl-8 text-body text-fg-2">“{w.preNote}”</p>}
+        {!a && w?.preNote && <Markdown source={w.preNote} links={false} className="pl-8 [&_p]:text-fg-2" />}
       </Link>
       {logged && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 pb-5 pl-13 text-body-sm text-fg-2 md:px-6 md:pb-6 md:pl-14">

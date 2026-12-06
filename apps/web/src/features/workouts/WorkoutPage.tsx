@@ -34,6 +34,7 @@ import {
   SportGlyph,
   TagInput,
   Textarea,
+  MarkdownNote,
   toast,
   usePaletteSource,
   GarminStateIcon,
@@ -379,21 +380,28 @@ function NoteField({ label, value, placeholder, onSave }: { label: string; value
     if (!focused.current) setV(value ?? '');
   }, [value]);
   return (
-    <label className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <span className="text-label text-fg-2">{label}</span>
-      <Textarea
-        value={v}
-        minRows={2}
-        placeholder={placeholder}
-        onFocus={() => (focused.current = true)}
-        onChange={(e) => setV(e.currentTarget.value)}
-        onBlur={() => {
-          focused.current = false;
-          if (v.trim() !== (value ?? '').trim()) void onSave(v.trim());
-        }}
-        className="bg-surface-1"
-      />
-    </label>
+      <MarkdownNote value={v} label={label}>
+        {(done) => (
+          <Textarea
+            value={v}
+            minRows={2}
+            placeholder={placeholder}
+            aria-label={label}
+            autoFocus={!!v}
+            onFocus={() => (focused.current = true)}
+            onChange={(e) => setV(e.currentTarget.value)}
+            onBlur={() => {
+              focused.current = false;
+              if (v.trim() !== (value ?? '').trim()) void onSave(v.trim());
+              if (v.trim()) done();
+            }}
+            className="bg-surface-1"
+          />
+        )}
+      </MarkdownNote>
+    </div>
   );
 }
 

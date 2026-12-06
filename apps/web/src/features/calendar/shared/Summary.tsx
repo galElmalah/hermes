@@ -10,10 +10,10 @@
  * split into sport colours (fixed sport order, 2px gaps; DESIGN_V2 §8.1) — no extra line.
  */
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowRight, CalendarClock, CopyPlus, Ellipsis, NotebookPen, TriangleAlert } from 'lucide-react';
-import { memo } from 'react';
+import { CalendarClock, CopyPlus, Ellipsis, Flag, NotebookPen } from 'lucide-react';
+import { memo, useState } from 'react';
 import { cn } from '@/lib/cn';
-import { formatDuration, formatIsoWeek, formatLoad, formatPercent, formatSigned, NBSP } from '@/lib/format';
+import { formatDuration, formatIsoWeek, formatLoad, formatSigned, NBSP } from '@/lib/format';
 import { links } from '@/shell/links';
 import type { Sport } from '@cadence/core/domain';
 import { bySportOrder, sportColor } from '@/ui/domain/dataColor';
@@ -23,33 +23,11 @@ import { Menu } from '@/ui/Menu';
 import { Skeleton } from '@/ui/Skeleton';
 import type { WeekData } from './data';
 import { usePeekTrigger } from './Peek';
+import { PhaseTag, phaseBandStyle, RampLine, WeekNoteInline, WeekNotePreview } from './WeekExtras';
 
 export interface SummaryMenuHandlers {
   onCopyWeek?: (isoWeek: string, anchor: HTMLElement) => void;
   onShift?: (from: string, anchor: HTMLElement) => void;
-}
-
-/** Static twin of DeltaBadge for virtualized rows (no Motion projection nodes), same encoding. */
-function Delta({ value, caution, flatBelow = 0.03, label, iconOnly }: { value: number | null | undefined; caution?: boolean; flatBelow?: number; label: string; iconOnly?: boolean }) {
-  if (value == null || !Number.isFinite(value)) return null;
-  const dir = Math.abs(value) < flatBelow ? 'flat' : value > 0 ? 'up' : 'down';
-  const text = dir === 'flat' ? '±0%' : formatPercent(value, { signed: true });
-  return (
-    <span
-      className={cn('inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-label num', caution ? 'font-medium text-fg-1' : dir === 'up' ? 'text-fg-2' : 'text-fg-3')}
-      title={`${label} ${text} vs last week${caution ? ' — a big jump' : ''}`}
-    >
-      {caution ? (
-        <TriangleAlert className="size-3 shrink-0" aria-hidden />
-      ) : (
-        <ArrowRight className={cn('size-3 shrink-0', dir === 'up' && '-rotate-45', dir === 'down' && 'rotate-45')} strokeWidth={2} aria-hidden />
-      )}
-      {iconOnly ? <span className="sr-only">{text}</span> : text}
-      <span className="sr-only">
-        {label} {dir === 'up' ? 'increase' : dir === 'down' ? 'decrease' : 'no change'} week over week
-      </span>
-    </span>
-  );
 }
 
 export interface ProgressSegment {
@@ -105,7 +83,7 @@ export function ProgressLine({
   );
 }
 
-function WeekMenu({ week, handlers, className }: { week: WeekData; handlers: SummaryMenuHandlers; className?: string }) {
+function WeekMenu({ week, handlers, onPeriod, className }: { week: WeekData; handlers: SummaryMenuHandlers; onPeriod: () => void; className?: string }) {
   const navigate = useNavigate();
   let anchor: HTMLElement | null = null;
   return (
@@ -115,6 +93,7 @@ function WeekMenu({ week, handlers, className }: { week: WeekData; handlers: Sum
         items={[
           { label: 'Copy week to…', icon: <CopyPlus />, onSelect: () => anchor && handlers.onCopyWeek?.(week.isoWeek, anchor) },
           { label: 'Shift plan from here…', icon: <CalendarClock />, kbd: 's', onSelect: () => anchor && handlers.onShift?.(week.start, anchor) },
+          { label: week.phase ? 'Edit period…' : 'Set period…', icon: <Flag />, onSelect: () => setTimeout(onPeriod, 0) },
           { type: 'separator' },
           { label: 'Open weekly review', icon: <NotebookPen />, onSelect: () => void navigate(links.week(week.isoWeek)) },
         ]}
@@ -145,28 +124,27 @@ export interface SummaryProps extends SummaryMenuHandlers {
 
 export const WeekSummaryBlock = memo(function WeekSummaryBlock({ week, variant, todayIndex, className, ...handlers }: SummaryProps) {
   const peek = usePeekTrigger({ kind: 'week', key: week.isoWeek });
+  const [periodOpen, setPeriodOpen] = useState(false);
+  const onPeriod = () => setPeriodOpen(true);
+  const band = phaseBandStyle(week);
   const s = week.summary;
   if (!s) return <SummarySkeleton variant={variant} className={className} />;
   const current = todayIndex != null;
   const future = !current && s.isProjected && s.doneSec === 0;
-  const caution = !future && (s.wowLoad ?? 0) > 0.15;
-  const phase = week.phase?.phase.label;
   const hours = future ? s.plannedSec : s.doneSec;
   const load = future ? s.plannedLoad : s.doneLoad;
-  // One WoW badge at most, and only when it is actionable: a big load jump in a finished week.
-  // (A running week's WoW is always "down"; the full deltas are in the hover card.)
-  const delta = caution && !current ? <Delta value={s.wowLoad} caution label="Load" iconOnly={variant !== 'row'} /> : null;
-  const stripDelta = future || current ? delta : <Delta value={s.wowLoad} caution={caution} label="Load" />;
+  // The change from last week (load / time / distance, projected for current and future weeks) is
+  // the RampLine; the old single WoW badge would repeat it.
   const formTitle = `End-of-week form${s.isProjected ? ' (projected)' : ''}${s.formZone ? ` · ${FORM_ZONE_META[s.formZone].label}` : ''}`;
   const empty = s.plannedSec === 0 && s.doneSec === 0;
   const peekProps = { onPointerEnter: peek.onPointerEnter, onPointerLeave: peek.onPointerLeave, onPointerDown: peek.onPointerDown };
 
   if (variant === 'row')
     return (
-      <div data-summary {...peekProps} className={cn('group/sum flex min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-label', className)}>
-        <span className="flex min-w-0 items-baseline gap-1">
+      <div data-summary {...peekProps} style={band} className={cn('group/sum flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-label', week.phase && 'pl-3', className)}>
+        <span className="flex min-w-0 items-center gap-2">
           <WeekLink week={week} className="text-body-sm" />
-          {phase && <span className="truncate text-fg-3 max-sm:hidden">· {phase}</span>}
+          <PhaseTag week={week} open={periodOpen} onOpenChange={setPeriodOpen} compact />
         </span>
         {!empty && (
           <>
@@ -179,16 +157,21 @@ export const WeekSummaryBlock = memo(function WeekSummaryBlock({ week, variant, 
             </span>
           </>
         )}
+        <RampLine week={week} short />
         <span className="ml-auto flex items-center gap-2">
-          <span className="max-md:hidden">{delta}</span>
-          <WeekMenu week={week} handlers={handlers} />
+          <WeekMenu week={week} handlers={handlers} onPeriod={onPeriod} />
         </span>
+        {week.note && <WeekNotePreview week={week} lines={1} className="basis-full" />}
       </div>
     );
 
   if (variant === 'header')
     return (
       <div data-summary className={cn('flex min-w-0 flex-wrap items-center gap-x-8 gap-y-3', className)}>
+        <div className="flex basis-full items-center gap-4">
+          <PhaseTag week={week} open={periodOpen} onOpenChange={setPeriodOpen} />
+          <RampLine week={week} />
+        </div>
         <div className="flex min-w-[12rem] flex-col gap-2">
           <span className="flex items-baseline gap-1.5 num">
             <span className={cn('text-stat-md', future ? 'text-fg-2' : 'text-fg-1')}>{formatDuration(hours)}</span>
@@ -210,43 +193,46 @@ export const WeekSummaryBlock = memo(function WeekSummaryBlock({ week, variant, 
             Key <span className="text-fg-1">{s.keyDone}</span> of {Math.max(s.keyPlanned, s.keyDone)}
           </span>
         )}
-        {stripDelta}
         <span className="ml-auto flex items-center gap-1">
           <Link {...links.week(week.isoWeek)} className="rounded-sm px-2 py-1 text-body-sm text-fg-3 outline-none transition-colors hover:bg-surface-2 hover:text-fg-1 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus">
             Weekly review
           </Link>
-          <WeekMenu week={week} handlers={handlers} />
+          <WeekMenu week={week} handlers={handlers} onPeriod={onPeriod} />
         </span>
+        {week.note && <WeekNoteInline week={week} className="basis-full" />}
       </div>
     );
 
   const narrow = variant === 'narrow';
   if (empty)
     return (
-      <div data-summary className={cn('group/sum flex min-w-0 flex-col gap-1.5 rounded-lg', narrow ? 'px-2.5 py-2.5' : 'px-3 py-3', current && 'bg-surface-1', className)}>
+      <div data-summary style={band} className={cn('group/sum flex min-w-0 flex-col gap-1.5 rounded-lg', narrow ? 'px-2.5 py-2.5' : 'px-3 py-3', current && 'bg-surface-1', className)}>
         <div className="flex h-5 min-w-0 items-center gap-1 text-body-sm">
           <WeekLink week={week} className="!font-medium !text-fg-3 hover:!text-fg-1" />
-          {phase && <span className="truncate text-fg-4">· {phase}</span>}
           <WeekMenu
             week={week}
             handlers={handlers}
+            onPeriod={onPeriod}
             className="-mr-1.5 ml-auto opacity-0 transition-opacity duration-(--dur-fast) group-hover/sum:opacity-100 focus-within:opacity-100 has-[[data-popup-open]]:opacity-100"
           />
         </div>
+        <PhaseTag week={week} open={periodOpen} onOpenChange={setPeriodOpen} compact className={cn(!week.phase && 'opacity-0 transition-opacity group-hover/sum:opacity-100 focus-visible:opacity-100', periodOpen && 'opacity-100')} />
+        {week.note && <WeekNotePreview week={week} lines={2} />}
       </div>
     );
   return (
     <div
       data-summary
       {...peekProps}
+      style={band}
       className={cn('group/sum flex min-w-0 flex-col gap-1.5 rounded-lg', narrow ? 'px-2.5 py-2.5' : 'px-3 py-3', current && 'bg-surface-1', className)}
     >
       <div className="flex min-h-5 min-w-0 items-start gap-1 text-body-sm">
         <WeekLink week={week} />
-        {phase && <span className="min-w-0 text-fg-3">· {phase}</span>}
         <WeekMenu
           week={week}
           handlers={handlers}
+          onPeriod={onPeriod}
           className="-mr-1.5 ml-auto opacity-0 transition-opacity duration-(--dur-fast) group-hover/sum:opacity-100 focus-within:opacity-100 has-[[data-popup-open]]:opacity-100"
         />
       </div>
@@ -257,9 +243,11 @@ export const WeekSummaryBlock = memo(function WeekSummaryBlock({ week, variant, 
       <ProgressLine done={future ? 0 : s.doneSec} planned={s.plannedSec} segments={sportSegments(s.bySport)} />
       <span className={cn('flex items-center gap-1 pt-0.5 text-label whitespace-nowrap num', s.isProjected ? 'text-fg-3' : 'text-fg-2')} title={formTitle}>
         Load {formatLoad(load)}
-        {delta && <span className="-ml-0.5">{delta}</span>}
         <span className="text-fg-4">·</span> Form {formatSigned(s.form, 0)}
       </span>
+      <RampLine week={week} short />
+      <PhaseTag week={week} open={periodOpen} onOpenChange={setPeriodOpen} compact className={cn(!week.phase && 'opacity-0 transition-opacity group-hover/sum:opacity-100 focus-visible:opacity-100', periodOpen && 'opacity-100')} />
+      {week.note && <WeekNotePreview week={week} lines={2} className="pt-0.5" />}
     </div>
   );
 });

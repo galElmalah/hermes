@@ -26,6 +26,8 @@ export { Skeleton, SkeletonText, PageSkeleton } from './Skeleton';
 export { Kbd, shortcutLabel, shortcutSteps, isMac, type KbdProps } from './Kbd';
 export { Meter, ProgressBar, type MeterProps } from './Meter';
 export { InlineEdit, type InlineEditProps } from './InlineEdit';
+export { Markdown, type MarkdownProps } from './Markdown';
+export { MarkdownNote, type MarkdownNoteProps } from './MarkdownNote';
 export { SaveIndicator, useAutosave, type SaveStatus } from './SaveIndicator';
 export { Banner, type BannerProps } from './Banner';
 export { RowGlyph } from './glyphs/Row';

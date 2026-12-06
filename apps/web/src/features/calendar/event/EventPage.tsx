@@ -35,6 +35,7 @@ import {
   Skeleton,
   SportGlyph,
   Textarea,
+  MarkdownNote,
   toast,
 } from '@/ui';
 import { hm, SessionStats, useChangeAutosave, useEventMutations, useEvents, useFitnessTrend, useTodayData, useWeeklyTrend } from '../day/kit';
@@ -198,7 +199,9 @@ function NotesCard({ ev, label }: { ev: Event; label: string }) {
   const status = useChangeAutosave(v, (x) => patch.mutateAsync({ id: ev.id, patch: { note: x.trim() ? x : null } }), 800);
   return (
     <Section title={label} actions={<SaveIndicator status={status} />}>
-      <Textarea aria-label={label} value={v} onChange={(e) => setV(e.target.value)} minRows={5} maxRows={30} placeholder="Course, pacing plan, fuelling, kit list…" />
+      <MarkdownNote value={v} label={label}>
+        {() => <Textarea aria-label={label} value={v} onChange={(e) => setV(e.target.value)} minRows={5} maxRows={30} placeholder="Course, pacing plan, fuelling, kit list…" autoFocus={!!v} />}
+      </MarkdownNote>
     </Section>
   );
 }

@@ -39,6 +39,8 @@ import { SPORT_SHORT, SportGlyph } from '@/ui/domain/SportGlyph';
 import { FORM_ZONE_META } from '@/ui/domain/Status';
 import type { CalendarModel, WeekData } from './data';
 import { useCal } from './store';
+import { markdownToText } from '@/lib/markdown';
+import { RampLine } from './WeekExtras';
 
 export type PeekTarget = { kind: 'card'; key: string } | { kind: 'week'; key: string };
 type PeekState = (PeekTarget & { rect: DOMRect }) | null;
@@ -150,13 +152,7 @@ export function PeekLayer({ model }: { model: CalendarModel }) {
   );
 }
 
-const clean = (md: string) =>
-  md
-    .replace(/[#*_>`]/g, '')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .join(' ');
+const clean = (md: string) => markdownToText(md);
 
 const GARMIN: Record<'pending' | 'synced' | 'error', { icon: typeof Check; text: string }> = {
   pending: { icon: RefreshCw, text: 'Sending to your watch' },
@@ -277,7 +273,9 @@ function WeekPeek({ week }: { week: WeekData }) {
           {week.phase && <span className="font-normal text-fg-3"> · {week.phase.phase.label}, week {week.phase.index} of {week.phase.count}</span>}
         </span>
         <span className="text-label text-fg-3">{formatWeekRange(week.start, true)}</span>
+        <RampLine week={week} className="pt-1" />
       </div>
+      {week.note && <p className="line-clamp-4 text-body-sm text-fg-2">{clean(week.note.body)}</p>}
       <div className="flex flex-col gap-1 text-body-sm">
         {row(
           'Hours',

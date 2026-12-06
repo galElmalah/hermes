@@ -75,6 +75,12 @@ public struct WeekSummary: Codable, Hashable, Sendable {
     public var wowSec: Double?
     public var wowLoad: Double?
     public var wowDistanceM: Double?
+    /// done + still-planned distance (current / future weeks)
+    public var projectedDistanceM: Double?
+    /// change of projected volume vs the previous week, as a fraction (0.1 = +10 %)
+    public var rampSec: Double?
+    public var rampLoad: Double?
+    public var rampDistanceM: Double?
     public var isProjected: Bool
     public var hasNote: Bool
     public var phaseId: String?
@@ -93,6 +99,8 @@ public struct CalendarResponse: Codable, Hashable, Sendable {
     public var phases: [Phase]
     public var markers: [DayMarker]
     public var dayNotes: [DayNote]
+    /// week opening / review notes (Markdown); older servers omit it
+    public var weekNotes: [WeekNote]?
     public var wellness: [WellnessDay]
     public var weeks: [WeekSummary]
 }
@@ -113,6 +121,10 @@ extension CalendarResponse {
 
     public func week(containing date: LocalDate) -> WeekSummary? {
         weeks.first { $0.startDate <= date && date <= $0.endDate }
+    }
+
+    public func weekNote(_ isoWeek: IsoWeek) -> WeekNote? {
+        weekNotes?.first { $0.isoWeek == isoWeek && !$0.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
     public func phase(on date: LocalDate) -> Phase? {

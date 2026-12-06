@@ -186,6 +186,9 @@ public enum Endpoints {
     public static func patchEvent(id: String, _ patch: EventPatch) -> Endpoint<Event> { .send(.patch, "/api/events/\(Path.segment(id))", json: patch) }
     public static func deleteEvent(id: String) -> Endpoint<Event> { Endpoint(.delete, "/api/events/\(Path.segment(id))") }
     public static func phases() -> Endpoint<[Phase]> { .get("/api/phases") }
+    public static func createPhase(_ input: PhaseInput) -> Endpoint<Phase> { .send(.post, "/api/phases", json: input) }
+    public static func patchPhase(id: String, _ input: PhaseInput) -> Endpoint<Phase> { .send(.patch, "/api/phases/\(Path.segment(id))", json: input) }
+    public static func deletePhase(id: String) -> Endpoint<Phase> { Endpoint(.delete, "/api/phases/\(Path.segment(id))") }
 
     // MARK: Settings & Garmin
 

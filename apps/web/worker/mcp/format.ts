@@ -277,6 +277,11 @@ export function weekSummary(w: WeekSummary) {
     formZone: w.formZone,
     fitnessDelta: round(w.fitnessDelta, 1),
     weekOverWeekLoadPct: w.wowLoad === null ? undefined : round(w.wowLoad * 100),
+    projectedDistanceM: w.isProjected && w.projectedDistanceM !== undefined ? round(w.projectedDistanceM) : undefined,
+    rampVsLastWeekPct:
+      w.rampLoad == null && w.rampSec == null && w.rampDistanceM == null
+        ? undefined
+        : clean({ load: w.rampLoad == null ? undefined : round(w.rampLoad * 100), time: w.rampSec == null ? undefined : round(w.rampSec * 100), distance: w.rampDistanceM == null ? undefined : round(w.rampDistanceM * 100) }),
     isProjected: w.isProjected || undefined,
     bySport: w.bySport
       .filter((s) => s.plannedCount || s.doneCount)

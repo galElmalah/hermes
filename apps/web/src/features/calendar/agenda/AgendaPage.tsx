@@ -26,6 +26,7 @@ import { useShortcut } from '@/shell/shortcuts';
 import { Button, ButtonLink, ComplianceGlyph, DeltaBadge, Page, PageHeader, Skeleton, SportGlyph, Tooltip, WorkoutCard } from '@/ui';
 import { MARKER_META } from '../day/furniture';
 import { ActivityLogger, hm } from '../day/kit';
+import { markdownToText } from '@/lib/markdown';
 
 const agendaApi = getRouteApi('/_app/calendar/agenda');
 const WINDOW_WEEKS = 4;
@@ -338,7 +339,7 @@ function AgendaDay({ date, data }: { date: LocalDate; data: CalendarResponse }) 
               {note && (
                 <p className="flex items-start gap-2 px-3 text-body-sm text-fg-2">
                   <Pilcrow className="mt-0.5 size-3 shrink-0 text-fg-3" aria-hidden />
-                  <span className="line-clamp-2">{note.body}</span>
+                  <span className="line-clamp-2">{markdownToText(note.body)}</span>
                 </p>
               )}
             </div>

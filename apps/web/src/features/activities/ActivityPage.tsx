@@ -35,6 +35,7 @@ import {
   StatTile,
   TagInput,
   Textarea,
+  Markdown,
   toast,
   Tooltip,
   useAutosave,
@@ -504,13 +505,13 @@ function NotesSection({ a, rpe, setRpe, set }: { a: ActivityDetail; rpe: number 
           {a.plannedWorkout?.preNote && (
             <div>
               <div className="mb-1 text-body-sm text-fg-3">Pre-workout note</div>
-              <p className="text-body whitespace-pre-wrap text-fg-2">{a.plannedWorkout.preNote}</p>
+              <Markdown source={a.plannedWorkout.preNote} className="[&_p]:text-fg-2" />
             </div>
           )}
           {a.plannedWorkout?.description && (
             <div>
               <div className="mb-1 text-body-sm text-fg-3">Purpose of the planned session</div>
-              <p className="text-body whitespace-pre-wrap text-fg-2">{a.plannedWorkout.description}</p>
+              <Markdown source={a.plannedWorkout.description} className="[&_p]:text-fg-2" />
             </div>
           )}
         </div>

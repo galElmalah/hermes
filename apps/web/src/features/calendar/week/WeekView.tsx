@@ -39,6 +39,7 @@ import { WeekSummaryBlock } from '../shared/Summary';
 import { ImportNote } from '../shared/ImportNote';
 import { NewButton, PagingControls, ViewSwitcher } from '../shared/Toolbar';
 import { DragLayer, useCalendarDrag } from '../shared/useDrag';
+import { markdownToText } from '@/lib/markdown';
 
 interface ColumnProps {
   /** Card density: 'compact' (duration only) when columns are too narrow for distance/load. */
@@ -114,7 +115,7 @@ const WeekColumn = memo(function WeekColumn({ density, day, cards, copyGhost, to
           {day.note && (
             <Link {...links.calendarDay(date)} className="mt-auto flex items-start gap-1.5 rounded-md px-3 py-2 text-label text-fg-3 hover:bg-surface-1 hover:text-fg-2">
               <Pilcrow className="mt-0.5 size-3 shrink-0" aria-hidden />
-              <span className="line-clamp-2">{day.note.body.replace(/[#*_>`]/g, '')}</span>
+              <span className="line-clamp-2">{markdownToText(day.note.body)}</span>
             </Link>
           )}
         </>

@@ -8,6 +8,7 @@ import type { DayMarker, DayNote, Event, WellnessDay } from '@cadence/core/domai
 import { cn } from '@/lib/cn';
 import { monthShort } from '@/lib/format';
 import { links } from '@/shell/links';
+import { markdownToText } from '@/lib/markdown';
 
 export const MARKER_META: Record<DayMarker['type'], { icon: typeof Moon; label: string; range: boolean }> = {
   rest: { icon: Moon, label: 'Rest', range: false },
@@ -32,7 +33,7 @@ export function DayGlyph({ markers, note, className }: { markers: DayMarker[]; n
   const Icon = sorted[0] ? MARKER_META[sorted[0].type].icon : Pilcrow;
   const label = names.join(' · ');
   return (
-    <span className={cn('inline-flex shrink-0 text-fg-3', className)} role="img" aria-label={label} title={note && !sorted.length ? note.body.slice(0, 140) : label}>
+    <span className={cn('inline-flex shrink-0 text-fg-3', className)} role="img" aria-label={label} title={note && !sorted.length ? markdownToText(note.body).slice(0, 140) : label}>
       <Icon className="size-3" strokeWidth={2} aria-hidden />
     </span>
   );

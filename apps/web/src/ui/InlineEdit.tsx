@@ -7,6 +7,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { Markdown } from './Markdown';
 import { SaveIndicator, type SaveStatus } from './SaveIndicator';
 
 export interface InlineEditProps {
@@ -15,6 +16,8 @@ export interface InlineEditProps {
   placeholder?: string;
   variant?: 'title' | 'heading' | 'body';
   multiline?: boolean;
+  /** Multiline only: show the saved text rendered as Markdown (editing stays a plain textarea). */
+  markdown?: boolean;
   /** Reject empty strings (reverts). Default true for titles. */
   required?: boolean;
   className?: string;
@@ -31,7 +34,7 @@ const variantCls = {
   body: 'text-body',
 };
 
-export function InlineEdit({ value, onSave, placeholder = 'Untitled', variant = 'body', multiline, required, className, adornment, textStyle, ...aria }: InlineEditProps) {
+export function InlineEdit({ value, onSave, placeholder = 'Untitled', variant = 'body', multiline, markdown, required, className, adornment, textStyle, ...aria }: InlineEditProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [status, setStatus] = useState<SaveStatus>('idle');
@@ -107,6 +110,27 @@ export function InlineEdit({ value, onSave, placeholder = 'Untitled', variant = 
             className={cn(shared, 'bg-surface-2 ring-2 ring-focus')}
           />
         )
+      ) : multiline && markdown && value ? (
+        // block content can't live in a <button>: a focusable div that opens the editor (links inside still work)
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest('a')) return;
+            setEditing(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setEditing(true);
+            }
+          }}
+          aria-label={`${aria['aria-label']}. Click to edit`}
+          className={cn(shared, 'min-w-0 cursor-text text-left transition-colors duration-(--dur-fast) hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-focus')}
+        >
+          <Markdown source={value} />
+        </div>
       ) : (
         <button
           type="button"

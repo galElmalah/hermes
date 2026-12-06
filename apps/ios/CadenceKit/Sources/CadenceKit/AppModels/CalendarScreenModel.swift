@@ -82,6 +82,55 @@ public struct MonthWeekRow: Hashable, Sendable, Identifiable {
     public var id: IsoWeek { isoWeek }
     public var isoWeek: IsoWeek
     public var cells: [MonthCell]
+    /// the training period this week belongs to (drawn as a coloured band beside the row)
+    public var phase: PhaseWeek? = nil
+}
+
+/// Where a week sits in its training period: "Build · 2/3".
+public struct PhaseWeek: Hashable, Sendable {
+    public var type: PhaseType
+    public var label: String
+    public var index: Int
+    public var count: Int
+    /// "Build · week 2 of 3"
+    public var text: String { "\(type.label)\(Format.dot)week \(index) of \(count)" }
+    /// "2/3"
+    public var short: String { "\(index)/\(count)" }
+    public var isFirst: Bool { index == 1 }
+    public var isLast: Bool { index == count }
+
+    public init?(phase: Phase?, weekStart: LocalDate) {
+        guard let phase, let i = phase.weekIndex(of: weekStart) else { return nil }
+        self.type = phase.type; self.label = phase.label; self.index = i; self.count = phase.weekCount
+    }
+}
+
+/// One week-over-week change: "Load +5%".
+public struct RampPart: Hashable, Sendable, Identifiable {
+    public var id: String { label }
+    public var label: String
+    /// "+5%", "−12%", "±0%"
+    public var text: String
+    public var fraction: Double
+    /// a jump of more than 15 % — worth a second look
+    public var isSteep: Bool { fraction > 0.15 }
+}
+
+extension PhaseType {
+    public var label: String {
+        switch self {
+        case .base: "Base"
+        case .build: "Build"
+        case .peak: "Peak"
+        case .taper: "Taper"
+        case .race: "Race"
+        case .recovery: "Recovery"
+        case .transition: "Transition"
+        case .unknown: "Period"
+        }
+    }
+
+    public static let pickerCases: [PhaseType] = [.base, .build, .peak, .taper, .race, .recovery, .transition]
 }
 
 public struct MonthGridModel: Hashable, Sendable {
@@ -112,6 +161,12 @@ public struct WeekSummaryLine: Hashable, Sendable {
     /// "Load 464 · Form −6"
     public var detailText: String
     public var accessibilityLabel: String
+    /// the training period and where this week sits in it
+    public var phase: PhaseWeek? = nil
+    /// change vs the previous week (projected for current / future weeks): load, time, distance
+    public var ramp: [RampPart] = []
+    /// the week note (Markdown) — the week opening or review
+    public var note: String? = nil
 }
 
 public struct DayEventLine: Hashable, Sendable, Identifiable {
@@ -161,7 +216,9 @@ public enum CalendarModels {
         while i < days.count {
             let slice = days[i..<min(i + 7, days.count)]
             let cells = slice.map { cell($0, month: month, calendar: calendar, today: today, units: units) }
-            weeks.append(MonthWeekRow(isoWeek: slice.first!.isoWeek(ws), cells: cells))
+            let start = slice.first!.string
+            weeks.append(MonthWeekRow(isoWeek: slice.first!.isoWeek(ws), cells: cells,
+                                      phase: PhaseWeek(phase: calendar?.phase(on: start), weekStart: start)))
             i += 7
         }
         return MonthGridModel(month: month, title: month.title, weekdayInitials: weekdayInitials(ws), weeks: weeks,
@@ -179,7 +236,8 @@ public enum CalendarModels {
             c.isInMonth = true
             return c
         }
-        return MonthWeekRow(isoWeek: d.isoWeek(ws), cells: cells)
+        let start = d.weekStart(ws).string
+        return MonthWeekRow(isoWeek: d.isoWeek(ws), cells: cells, phase: PhaseWeek(phase: calendar?.phase(on: start), weekStart: start))
     }
 
     static func cell(_ day: Day, month: MonthID, calendar: CalendarResponse?, today: LocalDate, units: UnitSystem) -> MonthCell {
@@ -207,7 +265,7 @@ public enum CalendarModels {
                          hasEvent: hasEvent, accessibilityLabel: spoken)
     }
 
-    public static func weekSummary(_ w: WeekSummary, phase: Phase?, today: LocalDate) -> WeekSummaryLine {
+    public static func weekSummary(_ w: WeekSummary, phase: Phase?, today: LocalDate, note: WeekNote? = nil) -> WeekSummaryLine {
         let isFuture = w.startDate > today
         let title = [Format.weekLabel(w.isoWeek), phase?.label].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: Format.dot)
         let hours = Format.duration(isFuture ? w.plannedSec : w.doneSec)
@@ -215,15 +273,38 @@ public enum CalendarModels {
         let fraction: Double = isFuture ? 0 : (w.plannedSec > 0 ? min(1, max(0, w.doneSec / w.plannedSec)) : (w.doneSec > 0 ? 1 : 0))
         let load = Format.load(isFuture ? w.plannedLoad : w.doneLoad)
         let detail = "Load \(load)" + Format.dot + "Form \(Format.form(w.form))"
+        let phaseWeek = PhaseWeek(phase: phase, weekStart: w.startDate)
+        let ramp = rampParts(w)
+        var spoken = "\(title). \(hours) \(ofText). \(detail)."
+        if let phaseWeek { spoken += " \(phaseWeek.text)." }
+        if !ramp.isEmpty { spoken += " Versus last week: " + ramp.map { "\($0.label) \($0.text)" }.joined(separator: ", ") + "." }
+        spoken += " Opens the week review."
+        let body = note?.body.trimmingCharacters(in: .whitespacesAndNewlines)
         return WeekSummaryLine(isoWeek: w.isoWeek, title: title, hoursText: hours, ofText: ofText, fraction: fraction,
-                               isFuture: isFuture, detailText: detail,
-                               accessibilityLabel: "\(title). \(hours) \(ofText). \(detail). Opens the week review.")
+                               isFuture: isFuture, detailText: detail, accessibilityLabel: spoken,
+                               phase: phaseWeek, ramp: ramp, note: (body?.isEmpty ?? true) ? nil : body)
+    }
+
+    /// Load, time and distance change vs the previous week; parts the server could not compute are left out.
+    public static func rampParts(_ w: WeekSummary) -> [RampPart] {
+        let parts: [(String, Double?)] = [("Load", w.rampLoad), ("Time", w.rampSec), ("Dist", w.rampDistanceM)]
+        return parts.compactMap { label, f in
+            guard let f, f.isFinite else { return nil }
+            return RampPart(label: label, text: percentChange(f), fraction: f)
+        }
+    }
+
+    /// 0.052 → "+5%", −0.12 → "−12%", 0.001 → "±0%"
+    public static func percentChange(_ f: Double) -> String {
+        let p = Int((f * 100).rounded())
+        if p == 0 { return "\u{00B1}0%" }
+        return (p > 0 ? "+" : "\u{2212}") + "\(abs(p))%"
     }
 
     /// Week summary for the week containing `date`, when the response covers it.
     public static func weekSummary(containing date: LocalDate, calendar: CalendarResponse, today: LocalDate) -> WeekSummaryLine? {
         guard let w = calendar.week(containing: date) else { return nil }
-        return weekSummary(w, phase: calendar.phase(on: w.startDate), today: today)
+        return weekSummary(w, phase: calendar.phase(on: w.startDate), today: today, note: calendar.weekNote(w.isoWeek))
     }
 
     public static func day(_ date: LocalDate, calendar: CalendarResponse, today: LocalDate, units: UnitSystem,

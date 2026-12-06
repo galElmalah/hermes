@@ -150,12 +150,7 @@ private struct JournalEntryRow: View {
                     .foregroundStyle(c.fg3)
                     .lineLimit(1)
             }
-            Text(entry.body)
-                .font(Theme.Typography.body)
-                .foregroundStyle(c.fg1)
-                .lineSpacing(4)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            MarkdownView(text: entry.body)
         }
         .padding(.vertical, Theme.Space.xxs)
         .contentShape(Rectangle())
