@@ -101,6 +101,8 @@ public struct SessionCardModel: Hashable, Sendable, Identifiable {
     public var amountText: String?
     /// "On plan · 2:06 · 57.8 km" (time only for sessions not yet done)
     public var summaryLine: String
+    /// a few characters for a month-grid cell: "10.3k" for a done distance session, else "40m" / "1:10"
+    public var chipText: String?
     public var isKey: Bool
     public var intensity: IntensityClass
     public var showsIntensityDot: Bool
@@ -174,6 +176,7 @@ public struct SessionCardModel: Hashable, Sendable, Identifiable {
         self.timeText = time
         self.durationText = durationText
         self.amountText = amountText
+        self.chipText = SessionCardModel.chip(sport: sport, done: a != nil, durationSec: duration, distanceM: distance, units: units)
         self.summaryLine = [status, a == nil ? time : nil, durationText, amountText].compactMap { $0 }.joined(separator: Format.dot)
         self.isKey = isKey
         self.intensity = intensity
@@ -202,6 +205,23 @@ public struct SessionCardModel: Hashable, Sendable, Identifiable {
         if let amountText { spoken.append(amountText) }
         if isKey { spoken.append("key session") }
         self.accessibilityLabel = spoken.joined(separator: ", ")
+    }
+}
+
+extension SessionCardModel {
+    /// "10.3k" / "6.4mi" / "1.5k" (swim) for done distance sessions, else the duration ("40m", "1:10").
+    static func chip(sport: Sport, done: Bool, durationSec: Double?, distanceM: Double?, units: UnitSystem) -> String? {
+        if done, let d = distanceM, d >= 100 {
+            let u = Format.distanceUnit(sport: sport, units: units)
+            if u.unit == "m" || u.unit == "yd" {
+                let v = d / u.metresPer
+                return v >= 1000 ? Format.number(v / 1000, decimals: 1, trim: true) + "k" : Format.number(v, decimals: 0) + u.unit
+            }
+            let v = d / u.metresPer
+            return Format.number(v, decimals: v < 10 ? 1 : 0, trim: true) + (u.unit == "km" ? "k" : u.unit)
+        }
+        guard let s = durationSec, s > 0 else { return nil }
+        return Format.duration(s, style: .compact)
     }
 }
 

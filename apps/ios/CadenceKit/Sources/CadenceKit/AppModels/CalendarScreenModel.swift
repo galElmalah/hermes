@@ -58,6 +58,8 @@ public struct CalendarMark: Hashable, Sendable, Identifiable {
     public var intensity: IntensityClass
     public var showsIntensityDot: Bool
     public var intensityRamp: Int
+    /// "40m", "10.3k" — the short summary drawn in the grid cell
+    public var shortText: String?
 }
 
 public struct MonthCell: Hashable, Sendable, Identifiable {
@@ -185,7 +187,8 @@ public enum CalendarModels {
         let cards = calendar.map { DayCards.build($0, date: date, units: units) } ?? []
         let marks = cards.map { c in
             CalendarMark(id: c.id, sport: c.sport, state: c.line.state, isKey: c.isKey, intensity: c.intensity,
-                         showsIntensityDot: c.showsIntensityDot && c.activityId == nil, intensityRamp: c.intensityRamp)
+                         showsIntensityDot: c.showsIntensityDot && c.activityId == nil, intensityRamp: c.intensityRamp,
+                         shortText: c.chipText)
         }
         let hasEvent = !(calendar?.events(on: date).isEmpty ?? true)
         var spoken = Format.dateLong(date)
@@ -195,6 +198,7 @@ public enum CalendarModels {
             let done = cards.filter { $0.line.state == .done }.count
             spoken += ", \(cards.count) session\(cards.count == 1 ? "" : "s")"
             if done > 0 { spoken += ", \(done) done" }
+            spoken += ": " + cards.map { [$0.title, $0.chipText].compactMap { $0 }.joined(separator: " ") }.joined(separator: "; ")
             if cards.contains(where: { $0.isKey }) { spoken += ", key session" }
         }
         if hasEvent { spoken += ", race" }

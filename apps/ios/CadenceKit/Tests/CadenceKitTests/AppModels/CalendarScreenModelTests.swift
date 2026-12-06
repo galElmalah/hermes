@@ -53,6 +53,8 @@ final class CalendarScreenModelTests: XCTestCase {
         let css = try XCTUnwrap(cells.first { $0.date == "2026-11-25" })
         XCTAssertEqual(css.marks.first?.showsIntensityDot, true, "threshold is hard")
         XCTAssertEqual(css.marks.first?.intensityRamp, 5)
+        XCTAssertTrue(cells.flatMap(\.marks).allSatisfy { $0.shortText != nil }, "every session has a cell summary")
+        XCTAssertTrue(ninth.accessibilityLabel.contains(":"), "the spoken label lists the sessions")
 
         let loading = CalendarModels.month(nov, calendar: nil, today: cal.today)
         XCTAssertTrue(loading.weeks.flatMap(\.cells).allSatisfy { $0.marks.isEmpty })
@@ -131,5 +133,16 @@ final class CalendarScreenModelTests: XCTestCase {
         let noted = cal.settingDayNote(date: "2026-11-24", body: "Legs heavy")
         XCTAssertEqual(noted.dayNote(on: "2026-11-24")?.body, "Legs heavy")
         XCTAssertNil(noted.settingDayNote(date: "2026-11-24", body: "").dayNote(on: "2026-11-24"))
+    }
+
+    func testChipText() {
+        XCTAssertEqual(SessionCardModel.chip(sport: .run, done: true, durationSec: 3600, distanceM: 10_340, units: .metric), "10k")
+        XCTAssertEqual(SessionCardModel.chip(sport: .run, done: true, durationSec: 2600, distanceM: 7_311, units: .metric), "7.3k")
+        XCTAssertEqual(SessionCardModel.chip(sport: .run, done: false, durationSec: 2400, distanceM: 4_166, units: .metric), "40m", "planned: duration")
+        XCTAssertEqual(SessionCardModel.chip(sport: .run, done: false, durationSec: 4200, distanceM: nil, units: .metric), "1:10")
+        XCTAssertEqual(SessionCardModel.chip(sport: .swim, done: true, durationSec: 1800, distanceM: 1_500, units: .metric), "1.5k")
+        XCTAssertEqual(SessionCardModel.chip(sport: .swim, done: true, durationSec: 600, distanceM: 450, units: .metric), "450m")
+        XCTAssertEqual(SessionCardModel.chip(sport: .strength, done: true, durationSec: 1500, distanceM: nil, units: .metric), "25m")
+        XCTAssertNil(SessionCardModel.chip(sport: .run, done: false, durationSec: nil, distanceM: nil, units: .metric))
     }
 }

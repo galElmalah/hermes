@@ -30,7 +30,7 @@ struct CalendarScreen: View {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 header(c)
                 VStack(spacing: Theme.Space.xs) {
-                    weekdayRow(c)
+                    if mode == .month { weekdayRow(c) }
                     calendarBody(c, units: units)
                         .id(mode == .month ? month.string + model.weekStart.rawValue : (Day(selected)?.weekStart(model.weekStart).string ?? selected))
                         .transition(.push(from: swipeEdge))
@@ -144,9 +144,41 @@ struct CalendarScreen: View {
             }
         case .week:
             if let row = CalendarModels.week(containing: selected, calendar: remote.value, today: today, units: units, weekStart: model.weekStart) {
-                HStack(spacing: 2) {
-                    ForEach(row.cells) { cell in dayCell(cell, compact: false, c) }
+                VStack(spacing: Theme.Space.xxs) {
+                    ForEach(row.cells) { cell in agendaDay(cell, c, units: units) }
                 }
+            }
+        }
+    }
+
+    /// Week mode: one row per day with every session spelled out (title, time, duration, distance).
+    private func agendaDay(_ cell: MonthCell, _ c: ThemeColors, units: UnitSystem) -> some View {
+        let cards = remote.value.map { DayCards.build($0, date: cell.date, units: units) } ?? []
+        let events = remote.value?.events(on: cell.date) ?? []
+        let isSelected = cell.date == selected
+        return AgendaDayRow(cell: cell, isSelected: isSelected, selection: selection) {
+            if isSelected {
+                model.push(.day(cell.date))
+            } else {
+                withAnimation(Theme.Motion.snappy) { selected = cell.date }
+            }
+        } onDrop: { id in
+            drop(workoutId: id, on: cell.date)
+        } content: {
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                ForEach(events, id: \.id) { e in
+                    Label(e.name, systemImage: "flag.fill")
+                        .font(Theme.Typography.bodySmall.weight(.semibold))
+                        .foregroundStyle(c.fg1)
+                        .lineLimit(1)
+                }
+                if cards.isEmpty && events.isEmpty {
+                    Text(cell.date < today ? "Nothing logged" : "Rest")
+                        .font(Theme.Typography.bodySmall)
+                        .foregroundStyle(c.fg3)
+                        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                }
+                ForEach(cards) { card in sessionRow(card) }
             }
         }
     }
@@ -203,6 +235,8 @@ struct CalendarScreen: View {
             }
             if remote.value == nil && remote.isLoading {
                 LoadingBlock()
+            } else if mode == .week {
+                EmptyView()
             } else if cards.isEmpty {
                 Text("Nothing planned.")
                     .font(Theme.Typography.bodySmall)
@@ -301,8 +335,8 @@ struct CalendarScreen: View {
     }
 }
 
-/// One day in the grid or strip: day number (today = accent numeral; selected = surface pill) and up
-/// to three small session marks in sport colours (done = filled, planned = ring, missed = dim ring).
+/// One day in the month grid: day number (today = accent numeral; selected = surface pill) and up
+/// to two session chips ("40m", "10.3k") in sport colours, then "+n".
 @MainActor
 private struct DayCellView: View {
     let cell: MonthCell
@@ -313,35 +347,43 @@ private struct DayCellView: View {
     let onDrop: (String) -> Bool
     @Environment(\.hermesAccent) private var accent
     @State private var targeted = false
+    private var maxChips: Int { compact ? 2 : 3 }
 
     var body: some View {
         let c = Theme.colors(accent)
         Button(action: onTap) {
-            VStack(spacing: compact ? 4 : 6) {
+            VStack(spacing: 3) {
                 Text(cell.dayNumber)
                     .font(cell.isToday ? Font.callout.weight(.bold) : Font.callout)
                     .monospacedDigit()
                     .foregroundStyle(cell.isToday ? c.accentInk : (cell.isInMonth ? c.fg1 : c.fg4))
-                HStack(spacing: 3) {
-                    ForEach(cell.marks) { mark in
-                        MarkDot(mark: mark, size: compact ? 6 : 8)
+                    .frame(maxWidth: .infinity)
+                    // the race flag sits beside the number, so every row keeps the same height
+                    .overlay(alignment: .topTrailing) {
+                        if cell.hasEvent {
+                            Image(systemName: "flag.fill")
+                                .font(.system(size: 8))
+                                .foregroundStyle(c.fg2)
+                                .padding(.trailing, 3)
+                                .accessibilityHidden(true)
+                        }
                     }
-                    if cell.overflow > 0 {
-                        Text("+\(cell.overflow)")
-                            .font(.system(size: 8, weight: .semibold))
+                VStack(spacing: 2) {
+                    ForEach(cell.marks.prefix(maxChips)) { mark in
+                        SessionChip(mark: mark)
+                    }
+                    let more = cell.overflow + max(0, cell.marks.count - maxChips)
+                    if more > 0 {
+                        Text("+\(more)")
+                            .font(.system(size: 9, weight: .semibold))
                             .foregroundStyle(c.fg3)
                     }
                 }
-                .frame(height: 8)
-                // the flag row is always there, so a race day's number lines up with its row
-                Image(systemName: "flag.fill")
-                    .font(.system(size: 8))
-                    .foregroundStyle(c.fg3)
-                    .frame(height: 8)
-                    .opacity(cell.hasEvent ? 1 : 0)
-                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, minHeight: compact ? 50 : 72)
+            .padding(.top, 4)
+            .padding(.horizontal, 2)
+            .frame(maxWidth: .infinity, minHeight: compact ? 66 : 80, alignment: .top)
             .background {
                 if isSelected {
                     RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
@@ -366,24 +408,98 @@ private struct DayCellView: View {
     }
 }
 
-/// A session mark: filled when done, a ring when planned, dim when missed or skipped.
-private struct MarkDot: View {
+/// A day in the week agenda: weekday + number on the left, that day's sessions on the right.
+@MainActor
+private struct AgendaDayRow<Content: View>: View {
+    let cell: MonthCell
+    let isSelected: Bool
+    let selection: Namespace.ID
+    let onTap: () -> Void
+    let onDrop: (String) -> Bool
+    @ViewBuilder let content: () -> Content
+    @Environment(\.hermesAccent) private var accent
+    @State private var targeted = false
+
+    var body: some View {
+        let c = Theme.colors(accent)
+        HStack(alignment: .top, spacing: Theme.Space.s) {
+            Button(action: onTap) {
+                VStack(spacing: 0) {
+                    Text(Format.weekdayShort(cell.date))
+                        .font(Theme.Typography.label)
+                        .foregroundStyle(cell.isToday ? c.accentInk : c.fg3)
+                    Text(cell.dayNumber)
+                        .font(Theme.Typography.title3.weight(cell.isToday ? .bold : .regular))
+                        .monospacedDigit()
+                        .foregroundStyle(cell.isToday ? c.accentInk : c.fg1)
+                }
+                .frame(width: 44)
+                .padding(.vertical, Theme.Space.xs)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(cell.accessibilityLabel)
+            .accessibilityHint(isSelected ? "Opens the day" : "Selects the day")
+            content()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 2)
+        }
+        .padding(.horizontal, Theme.Space.xxs)
+        .padding(.vertical, Theme.Space.xxs)
+        .background {
+            if isSelected {
+                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                    .fill(c.surface2)
+                    .matchedGeometryEffect(id: "selected-day", in: selection)
+            } else if targeted {
+                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                    .fill(c.surfaceActive)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(c.fg4.opacity(0.25)).frame(height: 0.5).padding(.leading, 52)
+        }
+        .dropDestination(for: String.self) { items, _ in
+            guard let id = items.first else { return false }
+            return onDrop(id)
+        } isTargeted: { targeted = $0 }
+    }
+}
+
+/// One session in a grid cell: its sport colour as a left edge and a short summary ("40m", "10.3k").
+/// Done = tinted fill; planned = outline; missed = dim and struck; key sessions carry a star.
+private struct SessionChip: View {
     let mark: CalendarMark
-    let size: CGFloat
     @Environment(\.hermesAccent) private var accent
 
     var body: some View {
         let c = Theme.colors(accent)
         let color = DataColor.sport(mark.sport)
-        switch mark.state {
-        case .done:
-            Circle().fill(color).frame(width: size, height: size)
-        case .missed:
-            Circle().strokeBorder(c.fg4, lineWidth: 1.2).frame(width: size, height: size)
-        case .skipped:
-            Capsule().fill(c.fg4).frame(width: size, height: 1.5).frame(height: size)
-        case .planned, .unknown:
-            Circle().strokeBorder(color, lineWidth: 1.4).frame(width: size, height: size)
+        let dim = mark.state == .missed || mark.state == .skipped
+        HStack(spacing: 1) {
+            if mark.isKey {
+                Image(systemName: "star.fill").font(.system(size: 6, weight: .bold))
+            }
+            Text(mark.shortText ?? mark.sport.label)
+                .font(.system(size: 10, weight: mark.isKey ? .bold : .semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .strikethrough(mark.state == .missed, color: c.fg4)
+        }
+        .foregroundStyle(dim ? c.fg4 : (mark.state == .done ? c.fg1 : c.fg2))
+        .frame(maxWidth: .infinity, minHeight: 15)
+        .padding(.leading, 2)
+        .background {
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(mark.state == .done ? DataColor.sportTint(mark.sport) : Color.clear)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .strokeBorder(dim ? c.fg4.opacity(0.5) : color.opacity(mark.state == .done ? 0 : 0.7), lineWidth: 1)
+        }
+        .overlay(alignment: .leading) {
+            Capsule().fill(dim ? c.fg4 : color).frame(width: 2.5).padding(.vertical, 2).padding(.leading, 1)
         }
     }
 }
