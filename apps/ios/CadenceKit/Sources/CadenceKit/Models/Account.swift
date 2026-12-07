@@ -86,6 +86,9 @@ public struct AthleteSettings: Codable, Hashable, Sendable {
     /// push planned workouts this many days ahead
     public var garminAutoPushDays: Int
     public var onboarded: Bool
+    /// The athlete's overall goals / priorities for the coach (Markdown). Absent when none are set
+    /// (and from older servers).
+    public var goals: String?
 }
 
 /// `PATCH /api/settings` body: only the fields that change.
@@ -100,13 +103,15 @@ public struct SettingsPatch: Codable, Hashable, Sendable {
     public var garminAutoPushDays: Int?
     public var sex: Sex?
     public var birthYear: Int?
+    /// Overall goals (Markdown, max 4000 chars). An empty string clears them.
+    public var goals: String?
 
     public init(name: String? = nil, units: UnitSystem? = nil, weekStart: WeekStart? = nil, timezone: String? = nil,
                 theme: ThemePreference? = nil, accent: Accent? = nil, reducedMotion: Bool? = nil, garminAutoPushDays: Int? = nil,
-                sex: Sex? = nil, birthYear: Int? = nil) {
+                sex: Sex? = nil, birthYear: Int? = nil, goals: String? = nil) {
         self.name = name; self.units = units; self.weekStart = weekStart; self.timezone = timezone; self.theme = theme
         self.accent = accent; self.reducedMotion = reducedMotion; self.garminAutoPushDays = garminAutoPushDays
-        self.sex = sex; self.birthYear = birthYear
+        self.sex = sex; self.birthYear = birthYear; self.goals = goals
     }
 }
 

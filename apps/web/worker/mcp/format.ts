@@ -278,10 +278,25 @@ export function weekSummary(w: WeekSummary) {
     fitnessDelta: round(w.fitnessDelta, 1),
     weekOverWeekLoadPct: w.wowLoad === null ? undefined : round(w.wowLoad * 100),
     projectedDistanceM: w.isProjected && w.projectedDistanceM !== undefined ? round(w.projectedDistanceM) : undefined,
+    sessions:
+      w.projectedSessions === undefined
+        ? undefined
+        : clean({ done: w.doneSessions, stillPlanned: w.remainingSessions || undefined, total: w.projectedSessions, runs: w.projectedRuns }),
     rampVsLastWeekPct:
       w.rampLoad == null && w.rampSec == null && w.rampDistanceM == null
         ? undefined
         : clean({ load: w.rampLoad == null ? undefined : round(w.rampLoad * 100), time: w.rampSec == null ? undefined : round(w.rampSec * 100), distance: w.rampDistanceM == null ? undefined : round(w.rampDistanceM * 100) }),
+    /** Last week → this week, projected (done + still planned) totals. */
+    vsLastWeek:
+      w.prevProjectedSec === undefined
+        ? undefined
+        : clean({
+            sec: [round(w.prevProjectedSec), round(w.projectedSec)],
+            distanceM: [round(w.prevProjectedDistanceM ?? 0), round(w.projectedDistanceM ?? 0)],
+            load: [round(w.prevProjectedLoad ?? 0), round(w.projectedLoad)],
+            sessions: w.prevSessions === undefined || w.projectedSessions === undefined ? undefined : [w.prevSessions, w.projectedSessions],
+            runs: w.prevRuns === undefined || w.projectedRuns === undefined ? undefined : [w.prevRuns, w.projectedRuns],
+          }),
     isProjected: w.isProjected || undefined,
     bySport: w.bySport
       .filter((s) => s.plannedCount || s.doneCount)

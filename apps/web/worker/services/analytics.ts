@@ -351,6 +351,8 @@ function roundWeek(w: WeekSummary): WeekSummary {
     wowDistanceM: frac(w.wowDistanceM),
     ...(w.rampSec !== undefined ? { rampSec: frac(w.rampSec), rampLoad: frac(w.rampLoad ?? null), rampDistanceM: frac(w.rampDistanceM ?? null) } : {}),
     ...(w.projectedDistanceM !== undefined ? { projectedDistanceM: round(w.projectedDistanceM) } : {}),
+    ...(w.prevProjectedLoad !== undefined ? { prevProjectedLoad: round(w.prevProjectedLoad) } : {}),
+    ...(w.prevProjectedDistanceM !== undefined ? { prevProjectedDistanceM: round(w.prevProjectedDistanceM) } : {}),
     dailyLoad: w.dailyLoad.map(round),
     bySport: w.bySport.map((s) => ({ ...s, plannedLoad: round(s.plannedLoad), doneLoad: round(s.doneLoad), doneDistanceM: round(s.doneDistanceM), elevationGainM: round(s.elevationGainM) })),
   };

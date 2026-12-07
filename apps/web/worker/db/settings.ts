@@ -26,6 +26,12 @@ export async function updateSettings(db: D1Database, patch: Partial<Settings>): 
   for (const [k, v] of Object.entries(patch)) {
     if (v !== undefined) (next as Record<string, unknown>)[k] = v;
   }
+  // Free-text goals: trimmed; an empty string clears the key.
+  if (typeof next.goals === 'string') {
+    const g = next.goals.trim();
+    if (g) next.goals = g;
+    else delete next.goals;
+  }
   const parsed = Settings.parse(next);
   const now = nowIso();
   await run(

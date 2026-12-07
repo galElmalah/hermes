@@ -58,7 +58,7 @@ final class FormsAndConnectTests: XCTestCase {
         d.durationMin = 80
         let p2 = try XCTUnwrap(d.patch(from: w))
         XCTAssertEqual(p2.title, "Sweet spot 3×15′")
-        XCTAssertEqual(p2.plannedDurationSec, .value(4800))
+        XCTAssertNil(p2.plannedDurationSec, "with steps the server derives the duration")
 
         d.title = "   "
         XCTAssertFalse(d.isValid)

@@ -100,6 +100,7 @@ describe('MCP endpoint', () => {
     expect(m.result.serverInfo.name).toBe('hermes');
     expect(m.result.capabilities.tools).toBeDefined();
     expect(m.result.instructions).toContain('get_athlete_context');
+    expect(m.result.instructions).toContain('set_athlete_goals');
 
     // unsupported version → the server answers with one it supports
     const old = await rpc('initialize', { protocolVersion: '1999-01-01', capabilities: {}, clientInfo: { name: 'vitest', version: '1' } });
@@ -152,7 +153,7 @@ describe('MCP endpoint', () => {
       'get_athlete_context', 'get_calendar', 'get_today', 'get_workout', 'create_workout', 'update_workout', 'move_workout', 'delete_workout',
       'skip_workout', 'list_templates', 'list_activities', 'get_activity', 'get_fitness_trend', 'get_weekly_summary', 'get_wellness',
       'get_thresholds', 'set_threshold', 'list_events', 'create_event', 'update_event', 'delete_event', 'set_day_note', 'sync_now', 'push_workout_to_watch',
-      'log_weight', 'get_weight', 'set_weight_goal',
+      'log_weight', 'get_weight', 'set_weight_goal', 'set_athlete_goals',
     ]) {
       expect(byName.has(name), name).toBe(true);
       expect(byName.get(name)!.inputSchema.type).toBe('object');
@@ -176,6 +177,17 @@ describe('MCP endpoint', () => {
     expect(ctx.sports.run.thresholds.runThresholdPace).toBe('4:00/km');
     expect(ctx.sports.run.paceZones.zones[0].paceRange).toContain('/km');
     expect(ctx.garmin.connected).toBe(false);
+  });
+
+  it('records, returns and clears the athlete goals', async () => {
+    expect((await ok('get_athlete_context')).goals).toBeNull();
+    const set = await ok('set_athlete_goals', { goals: '1. Lose weight first\n2. Then rebuild running' });
+    expect(set.goals).toBe('1. Lose weight first\n2. Then rebuild running');
+    const ctx = await ok('get_athlete_context');
+    expect(Object.keys(ctx).indexOf('goals')).toBeLessThan(Object.keys(ctx).indexOf('profile'));
+    expect(ctx.goals).toContain('Lose weight first');
+    expect((await ok('set_athlete_goals', { goals: '' })).goals).toBeNull();
+    expect((await ok('get_athlete_context')).goals).toBeNull();
   });
 
   it('runs a create → get → update → move → skip → delete workout cycle', async () => {

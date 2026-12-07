@@ -332,6 +332,14 @@ extension APIClient {
         try await send(Endpoints.quickAdd(date: date, text: text, startTime: startTime))
     }
 
+    public func parseWorkoutText(sport: Sport, text: String, date: LocalDate? = nil) async throws -> WorkoutTextParse {
+        try await send(Endpoints.parseWorkoutText(sport: sport, text: text, date: date))
+    }
+
+    public func formatWorkoutText(sport: Sport, structure: WorkoutStructure, units: UnitSystem? = nil) async throws -> String {
+        try await send(Endpoints.formatWorkoutText(sport: sport, structure: structure, units: units)).text
+    }
+
     public func setWorkoutKey(id: String, _ isKey: Bool) async throws -> PlannedWorkout {
         var p = WorkoutPatch()
         p.isKey = isKey

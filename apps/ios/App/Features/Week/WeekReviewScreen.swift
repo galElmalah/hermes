@@ -166,13 +166,15 @@ private struct WeekHeadline: View {
                         .accessibilityLabel(Text(f.accessibilityText))
                 }
             }
-            if let wow = vm.wowLine {
+            if let comparison = vm.comparison {
+                WeekComparisonView(comparison: comparison)
+            } else if let wow = vm.wowLine {
                 Text(wow)
                     .font(Theme.Typography.bodySmall.monospacedDigit())
                     .foregroundStyle(c.fg2)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let caution = vm.cautionText {
+            if vm.comparison == nil, let caution = vm.cautionText {
                 Label {
                     Text(caution).foregroundStyle(c.fg1)
                 } icon: {

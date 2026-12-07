@@ -136,6 +136,20 @@ final class FixtureDecodingTests: XCTestCase {
         XCTAssertNil(e.sport)
     }
 
+    func testSettingsGoalsDecodeAndPatchEncodes() throws {
+        // absent on older servers / when none are set
+        XCTAssertNil(try Fixtures.decode(AthleteSettings.self, "settings").goals)
+        let json = #"{"name":"A","sex":"male","units":"metric","weekStart":"monday","timezone":"UTC","theme":"dark","accent":"blue","density":"comfortable","reducedMotion":false,"homeRoute":"calendar","garminAutoPushDays":7,"onboarded":true,"goals":"1. Lose weight first\n2. Then pick up training"}"#
+        let s = try APIClient.decode(AthleteSettings.self, from: Data(json.utf8))
+        XCTAssertEqual(s.goals, "1. Lose weight first\n2. Then pick up training")
+        // a patch sends only what changes; an empty string clears
+        let clear = try JSONSerialization.jsonObject(with: JSONEncoder().encode(SettingsPatch(goals: ""))) as? [String: Any]
+        XCTAssertEqual(clear?.count, 1)
+        XCTAssertEqual(clear?["goals"] as? String, "")
+        let other = try JSONSerialization.jsonObject(with: JSONEncoder().encode(SettingsPatch(name: "B"))) as? [String: Any]
+        XCTAssertNil(other?["goals"])
+    }
+
     func testSampleDataDecodes() {
         XCTAssertEqual(MobileSnapshot.preview.week.days.count, 7)
     }

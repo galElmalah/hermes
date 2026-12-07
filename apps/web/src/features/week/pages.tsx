@@ -54,6 +54,7 @@ import {
   toast,
   type SaveStatus,
 } from '@/ui';
+import { WeekCompareBlock } from '../calendar/shared/WeekExtras';
 import { deleteWorkouts, useApiToday, useCopyWeek, usePhases, useSaveWeekNote, useWeek, useWeekNote, useWeekWellness, type WeekBundle } from './data';
 
 const route = getRouteApi('/_app/week/$isoWeek');
@@ -220,7 +221,6 @@ function headlineSentence(s: WeekSummary, mode: Mode): string {
 
 function Headline({ s, p, mode }: { s: WeekSummary; p?: WeekSummary; mode: Mode }) {
   const future = mode === 'future';
-  const loadDelta = pct(s.doneLoad, p?.doneLoad);
   return (
     <div className="flex flex-col gap-8">
       <p className="max-w-[48ch] text-title-2 font-medium text-fg-1">{headlineSentence(s, mode)}</p>
@@ -248,36 +248,8 @@ function Headline({ s, p, mode }: { s: WeekSummary; p?: WeekSummary; mode: Mode 
           hint={s.formZone ? s.formZone[0].toUpperCase() + s.formZone.slice(1) : undefined}
         />
       </StatRow>
-      {!future && p && <WowLine s={s} p={p} mode={mode} caution={(loadDelta ?? 0) > 0.15 && mode === 'past'} />}
+      <WeekCompareBlock summary={s} previous={p} />
     </div>
-  );
-}
-
-/** Week over week in one line: "Against last week: hours −28 % (10:51), load −28 % (648), distance −13 % (144 km)." */
-function WowLine({ s, p, mode, caution }: { s: WeekSummary; p: WeekSummary; mode: Mode; caution: boolean }) {
-  const units = useUnits();
-  const du = distanceUnit('run', units);
-  const items = [
-    { name: 'hours', d: pct(s.doneSec, p.doneSec), was: fmtH(p.doneSec) },
-    { name: 'load', d: pct(s.doneLoad, p.doneLoad), was: fmtInt(p.doneLoad) },
-    { name: 'distance', d: pct(s.doneDistanceM, p.doneDistanceM), was: `${fmtInt(p.doneDistanceM / du.mPer)} ${du.unit}` },
-  ];
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-fg-2">
-      <span>{mode === 'current' ? 'So far against last week:' : 'Against last week:'}</span>
-      {items.map((it, i) => (
-        <span key={it.name} className="inline-flex items-center gap-1.5">
-          {it.name}
-          <DeltaBadge value={it.d} size="sm" />
-          <span className="text-fg-3">({it.was}){i < items.length - 1 ? ',' : '.'}</span>
-        </span>
-      ))}
-      {caution && (
-        <span className="inline-flex items-center gap-1.5 text-fg-1">
-          <TriangleAlert className="size-3.5 text-warn" aria-hidden /> Load rose more than 15 %.
-        </span>
-      )}
-    </p>
   );
 }
 

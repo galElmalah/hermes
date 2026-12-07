@@ -29,6 +29,17 @@ describe('settings', () => {
     expect(await json('/settings', { method: 'PATCH', body: { theme: 'dark' } })).toMatchObject({ accent: 'rose', theme: 'dark' });
     expect((await api('/settings', { method: 'PATCH', body: { accent: 'purple' } })).status).toBe(400);
   });
+
+  it('stores athlete goals (trimmed), keeps them across patches and clears them with an empty string', async () => {
+    const md = '## Goals\n1. Lose weight first\n2. Then pick up training';
+    expect(await json('/settings', { method: 'PATCH', body: { goals: `  ${md}\n` } })).toMatchObject({ goals: md });
+    expect(await json('/settings', { method: 'PATCH', body: { theme: 'light' } })).toMatchObject({ goals: md });
+    expect((await json('/settings')).goals).toBe(md);
+    const cleared = await json('/settings', { method: 'PATCH', body: { goals: '' } });
+    expect(cleared.goals).toBeUndefined();
+    expect((await json('/settings')).goals).toBeUndefined();
+    expect((await api('/settings', { method: 'PATCH', body: { goals: 'x'.repeat(4001) } })).status).toBe(400);
+  });
 });
 
 describe('thresholds & zones', () => {

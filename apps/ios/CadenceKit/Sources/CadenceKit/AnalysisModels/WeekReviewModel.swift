@@ -71,6 +71,8 @@ public struct WeekReviewModel: Hashable, Sendable {
     public var wowLine: String?
     /// "Load rose more than 15%."
     public var cautionText: String?
+    /// last week → this week: time, distance, sessions, load (replaces `wowLine` when present)
+    public var comparison: WeekComparison?
     public var days: [WeekDayRowModel]
     public var bySport: [SportRowModel]
     public var keySessions: [KeySessionRowModel]
@@ -107,6 +109,7 @@ public struct WeekReviewModel: Hashable, Sendable {
         let (wow, caution) = WeekReviewModel.wow(s, previous: r.previous, mode: mode, units: units)
         wowLine = wow
         cautionText = caution
+        comparison = WeekComparison(s, previous: r.previous, units: units)
         days = r.days.map { WeekReviewModel.dayRow($0, today: today, units: units) }
         bySport = s.bySport
             .filter { $0.doneSec > 0 || $0.plannedSec > 0 }

@@ -3,27 +3,31 @@
  *   PhaseTag  — the training period this week belongs to ("Build · Wk 2/3", a dot in the phase colour);
  *               it opens PeriodEditor, which also marks a new period from this week (incl. a one-tap
  *               3 build + 1 recovery cycle).
- *   RampLine  — the change from last week: load / time / distance, projected (done + still planned)
- *               for the current and future weeks, so a planned week already shows what it adds.
+ *   RampLine  — the change from last week as one short line of percentages (month view); its tooltip
+ *               spells out last week → this week.
+ *   WeekCompareBlock — the week view's "vs last week": time, distance, sessions and load as
+ *               last week → this week with the absolute and percentage change (projected = done +
+ *               still planned for the current and future weeks, so a planned week shows what it adds).
  *   WeekNotePreview — the week note (opening / review) as a two-line preview; the full note renders
  *               as Markdown in a popover.
  */
 import { Link } from '@tanstack/react-router';
-import { Pilcrow, Plus, Trash2, TriangleAlert } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pilcrow, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { PHASE_TYPES, type Phase } from '@cadence/core/domain';
 import { addDays, diffDays } from '@cadence/core/time';
 import { cn } from '@/lib/cn';
 import { formatPercent, formatWeekRange } from '@/lib/format';
 import { markdownToText } from '@/lib/markdown';
+import { useUnits } from '@/lib/units';
+import { compareRowText, RAMP_CAUTION, weekCompare, weekCompareText, type CompareRow } from '@/lib/weekCompare';
 import { links } from '@/shell/links';
 import { Button, Input, Markdown, NumberField, Popover, Select, toast } from '@/ui';
 import { PHASE_TYPE_LABEL, phaseColor, phaseWeekLabel } from '@/ui/domain/phase';
 import { usePhaseMutations } from '../day/kit';
 import type { WeekData } from './data';
 
-/** Big jumps get a caution mark (the usual "≤ 10–15 % a week" guidance). */
-export const RAMP_CAUTION = 0.15;
+export { RAMP_CAUTION };
 
 /** The week's period, with its colour; a button that opens the period editor. */
 export function PhaseTag({ week, open, onOpenChange, compact, className }: { week: WeekData; open: boolean; onOpenChange: (v: boolean) => void; compact?: boolean; className?: string }) {
@@ -140,8 +144,9 @@ function PeriodEditor({ week, onDone }: { week: WeekData; onDone: () => void }) 
   );
 }
 
-/** "Load +12% · Time +8% · Dist +10%" vs last week (projected for the current / future weeks). */
+/** "+12% load · +8% time · +10% km" vs last week (projected for the current / future weeks). */
 export function RampLine({ week, short, className }: { week: WeekData; short?: boolean; className?: string }) {
+  const units = useUnits();
   const s = week.summary;
   if (!s) return null;
   const parts: Array<{ k: string; v: number }> = [];
@@ -150,7 +155,8 @@ export function RampLine({ week, short, className }: { week: WeekData; short?: b
   if (s.rampDistanceM != null && Number.isFinite(s.rampDistanceM) && (s.projectedDistanceM ?? 0) > 0) parts.push({ k: short ? 'km' : 'distance', v: s.rampDistanceM });
   if (!parts.length) return null;
   const caution = (s.rampLoad ?? 0) > RAMP_CAUTION;
-  const label = `vs last week${s.isProjected ? ' (planned)' : ''}: ${parts.map((p) => `${p.k} ${formatPercent(p.v, { signed: true })}`).join(', ')}`;
+  const cmp = weekCompare(s, units);
+  const label = `vs last week${s.isProjected ? ' (planned)' : ''}: ${cmp ? weekCompareText(cmp) : parts.map((p) => `${p.k} ${formatPercent(p.v, { signed: true })}`).join(', ')}`;
   return (
     <span className={cn('flex min-w-0 items-center gap-1 text-label whitespace-nowrap num', caution ? 'text-fg-1' : 'text-fg-3', className)} title={label + (caution ? ' — a big jump' : '')} aria-label={label}>
       {caution && <TriangleAlert className="size-3 shrink-0 text-warn" aria-hidden />}
@@ -163,6 +169,81 @@ export function RampLine({ week, short, className }: { week: WeekData; short?: b
         ))}
       </span>
     </span>
+  );
+}
+
+function DeltaText({ r, className }: { r: CompareRow; className?: string }) {
+  const Arrow = r.direction === 'up' ? ArrowUp : r.direction === 'down' ? ArrowDown : null;
+  return (
+    <span className={cn('inline-flex min-w-0 items-center gap-1 whitespace-nowrap num', r.steep ? 'font-medium text-fg-1' : 'text-fg-3', className)} title={r.steep ? 'A big jump: more than 15 % on last week' : undefined}>
+      {Arrow && <Arrow className={cn('size-3 shrink-0', r.steep ? 'text-warn' : 'text-fg-4')} aria-hidden />}
+      <span>{r.delta}</span>
+      {r.pct != null && r.key !== 'sessions' && (
+        <>
+          <span className="text-fg-4">·</span>
+          <span>{formatPercent(r.pct, { signed: true })}</span>
+        </>
+      )}
+      {r.note && (
+        <>
+          <span className="text-fg-4">·</span>
+          <span className="text-fg-3">{r.note}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/**
+ * "vs last week" — time, distance, sessions and load as last week → this week, with the change
+ * (absolute and %). Rises above 15 % are marked (warn arrow, stronger text). `grid`: four compact
+ * stats (2×2 on narrow screens); `list`: one row each (hover card).
+ */
+export function WeekCompareBlock({ summary, previous, layout = 'grid', className }: { summary: WeekData['summary']; previous?: WeekData['summary']; layout?: 'grid' | 'list'; className?: string }) {
+  const units = useUnits();
+  if (!summary) return null;
+  const cmp = weekCompare(summary, units, previous);
+  if (!cmp) return null;
+  const heading = (
+    <span className="text-label text-fg-3">
+      vs last week
+      {cmp.includesPlanned && <span className="text-fg-4"> · incl. {cmp.remaining > 0 ? `${cmp.remaining} still planned` : 'the plan'}</span>}
+    </span>
+  );
+  if (layout === 'list')
+    return (
+      <div className={cn('flex flex-col gap-1 text-body-sm', className)} aria-label={`vs last week: ${weekCompareText(cmp)}`}>
+        {heading}
+        {cmp.rows.map((r) => (
+          <div key={r.key} className="flex flex-wrap items-baseline justify-between gap-x-3" title={compareRowText(r)}>
+            <span className="text-fg-3">{r.label}</span>
+            <span className="flex flex-wrap items-baseline justify-end gap-x-2 text-right num">
+              <span>
+                <span className="text-fg-3">{r.from}</span> <span className="text-fg-4">→</span> <span className="text-fg-1">{r.to}</span>
+              </span>
+              <DeltaText r={r} className="text-label" />
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  return (
+    <section className={cn('flex min-w-0 flex-col gap-2', className)} aria-label={`vs last week: ${weekCompareText(cmp)}`}>
+      {heading}
+      <dl className="grid min-w-0 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+        {cmp.rows.map((r) => (
+          <div key={r.key} className="flex min-w-0 flex-col gap-0.5" title={compareRowText(r)}>
+            <dt className="text-label text-fg-3">{r.label}</dt>
+            <dd className="flex min-w-0 flex-col gap-0.5">
+              <span className="truncate text-body-sm num">
+                <span className="text-fg-3">{r.from}</span> <span className="text-fg-4">→</span> <span className="font-medium text-fg-1">{r.to}</span>
+              </span>
+              <DeltaText r={r} className="text-label" />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

@@ -124,22 +124,31 @@ export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
   };
   const notes = new Map((input.weekNotes ?? []).map((n) => [n.isoWeek, n] as const));
 
-  const doneTotals = (start: LocalDate) => {
+  const isRemaining = (w: PlannedWorkout) => !pairedOf(w) && w.status === 'planned' && w.date >= today;
+  /** Done and projected (done + still-planned remainder) totals of the week starting at `start`. */
+  const weekTotals = (start: LocalDate) => {
     const b = buckets.get(start);
-    let sec = 0;
-    let load = 0;
-    let dist = 0;
+    const done = { sec: 0, load: 0, dist: 0, sessions: 0, runs: 0 };
     for (const a of b?.activities ?? []) {
-      sec += activitySec(a);
-      load += a.load || 0;
-      dist += a.distanceM ?? 0;
+      done.sec += activitySec(a);
+      done.load += a.load || 0;
+      done.dist += a.distanceM ?? 0;
+      done.sessions++;
+      if (a.sport === 'run') done.runs++;
     }
-    return { sec, load, dist };
+    const projected = { ...done };
+    for (const w of b?.workouts ?? []) {
+      if (!isRemaining(w)) continue;
+      projected.sec += w.plannedDurationSec ?? 0;
+      projected.load += w.plannedLoad ?? 0;
+      projected.dist += w.plannedDistanceM ?? 0;
+      projected.sessions++;
+      if (w.sport === 'run') projected.runs++;
+    }
+    return { done, projected };
   };
 
   const out: WeekSummary[] = [];
-  /** the previous week's projected totals (done + still planned), for the ramp */
-  let prevProjected: { sec: number; load: number; dist: number } | null = null;
   for (const isoWeek of eachWeek(from, to, ws)) {
     const start = isoWeekStart(isoWeek, ws);
     const end = addDays(start, 6);
@@ -177,7 +186,7 @@ export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
         keyPlanned++;
         if (paired) keyDone++;
       }
-      if (!paired && w.status === 'planned' && w.date >= today) {
+      if (isRemaining(w)) {
         remainSec += sec;
         remainLoad += load;
         remainDist += dist;
@@ -212,7 +221,8 @@ export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
       const di = diffDays(start, a.localDate);
       if (di >= 0 && di < 7) dailyLoad[di] += a.load || 0;
     }
-    const prev = doneTotals(addDays(start, -7));
+    const { done: prev, projected: prevProj } = weekTotals(addDays(start, -7));
+    const cur = weekTotals(start).projected;
     const fEnd = fitAt(end);
     const fPrev = fitAt(addDays(end, -7));
     const note = notes.get(isoWeek);
@@ -254,13 +264,21 @@ export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
     if (targetHours !== undefined) summary.targetHours = targetHours;
     if (targetLoad !== undefined) summary.targetLoad = targetLoad;
     if (phase) summary.phaseId = phase.id;
-    // Ramp: this week's projected volume (done + still planned) against last week's, so a planned
-    // week already shows how much it adds. Past weeks compare what was done.
-    const before = prevProjected ?? prev;
-    summary.rampSec = wow(summary.projectedSec, before.sec);
-    summary.rampLoad = wow(summary.projectedLoad, before.load);
-    summary.rampDistanceM = wow(summary.projectedDistanceM ?? 0, before.dist);
-    prevProjected = { sec: summary.projectedSec, load: summary.projectedLoad, dist: summary.projectedDistanceM ?? 0 };
+    // Frequency: sessions done, still planned (unpaired, not skipped, today or later) and both.
+    summary.doneSessions = b.activities.length;
+    summary.remainingSessions = cur.sessions - b.activities.length;
+    summary.projectedSessions = cur.sessions;
+    summary.projectedRuns = cur.runs;
+    // Ramp: this week's projected volume (done + still planned) against last week's projected
+    // volume, so a planned week already shows how much it adds. Past weeks compare what was done.
+    summary.prevProjectedSec = prevProj.sec;
+    summary.prevProjectedLoad = prevProj.load;
+    summary.prevProjectedDistanceM = prevProj.dist;
+    summary.prevSessions = prevProj.sessions;
+    summary.prevRuns = prevProj.runs;
+    summary.rampSec = wow(summary.projectedSec, prevProj.sec);
+    summary.rampLoad = wow(summary.projectedLoad, prevProj.load);
+    summary.rampDistanceM = wow(summary.projectedDistanceM ?? 0, prevProj.dist);
     out.push(summary);
   }
   return out;

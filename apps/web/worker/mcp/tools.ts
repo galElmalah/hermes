@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import {
   DAY_MARKER_TYPES,
+  GOALS_MAX,
   INTENSITY_CLASSES,
   PHASE_TYPES,
   SKIP_REASONS,
@@ -119,9 +120,9 @@ function span(from: string, to: string, max: number): number {
 const STRUCTURE_SYNTAX = `Workout text syntax (one step per line; repeats indent their children by 2 spaces):
 - Step: "- [role] <duration|distance> [target] [// cue]". Roles: wu (warm-up), cd (cool-down), r (recovery), rest. Duration 1h15m | 8m | 90s | 8:00; distance 400m | 2km | 10k | 1mi | 100y; "lap" = until lap button.
 - Repeat block: "Nx" on its own line followed by indented steps; or inline "6x 3m 110% / 3m 50%", "5x1000m r2m".
-- Targets: bare % = %FTP on bike/row, % of threshold pace on run/swim; 95%ftp, 85%hr, 250w, 240-260w, 150-160bpm, z2 (power zone on bike, HR zone elsewhere; "z2 pace" on run), 4:30/km, 4:20-4:30/km, 1:45/100m, css+3s, thr-5s, rpe 7, ramp 50-75%, easy|tempo|threshold|hard, 90rpm.
+- Targets: bare % = %FTP on bike/row, % of threshold pace on run/swim; 95%ftp, 85%hr, 250w, 240-260w, 150-160bpm, z2 (power zone on bike, HR zone elsewhere; "z2 pace" on run), 4:30/km, 4:20-4:30/km, 1:45/100m, css+3s, thr-5s, rpe 7 (only when no measurable target fits — prefer HR/pace for runs, power for bike), ramp 50-75%, easy|tempo|threshold|hard, 90rpm.
 - Swim extras: "pool 25m" line, strokes free|back|breast|fly|im|kick|drill, "+pull +paddles +fins", "on 1:50" send-off, "r 20s" rest.
-- Strength lines: "Back squat 4x6 @80kg rpe 8 r 2m" (exercise SETSxREPS [@weight] [rpe] [rest]).
+- Strength lines: "Back squat 4x6 @80kg r 2m" (exercise SETSxREPS [@weight] [rpe N] [rest]); usually just sets x reps (+ weight); add rpe only when effort-based loading is really intended.
 - Meta lines: "title: Text", "@key" (key session), "#tag", "intensity: tempo", "// comment".
 Examples:
 bike: "- wu 15m 55-65%\\n3x\\n  - 10m 95-100%\\n  - r 5m 55%\\n- cd 10m 50%"
@@ -244,7 +245,7 @@ export const TOOLS: ToolDef[] = [
     name: 'get_athlete_context',
     title: 'Athlete context',
     description:
-      "Start here. Returns the athlete's profile (name, sex, birth year, units preference, IANA timezone, week start), today's date in their timezone, current thresholds per sport (FTP W, run threshold pace, swim CSS, LTHR/max/resting HR bpm, weight kg) with the HR/power/pace zone tables derived from them, upcoming events (races) for the next 12 months, current Fitness/Fatigue/Form (42-day / 7-day load averages; form = fitness − fatigue), this week's planned vs done totals, body weight (latest reading, smoothed trend, kg/week rate and goal progress), and Garmin connection + last sync time. All dates are YYYY-MM-DD in the athlete's timezone; durations in seconds; distances in metres; speeds m/s with pace strings.",
+      "Start here. Returns the athlete's overall training goals first (`goals`: free-text Markdown in the athlete's own words, e.g. \"lose weight first, then build back into marathon training\" — plan from these and the A event before anything else; null when none are recorded, in which case ask the athlete and save them with set_athlete_goals) together with the body-weight goal progress (`bodyWeight.goal`), then the athlete's profile (name, sex, birth year, units preference, IANA timezone, week start), today's date in their timezone, current thresholds per sport (FTP W, run threshold pace, swim CSS, LTHR/max/resting HR bpm, weight kg) with the HR/power/pace zone tables derived from them, upcoming events (races) for the next 12 months, current Fitness/Fatigue/Form (42-day / 7-day load averages; form = fitness − fatigue), this week's planned vs done totals, body weight (latest reading, smoothed trend, kg/week rate and goal progress), and Garmin connection + last sync time. All dates are YYYY-MM-DD in the athlete's timezone; durations in seconds; distances in metres; speeds m/s with pace strings.",
     input: z.object({}),
     annotations: READ,
     run: async (_a, { api }) => {
@@ -258,6 +259,8 @@ export const TOOLS: ToolDef[] = [
       const events = await api.get<Event[]>('/events', { from: zones.date, to: addDays(zones.date, 365) });
       return {
         today: zones.date,
+        goals: settings.goals ?? null,
+        bodyWeight: weightHeadline(weight),
         profile: clean({
           name: settings.name || undefined,
           sex: settings.sex,
@@ -269,7 +272,6 @@ export const TOOLS: ToolDef[] = [
         note: 'Tool inputs and outputs are always metric (seconds, metres, m/s, W, bpm, kg) regardless of unitsPreference.',
         fitnessToday: fitnessDay(todayData.fitness),
         thisWeek: weekSummary(todayData.week),
-        bodyWeight: weightHeadline(weight),
         sports: zonesOut(zones),
         upcomingEvents: events.map((e) => ({ ...eventOut(e), daysUntil: diffDays(zones.date, e.date) })),
         garmin: garminOut(garmin),
@@ -394,7 +396,11 @@ export const TOOLS: ToolDef[] = [
       plannedDistanceM: z.number().positive().max(1_000_000).optional().describe('Unstructured sessions only: planned distance in metres'),
       intensity: intensity.optional(),
       isKey: z.boolean().optional().describe('Mark as a key session'),
-      description: z.string().max(10_000).optional().describe('Purpose / coaching notes (markdown)'),
+      description: z
+        .string()
+        .max(10_000)
+        .optional()
+        .describe("Markdown: this session's purpose and how to execute it (pacing, cues, what to feel). Do not restate the athlete's overall goals here — they live in get_athlete_context."),
       preNote: z.string().max(5_000).optional().describe('Short note shown before the session'),
       tags: z.array(z.string().max(40)).max(20).optional(),
     }),
@@ -461,7 +467,7 @@ export const TOOLS: ToolDef[] = [
       plannedDistanceM: z.number().positive().max(1_000_000).nullable().optional().describe('Unstructured: planned distance (m)'),
       intensity: intensity.optional(),
       isKey: z.boolean().optional(),
-      description: z.string().max(10_000).nullable().optional(),
+      description: z.string().max(10_000).nullable().optional().describe("Markdown: the session's purpose and how to execute it — not the athlete's overall goals"),
       preNote: z.string().max(5_000).nullable().optional(),
       tags: z.array(z.string().max(40)).max(20).optional().describe('Replaces all tags'),
       scope,
@@ -686,6 +692,21 @@ export const TOOLS: ToolDef[] = [
         to: e,
         days: r.days.map((d) => clean({ ...wellnessDay(d), load: round(d.load) || undefined, hrvBaseline: d.hrvBaseline, restingHrTrend: d.restingHrTrend, readiness: d.readiness })),
       };
+    },
+  }),
+
+  tool({
+    name: 'set_athlete_goals',
+    title: 'Set athlete goals',
+    description:
+      "Record or replace the athlete's overall training goals and priorities (Markdown, max 4000 chars) — e.g. \"1. Lose ~6 kg by March while keeping easy aerobic running. 2. Then rebuild toward a sub-3:30 marathon in the autumn.\" Use it when the athlete states or changes what they are training for (order of priorities, constraints, what matters most). This is coaching context returned by get_athlete_context — not shown in workouts, so do not copy it into workout descriptions. It replaces the whole text: read the current goals first and include what still applies. An empty string clears them. Race-specific targets belong on the event (create_event goal); the target body weight on set_weight_goal.",
+    input: z.object({
+      goals: z.string().max(GOALS_MAX).describe('The full goals text (Markdown). Empty string clears.'),
+    }),
+    annotations: WRITE({ idempotentHint: true }),
+    run: async ({ goals }, { api }) => {
+      const s = await api.send<Settings>('PATCH', '/settings', { goals });
+      return { goals: s.goals ?? null };
     },
   }),
 

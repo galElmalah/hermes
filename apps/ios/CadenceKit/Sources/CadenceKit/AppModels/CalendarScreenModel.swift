@@ -165,6 +165,8 @@ public struct WeekSummaryLine: Hashable, Sendable {
     public var phase: PhaseWeek? = nil
     /// change vs the previous week (projected for current / future weeks): load, time, distance
     public var ramp: [RampPart] = []
+    /// last week → this week: time, distance, sessions, load (nil when the server sends no previous totals)
+    public var comparison: WeekComparison? = nil
     /// the week note (Markdown) — the week opening or review
     public var note: String? = nil
 }
@@ -265,7 +267,8 @@ public enum CalendarModels {
                          hasEvent: hasEvent, accessibilityLabel: spoken)
     }
 
-    public static func weekSummary(_ w: WeekSummary, phase: Phase?, today: LocalDate, note: WeekNote? = nil) -> WeekSummaryLine {
+    public static func weekSummary(_ w: WeekSummary, phase: Phase?, today: LocalDate, note: WeekNote? = nil,
+                                   units: UnitSystem = .metric) -> WeekSummaryLine {
         let isFuture = w.startDate > today
         let title = [Format.weekLabel(w.isoWeek), phase?.label].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: Format.dot)
         let hours = Format.duration(isFuture ? w.plannedSec : w.doneSec)
@@ -277,12 +280,14 @@ public enum CalendarModels {
         let ramp = rampParts(w)
         var spoken = "\(title). \(hours) \(ofText). \(detail)."
         if let phaseWeek { spoken += " \(phaseWeek.text)." }
-        if !ramp.isEmpty { spoken += " Versus last week: " + ramp.map { "\($0.label) \($0.text)" }.joined(separator: ", ") + "." }
+        let comparison = WeekComparison(w, units: units)
+        if let comparison { spoken += " Versus last week: " + comparison.text + "." }
+        else if !ramp.isEmpty { spoken += " Versus last week: " + ramp.map { "\($0.label) \($0.text)" }.joined(separator: ", ") + "." }
         spoken += " Opens the week review."
         let body = note?.body.trimmingCharacters(in: .whitespacesAndNewlines)
         return WeekSummaryLine(isoWeek: w.isoWeek, title: title, hoursText: hours, ofText: ofText, fraction: fraction,
                                isFuture: isFuture, detailText: detail, accessibilityLabel: spoken,
-                               phase: phaseWeek, ramp: ramp, note: (body?.isEmpty ?? true) ? nil : body)
+                               phase: phaseWeek, ramp: ramp, comparison: comparison, note: (body?.isEmpty ?? true) ? nil : body)
     }
 
     /// Load, time and distance change vs the previous week; parts the server could not compute are left out.
@@ -302,9 +307,10 @@ public enum CalendarModels {
     }
 
     /// Week summary for the week containing `date`, when the response covers it.
-    public static func weekSummary(containing date: LocalDate, calendar: CalendarResponse, today: LocalDate) -> WeekSummaryLine? {
+    public static func weekSummary(containing date: LocalDate, calendar: CalendarResponse, today: LocalDate,
+                                   units: UnitSystem = .metric) -> WeekSummaryLine? {
         guard let w = calendar.week(containing: date) else { return nil }
-        return weekSummary(w, phase: calendar.phase(on: w.startDate), today: today, note: calendar.weekNote(w.isoWeek))
+        return weekSummary(w, phase: calendar.phase(on: w.startDate), today: today, note: calendar.weekNote(w.isoWeek), units: units)
     }
 
     public static func day(_ date: LocalDate, calendar: CalendarResponse, today: LocalDate, units: UnitSystem,
@@ -340,7 +346,7 @@ public enum CalendarModels {
             markersText: markers.isEmpty ? nil : markers.joined(separator: Format.dot),
             note: calendar.dayNote(on: date)?.body ?? "",
             wellnessText: wellnessParts.isEmpty ? nil : wellnessParts.joined(separator: Format.dot),
-            week: weekSummary(containing: date, calendar: calendar, today: today)
+            week: weekSummary(containing: date, calendar: calendar, today: today, units: units)
         )
     }
 

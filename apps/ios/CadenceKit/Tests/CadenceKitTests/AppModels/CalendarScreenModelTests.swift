@@ -166,5 +166,52 @@ final class CalendarScreenModelTests: XCTestCase {
         XCTAssertFalse(line.ramp[1].isSteep)
         XCTAssertEqual(line.note, "## Plan\n- easy")
         XCTAssertTrue(line.accessibilityLabel.contains("Versus last week: Load +45%, Dist +10%"))
+        XCTAssertNil(line.comparison, "no previous totals from an older server")
+    }
+
+    func testWeekComparison() throws {
+        let cal = try Fixtures.decode(CalendarResponse.self, "calendar")
+        var w = cal.weeks[1]
+        w.isProjected = true
+        w.doneSec = 9000
+        w.projectedSec = 16_500; w.projectedDistanceM = 34_200; w.projectedLoad = 344
+        w.doneSessions = 3; w.remainingSessions = 2; w.projectedSessions = 5; w.projectedRuns = 4
+        w.prevProjectedSec = 11_400; w.prevProjectedDistanceM = 28_800; w.prevProjectedLoad = 310; w.prevSessions = 4; w.prevRuns = 3
+        let sp = "\u{202F}"
+        let c = try XCTUnwrap(WeekComparison(w))
+        XCTAssertEqual(c.heading, "vs last week \u{00B7} incl. 2 still planned")
+        XCTAssertEqual(c.rows.map(\.key), [.time, .distance, .sessions, .load])
+        XCTAssertEqual(c.rows.map(\.from), ["3h\(sp)10m", "28.8", "4", "310"])
+        XCTAssertEqual(c.rows.map(\.to), ["4h\(sp)35m", "34.2\(sp)km", "5", "344"])
+        XCTAssertEqual(c.rows.map(\.delta), ["+1h\(sp)25m", "+5.4\(sp)km", "+1", "+34"])
+        XCTAssertEqual(c.rows.map(\.percent), ["+45%", "+19%", nil, "+11%"])
+        XCTAssertEqual(c.rows.map(\.isSteep), [true, true, false, false])
+        XCTAssertEqual(c.rows[2].changeText, "+1 \u{00B7} runs 3 \u{2192} 4")
+        XCTAssertEqual(c.rows[0].text, "Time 3h\(sp)10m \u{2192} 4h\(sp)35m (+1h\(sp)25m, +45%)")
+        XCTAssertTrue(c.hasSteepRise)
+
+        let line = CalendarModels.weekSummary(w, phase: nil, today: cal.today)
+        XCTAssertEqual(line.comparison, c)
+        XCTAssertTrue(line.accessibilityLabel.contains("Versus last week: Time 3h\(sp)10m \u{2192} 4h\(sp)35m"))
+
+        // a lighter week: drops, flat values, no runs note when every session is a run; imperial units
+        var e = w
+        e.isProjected = false; e.remainingSessions = 0
+        e.projectedSec = 7200; e.projectedLoad = 310; e.projectedDistanceM = 16_093.44; e.projectedSessions = 3; e.projectedRuns = 3
+        e.prevProjectedSec = 7200; e.prevProjectedDistanceM = 32_186.88; e.prevSessions = 4; e.prevRuns = 4
+        let d = try XCTUnwrap(WeekComparison(e, units: .imperial))
+        XCTAssertEqual(d.heading, "vs last week")
+        XCTAssertEqual(d.rows.map(\.delta), ["\u{00B1}0m", "\u{2212}10\(sp)mi", "\u{2212}1", "\u{00B1}0"])
+        XCTAssertEqual(d.rows.map(\.direction), [.flat, .down, .down, .flat])
+        XCTAssertNil(d.rows[2].note)
+        XCTAssertFalse(d.hasSteepRise)
+
+        // fallback to the previous summary; nothing to compare → nil
+        var bare = cal.weeks[1]
+        bare.projectedSec = 3600; bare.projectedLoad = 40
+        XCTAssertNil(WeekComparison(bare))
+        var prev = bare
+        prev.projectedSec = 1800
+        XCTAssertEqual(WeekComparison(bare, previous: prev)?.rows.first?.percent, "+100%")
     }
 }

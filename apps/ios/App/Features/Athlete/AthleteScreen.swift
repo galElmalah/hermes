@@ -2,7 +2,8 @@ import SwiftUI
 import CadenceKit
 
 /// The athlete's own space (web /athlete): who you are, how much you train, what you train with,
-/// and a view per sport. Sport chips scroll sideways and stay pinned under the header.
+/// and a view per sport. Sport chips scroll sideways and stay pinned under the header. Under the
+/// header: the athlete's goals (Markdown) — the context the coach plans from.
 ///
 ///   All     this year by sport · fitness now · gear in use (switch shoes / bike) · thresholds
 ///   <sport> summary · power / running profile · thresholds · calculator · records · bests over
@@ -32,6 +33,9 @@ struct AthleteScreen: View {
                 VStack(alignment: .leading, spacing: Theme.Space.xl) {
                     AthleteHeaderView(model: AthleteHeaderModel(settings: model.settings, weightKg: AthleteHeaderModel.weight(store.thresholds.value),
                                                                 weeks: weeks, today: today, units: model.units))
+                    if model.settings != nil {
+                        AthleteGoalsSection()
+                    }
                     if store.weekly.isOffline || store.gear.isOffline {
                         OfflineNotice(storedAt: store.weekly.storedAt)
                     }

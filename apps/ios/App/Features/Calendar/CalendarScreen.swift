@@ -129,7 +129,7 @@ struct CalendarScreen: View {
     /// The selected week's summary (period, ramp vs last week) and its note.
     @ViewBuilder
     private var weekCards: some View {
-        if let cal = remote.value, let line = CalendarModels.weekSummary(containing: selected, calendar: cal, today: today) {
+        if let cal = remote.value, let line = CalendarModels.weekSummary(containing: selected, calendar: cal, today: today, units: model.units) {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 WeekSummaryCard(line: line) {
                     let start = Day(selected)?.weekStart(model.weekStart).string ?? selected
@@ -576,7 +576,7 @@ private struct PhaseBand: View {
 }
 
 /// The selected week's summary: "W47 · Run base", the period ("Build · week 2 of 3"), hours done of
-/// plan + thin bar, "Load 464 · Form −6", and the change vs last week (load, time, distance).
+/// plan + thin bar, "Load 464 · Form −6", and last week → this week (time, distance, sessions, load).
 @MainActor
 struct WeekSummaryCard: View {
     let line: WeekSummaryLine
@@ -615,7 +615,10 @@ struct WeekSummaryCard: View {
                         .foregroundStyle(c.fg2)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
-                    if !line.ramp.isEmpty {
+                    if let comparison = line.comparison {
+                        WeekComparisonView(comparison: comparison)
+                            .padding(.top, Theme.Space.xs)
+                    } else if !line.ramp.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("vs last week").font(Theme.Typography.caption).foregroundStyle(c.fg3)
                             ViewThatFits(in: .horizontal) {

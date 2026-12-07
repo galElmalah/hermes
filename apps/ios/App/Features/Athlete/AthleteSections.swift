@@ -5,6 +5,51 @@ import CadenceKit
 // Athlete sections shared by All and the sport views: gear in use, thresholds, records, weekly
 // volume and recent sessions.
 
+// MARK: - Goals
+
+/// The athlete's overall goals (Settings.goals, Markdown): what they train for and in what order —
+/// context for the coach. Saves as you type; clearing the text removes them.
+@MainActor
+struct AthleteGoalsSection: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.hermesAccent) private var accent
+    @State private var draft = ""
+    /// the text last loaded or saved (a draft that differs has unsaved edits)
+    @State private var saved = ""
+
+    static let maxLength = 4000
+
+    var body: some View {
+        let c = Theme.colors(accent)
+        let server = model.settings?.goals ?? ""
+        AthleteSection("Goals", note: "What you're training for and in what order. Your coach plans from this.", id: "athlete-goals") {
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                MarkdownNoteField(prompt: "e.g. Lose ~5 kg by spring while keeping easy running, then build for an autumn marathon\u{2026}",
+                                  text: $draft, lineLimit: 4...20, accessibilityLabel: "Goals")
+                if draft.count > Self.maxLength {
+                    Text("\(draft.count - Self.maxLength) characters over the \(Self.maxLength) limit")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(DataColor.serious)
+                }
+            }
+            .foregroundStyle(c.fg1)
+        }
+        .onAppear { draft = server; saved = server }
+        .onChange(of: server) { _, now in
+            // adopt a change from elsewhere (another device / the coach) unless there are unsaved edits
+            if draft == saved, now != draft.trimmingCharacters(in: .whitespacesAndNewlines) { draft = now; saved = now }
+        }
+        .task(id: draft) {
+            guard draft != saved, draft.count <= Self.maxLength else { return }
+            try? await Task.sleep(for: .milliseconds(900))
+            if Task.isCancelled { return }
+            let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            saved = draft
+            model.updateSettings(SettingsPatch(goals: value), doing: "save your goals") { $0.goals = value.isEmpty ? nil : value }
+        }
+    }
+}
+
 // MARK: - Gear in use
 
 @MainActor

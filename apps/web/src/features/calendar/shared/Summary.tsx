@@ -23,7 +23,7 @@ import { Menu } from '@/ui/Menu';
 import { Skeleton } from '@/ui/Skeleton';
 import type { WeekData } from './data';
 import { usePeekTrigger } from './Peek';
-import { PhaseTag, phaseBandStyle, RampLine, WeekNoteInline, WeekNotePreview } from './WeekExtras';
+import { PhaseTag, phaseBandStyle, RampLine, WeekCompareBlock, WeekNoteInline, WeekNotePreview } from './WeekExtras';
 
 export interface SummaryMenuHandlers {
   onCopyWeek?: (isoWeek: string, anchor: HTMLElement) => void;
@@ -133,8 +133,8 @@ export const WeekSummaryBlock = memo(function WeekSummaryBlock({ week, variant, 
   const future = !current && s.isProjected && s.doneSec === 0;
   const hours = future ? s.plannedSec : s.doneSec;
   const load = future ? s.plannedLoad : s.doneLoad;
-  // The change from last week (load / time / distance, projected for current and future weeks) is
-  // the RampLine; the old single WoW badge would repeat it.
+  // The change from last week (projected for current and future weeks) is the RampLine (month) or
+  // the WeekCompareBlock (week view header); the old single WoW badge would repeat it.
   const formTitle = `End-of-week form${s.isProjected ? ' (projected)' : ''}${s.formZone ? ` · ${FORM_ZONE_META[s.formZone].label}` : ''}`;
   const empty = s.plannedSec === 0 && s.doneSec === 0;
   const peekProps = { onPointerEnter: peek.onPointerEnter, onPointerLeave: peek.onPointerLeave, onPointerDown: peek.onPointerDown };
@@ -170,7 +170,6 @@ export const WeekSummaryBlock = memo(function WeekSummaryBlock({ week, variant, 
       <div data-summary className={cn('flex min-w-0 flex-wrap items-center gap-x-8 gap-y-3', className)}>
         <div className="flex basis-full items-center gap-4">
           <PhaseTag week={week} open={periodOpen} onOpenChange={setPeriodOpen} />
-          <RampLine week={week} />
         </div>
         <div className="flex min-w-[12rem] flex-col gap-2">
           <span className="flex items-baseline gap-1.5 num">
@@ -199,6 +198,7 @@ export const WeekSummaryBlock = memo(function WeekSummaryBlock({ week, variant, 
           </Link>
           <WeekMenu week={week} handlers={handlers} onPeriod={onPeriod} />
         </span>
+        <WeekCompareBlock summary={s} className="basis-full" />
         {week.note && <WeekNoteInline week={week} className="basis-full" />}
       </div>
     );

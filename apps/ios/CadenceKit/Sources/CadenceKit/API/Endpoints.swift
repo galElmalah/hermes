@@ -77,6 +77,19 @@ public enum Endpoints {
         .send(.post, "/api/workouts/quick", json: QuickBody(date: date, text: text, startTime: startTime))
     }
 
+    struct ParseBody: Encodable { let sport: Sport; let text: String; let date: LocalDate? }
+    /// Workout text → structure + issues (thresholds on `date` resolve `css±`/`thr±` offsets).
+    public static func parseWorkoutText(sport: Sport, text: String, date: LocalDate? = nil) -> Endpoint<WorkoutTextParse> {
+        .send(.post, "/api/workouts/parse", json: ParseBody(sport: sport, text: text, date: date))
+    }
+
+    struct FormatBody: Encodable { let sport: Sport; let structure: WorkoutStructure; let units: String? }
+    /// Structure → canonical workout text (paces in the athlete's units).
+    public static func formatWorkoutText(sport: Sport, structure: WorkoutStructure, units: UnitSystem? = nil) -> Endpoint<WorkoutTextFormat> {
+        let u = units.flatMap { $0 == .unknown ? nil : $0.rawValue }
+        return .send(.post, "/api/workouts/format", json: FormatBody(sport: sport, structure: structure, units: u))
+    }
+
     struct RestoreBody: Encodable { let workouts: [PlannedWorkout] }
     /// Undo for deletes: re-inserts the rows returned by `deleteWorkout`.
     public static func restoreWorkouts(_ workouts: [PlannedWorkout]) -> Endpoint<RestoredWorkouts> {

@@ -137,6 +137,45 @@ describe('buildWeekSummaries', () => {
     expect(weeks[0].rampLoad).toBeNull();
   });
 
+  it('frequency and the previous week\'s projected totals (the "from" side of the ramp)', () => {
+    // W47: 2 activities done; w4 (today) and w5 still planned; w2 missed (past), w3 skipped.
+    expect(w).toMatchObject({
+      doneSessions: 2,
+      remainingSessions: 2,
+      projectedSessions: 4,
+      projectedRuns: 1,
+      prevProjectedSec: 3000,
+      prevProjectedLoad: 50,
+      prevProjectedDistanceM: 25000,
+      prevSessions: 1,
+      prevRuns: 0,
+    });
+    // W46 had nothing before it.
+    expect(weeks[0]).toMatchObject({ doneSessions: 1, projectedSessions: 1, prevProjectedSec: 0, prevSessions: 0 });
+  });
+
+  it('a future week compares with the current week\'s projected volume, even as the first week in range', () => {
+    const next = buildWeekSummaries({
+      workouts: [...workouts, wo({ id: 'n1', date: '2026-11-24', sport: 'run', plannedDurationSec: 3600, plannedLoad: 50, plannedDistanceM: 10000 })],
+      activities,
+      fitness,
+      from: '2026-11-23',
+      to: '2026-11-29',
+      today,
+    })[0];
+    expect(next).toMatchObject({
+      projectedSec: 3600,
+      projectedSessions: 1,
+      projectedRuns: 1,
+      prevProjectedSec: 14300,
+      prevProjectedLoad: 220,
+      prevProjectedDistanceM: 84000,
+      prevSessions: 4,
+      prevRuns: 1,
+    });
+    near(next.rampSec!, (3600 - 14300) / 14300, 1e-12);
+  });
+
   it('end-of-week fitness from the (projected) series', () => {
     const end = fitness.find((f) => f.date === '2026-11-22')!;
     const prevEnd = fitness.find((f) => f.date === '2026-11-15')!;

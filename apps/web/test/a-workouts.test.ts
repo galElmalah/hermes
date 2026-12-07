@@ -219,6 +219,16 @@ describe('workouts: quick add, estimate, parse', () => {
     const est = (s: unknown) => json('/workouts/estimate', { method: 'POST', body: { sport: 'bike', structure: s } });
     expect((await est(again.structure)).plannedDurationSec).toBe((await est(p.structure)).plannedDurationSec);
   });
+
+  it('formats paces in the requested units', async () => {
+    const p = await json('/workouts/parse', { method: 'POST', body: { sport: 'run', text: '- 2km 4:30/km' } });
+    const metric = await json('/workouts/format', { method: 'POST', body: { sport: 'run', structure: p.structure } });
+    expect(metric.text).toContain('/km');
+    const imperial = await json('/workouts/format', { method: 'POST', body: { sport: 'run', structure: p.structure, units: 'imperial' } });
+    expect(imperial.text).toContain('/mi');
+    const again = await json('/workouts/parse', { method: 'POST', body: { sport: 'run', text: imperial.text } });
+    expect(again.issues.filter((i: { severity: string }) => i.severity === 'error')).toHaveLength(0);
+  });
 });
 
 describe('calendar bulk', () => {

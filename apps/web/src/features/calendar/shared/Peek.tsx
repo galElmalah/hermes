@@ -40,7 +40,7 @@ import { FORM_ZONE_META } from '@/ui/domain/Status';
 import type { CalendarModel, WeekData } from './data';
 import { useCal } from './store';
 import { markdownToText } from '@/lib/markdown';
-import { RampLine } from './WeekExtras';
+import { WeekCompareBlock } from './WeekExtras';
 
 export type PeekTarget = { kind: 'card'; key: string } | { kind: 'week'; key: string };
 type PeekState = (PeekTarget & { rect: DOMRect }) | null;
@@ -273,8 +273,8 @@ function WeekPeek({ week }: { week: WeekData }) {
           {week.phase && <span className="font-normal text-fg-3"> · {week.phase.phase.label}, week {week.phase.index} of {week.phase.count}</span>}
         </span>
         <span className="text-label text-fg-3">{formatWeekRange(week.start, true)}</span>
-        <RampLine week={week} className="pt-1" />
       </div>
+      <WeekCompareBlock summary={s} layout="list" />
       {week.note && <p className="line-clamp-4 text-body-sm text-fg-2">{clean(week.note.body)}</p>}
       <div className="flex flex-col gap-1 text-body-sm">
         {row(

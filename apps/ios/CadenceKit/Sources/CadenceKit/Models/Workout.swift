@@ -306,6 +306,40 @@ public struct TextIssue: Codable, Hashable, Sendable {
     public var message: String
     /// "error" | "warning" | "info"
     public var severity: String
+
+    public init(line: Int, col: Int, message: String, severity: String) {
+        self.line = line; self.col = col; self.message = message; self.severity = severity
+    }
+
+    public var isError: Bool { severity == "error" }
+}
+
+/// `POST /api/workouts/parse` response: the workout text as a structure (ids are fresh each parse).
+public struct WorkoutTextParse: Codable, Hashable, Sendable {
+    public struct Meta: Codable, Hashable, Sendable {
+        public var isKey: Bool?
+        public var tags: [String]?
+        public var intensity: IntensityClass?
+
+        public init(isKey: Bool? = nil, tags: [String]? = nil, intensity: IntensityClass? = nil) {
+            self.isKey = isKey; self.tags = tags; self.intensity = intensity
+        }
+    }
+
+    public var structure: WorkoutStructure
+    /// From a `title:` / `# Title` line in the text.
+    public var title: String?
+    public var issues: [TextIssue]
+    public var meta: Meta?
+
+    public init(structure: WorkoutStructure, title: String? = nil, issues: [TextIssue] = [], meta: Meta? = nil) {
+        self.structure = structure; self.title = title; self.issues = issues; self.meta = meta
+    }
+}
+
+/// `POST /api/workouts/format` response.
+public struct WorkoutTextFormat: Codable, Hashable, Sendable {
+    public var text: String
 }
 
 /// `DELETE /api/workouts/:id` response (the deleted rows, for undo via `restoreWorkouts`).

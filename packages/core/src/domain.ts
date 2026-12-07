@@ -951,6 +951,9 @@ export const WeightGoal = z.object({
 });
 export type WeightGoal = z.infer<typeof WeightGoal>;
 
+/** Max length of Settings.goals (Markdown). */
+export const GOALS_MAX = 4000;
+
 export const Settings = z.object({
   name: z.string(),
   sex: z.enum(['male', 'female', 'unspecified']),
@@ -970,6 +973,10 @@ export const Settings = z.object({
   onboarded: z.boolean(),
   /** Body-weight goal (optional). Progress is measured from startKg on startDate. */
   weightGoal: WeightGoal.optional(),
+  /** The athlete's overall goals / priorities for the coach (Markdown), e.g. "lose weight first, then
+   *  build back up to a marathon". Context for planning — not repeated in workout descriptions.
+   *  PATCH with an empty string to clear. */
+  goals: z.string().max(GOALS_MAX).optional(),
 });
 export type Settings = z.infer<typeof Settings>;
 
@@ -1098,6 +1105,18 @@ export const WeekSummary = z.object({
   rampSec: z.number().nullable().optional(),
   rampLoad: z.number().nullable().optional(),
   rampDistanceM: z.number().nullable().optional(),
+  /** Frequency: activities done, planned sessions still to come (unpaired, not skipped, today or later), and both. */
+  doneSessions: z.number().int().optional(),
+  remainingSessions: z.number().int().optional(),
+  projectedSessions: z.number().int().optional(),
+  /** Runs among projectedSessions. */
+  projectedRuns: z.number().int().optional(),
+  /** The previous week's projected totals (done + still planned; = done for past weeks) — the "from" side of the ramp. */
+  prevProjectedSec: z.number().optional(),
+  prevProjectedLoad: z.number().optional(),
+  prevProjectedDistanceM: z.number().optional(),
+  prevSessions: z.number().int().optional(),
+  prevRuns: z.number().int().optional(),
   isProjected: z.boolean(), // week ends in the future
   hasNote: z.boolean(),
   phaseId: z.string().optional(),

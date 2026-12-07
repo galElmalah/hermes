@@ -97,9 +97,9 @@ export const workoutsRoutes = new Hono<AppEnv>()
     const r = parseWorkoutText(text, sport, { thresholds: th });
     return c.json({ structure: r.structure, ...(r.title ? { title: r.title } : {}), issues: r.issues, meta: r.meta });
   })
-  .post('/workouts/format', validate('json', z.object({ sport: Sport, structure: WorkoutStructure })), async (c) => {
-    const { sport, structure } = c.req.valid('json');
-    return c.json({ text: formatWorkoutText(structure, sport) });
+  .post('/workouts/format', validate('json', z.object({ sport: Sport, structure: WorkoutStructure, units: z.enum(['metric', 'imperial']).optional() })), async (c) => {
+    const { sport, structure, units } = c.req.valid('json');
+    return c.json({ text: formatWorkoutText(structure, sport, units ? { units } : {}) });
   })
   .get('/workouts/:id', async (c) => {
     const w = await decorateOne(c.env, await mustGet(c.env, c.req.param('id')));

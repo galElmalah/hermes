@@ -81,6 +81,17 @@ public struct WeekSummary: Codable, Hashable, Sendable {
     public var rampSec: Double?
     public var rampLoad: Double?
     public var rampDistanceM: Double?
+    /// frequency: activities done, planned sessions still to come, both; runs among them (older servers omit these)
+    public var doneSessions: Int?
+    public var remainingSessions: Int?
+    public var projectedSessions: Int?
+    public var projectedRuns: Int?
+    /// the previous week's projected totals (done + still planned; = done for past weeks): the "from" side of the ramp
+    public var prevProjectedSec: Double?
+    public var prevProjectedLoad: Double?
+    public var prevProjectedDistanceM: Double?
+    public var prevSessions: Int?
+    public var prevRuns: Int?
     public var isProjected: Bool
     public var hasNote: Bool
     public var phaseId: String?

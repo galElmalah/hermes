@@ -1,6 +1,7 @@
 /**
  * /athlete — the athlete's own space: who you are, how much you train, what you train with, and a
- * view per sport (Bike · Run · Swim …). Phone first: one column, sport tabs that scroll sideways,
+ * view per sport (Bike · Run · Swim …). Under the header: your goals (Markdown, Settings.goals) —
+ * the context your coach plans from. Phone first: one column, sport tabs that scroll sideways,
  * tap targets ≥ 36 px.
  *
  *   All     this year / last 4 weeks by sport · fitness now · gear in use (switch the current pair
@@ -8,18 +9,19 @@
  *   <sport> thresholds for the sport · records (all-time + 90 days, linked) · race predictions (run)
  *           · gear for the sport · weekly volume · recent sessions
  */
-import { SPORT_META, type GearKind, type GearSummary, type Sport, type ThresholdSnapshot, type WeekSummary } from '@cadence/core/domain';
+import { GOALS_MAX, SPORT_META, type GearKind, type GearSummary, type Sport, type ThresholdSnapshot, type WeekSummary } from '@cadence/core/domain';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, Check, ChevronDown, PencilLine } from 'lucide-react';
-import { useMemo, type ComponentProps } from 'react';
+import { useMemo, useState, type ComponentProps } from 'react';
 import { SportMixBar, T, WeeklyBars } from '@/charts';
 import { cn } from '@/lib/cn';
 import { distanceParts, formatDayShort, formatDuration, formatNumber, monthShort, paceParts } from '@/lib/format';
 import { useGear, useUpdateGear } from '@/lib/queries/gear';
-import { useCurrentThresholds, useSettings } from '@/lib/queries/shared';
+import { useCurrentThresholds, useSettings, useUpdateSettings } from '@/lib/queries/shared';
 import { useUnits, type UnitPrefs } from '@/lib/units';
 import { links } from '@/shell/links';
-import { GearDueMark, GearGlyph, Page, PageHeader, Popover, Section, Skeleton, SportGlyph, StatRow, StatTile, toast } from '@/ui';
+import { GearDueMark, GearGlyph, MarkdownNote, Page, PageHeader, Popover, SaveIndicator, Section, Skeleton, SportGlyph, StatRow, StatTile, Textarea, toast } from '@/ui';
+import { useChangeAutosave } from '../calendar/day/kit';
 import { useActivityList, type PeakRange } from '../activities/data';
 import { SPORT_TEXT } from '../activities/fmt';
 import { useApiToday, usePeaks, useWeekly } from '../trends/data';
@@ -55,6 +57,7 @@ export function AthletePage() {
       <Section>
         <AthleteHeader name={settings.data?.name} birthYear={settings.data?.birthYear} sex={settings.data?.sex} weeks={weeks} />
       </Section>
+      {settings.data ? <GoalsSection initial={settings.data.goals ?? ''} /> : <Skeleton className="h-24 w-full" radius="lg" />}
       <nav aria-label="Sports" className="sticky top-(--header-h) z-(--z-sticky) -mx-4 -mt-4 flex gap-1 overflow-x-auto bg-canvas px-4 py-2 [scrollbar-width:none] md:-mx-6 md:px-6 xl:-mx-12 xl:px-12">
         {[null, ...sports].map((s) => {
           const on = tab === s;
@@ -120,6 +123,33 @@ function AthleteHeader({ name, birthYear, sex, weeks }: { name?: string; birthYe
         <PencilLine className="size-4" />
       </Link>
     </div>
+  );
+}
+
+// ───────────────────────────── goals ─────────────────────────────
+
+/** The athlete's overall goals (Settings.goals): context for the coach, autosaved; empty clears. */
+function GoalsSection({ initial }: { initial: string }) {
+  const update = useUpdateSettings();
+  const [v, setV] = useState(initial);
+  const status = useChangeAutosave(v, (x) => update.mutateAsync({ goals: x.trim() }), 800);
+  return (
+    <Section title="Goals" description="What you're training for and in what order. Your coach plans from this." actions={<SaveIndicator status={status} />}>
+      <MarkdownNote value={v} label="Goals">
+        {() => (
+          <Textarea
+            aria-label="Goals"
+            value={v}
+            onChange={(e) => setV(e.target.value)}
+            maxLength={GOALS_MAX}
+            minRows={4}
+            maxRows={24}
+            placeholder={'e.g.\n1. Lose ~5 kg by spring while keeping easy running\n2. Then build back up for an autumn marathon'}
+            autoFocus={!!v}
+          />
+        )}
+      </MarkdownNote>
+    </Section>
   );
 }
 

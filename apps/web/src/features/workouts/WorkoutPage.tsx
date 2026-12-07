@@ -2,7 +2,7 @@
  * /workouts/$id (view + edit in place) and /workouts/$id/edit (same page, builder open + focused).
  * The header is the morph target of the calendar card (wk-card / wk-glyph / wk-title).
  */
-import { INTENSITY_META, SKIP_REASONS, type PlannedWorkout, type PlannedWorkoutDetail, type WorkoutStructure, type LocalDate } from '@cadence/core';
+import { INTENSITY_META, SKIP_REASONS, SPORT_META, type PlannedWorkout, type PlannedWorkoutDetail, type WorkoutStructure, type LocalDate } from '@cadence/core';
 import { addDays } from '@cadence/core/time';
 import { estimateWorkout, garminSupport } from '@cadence/core/workout';
 import { useNavigate, Link } from '@tanstack/react-router';
@@ -15,6 +15,10 @@ import {
   ButtonLink,
   Card,
   ComplianceGlyph,
+  DurationField,
+  Field,
+  Input,
+  Select,
   complianceLabel,
   EmptyState,
   IconButton,
@@ -52,8 +56,9 @@ import { links } from '@/shell/links';
 import { useShortcut } from '@/shell/shortcuts';
 import { spring } from '@/motion/tokens';
 import { Builder, GarminLine } from './builder/Builder';
-import { axisLabelFor, chartBlocks, useDebouncedSave, useThresholdsOn } from './model';
-import { StepsReadable, TotalsTiles } from './parts';
+import { formatMeters, parseMeters } from './builder/fields';
+import { axisLabelFor, chartBlocks, SPORT_ORDER, useDebouncedSave, useThresholdsOn } from './model';
+import { StepsReadable, SubSportChips, TotalsTiles } from './parts';
 import { useActivitiesBetween, useActivity, useGarminPush, useGarminRemove, usePair, useRepeatWeekly, useSaveToLibrary, useSkip, useWorkout, type SkipReason } from './queries';
 
 let skipToast: string | null = null;
@@ -161,7 +166,7 @@ function WorkoutView({ w, edit }: { w: PlannedWorkoutDetail; edit: boolean }) {
     {
       id: 'workout.page',
       commands: [
-        { id: 'wk.edit', group: 'Workout', title: 'Edit structure', perform: goEdit },
+        { id: 'wk.edit', group: 'Workout', title: 'Edit workout', perform: goEdit },
         { id: 'wk.key', group: 'Workout', title: w.isKey ? 'Unmark key session' : 'Mark as key session', perform: () => void patch({ isKey: !w.isKey }).catch(() => undefined) },
         { id: 'wk.delete', group: 'Workout', title: 'Delete workout', perform: () => void onDelete() },
       ],
@@ -227,8 +232,8 @@ function WorkoutView({ w, edit }: { w: PlannedWorkoutDetail; edit: boolean }) {
               Done
             </Button>
           ) : (
-            <Button size="sm" variant="secondary" icon={<Pencil />} onClick={goEdit} kbd="e" aria-label="Edit structure">
-              <span className="max-sm:hidden">Edit structure</span>
+            <Button size="sm" variant="secondary" icon={<Pencil />} onClick={goEdit} kbd="e" aria-label="Edit workout">
+              <span className="max-sm:hidden">Edit</span>
             </Button>
           )}
           <IconButton size="sm" label="Delete workout" icon={<Trash2 />} onClick={onDelete} />
@@ -261,9 +266,11 @@ function WorkoutView({ w, edit }: { w: PlannedWorkoutDetail; edit: boolean }) {
         </Section>
       )}
 
+      {edit && <EditDetails w={w} structured={draft.steps.length > 0} patch={(p) => patch(p, scope)} />}
+
       {edit ? (
         <Section
-          title="Structure"
+          title={w.sport === 'strength' ? 'Exercises' : 'Structure'}
           actions={
             w.seriesId ? (
               <Segmented
@@ -319,6 +326,67 @@ function WorkoutView({ w, edit }: { w: PlannedWorkoutDetail; edit: boolean }) {
         </div>
       </Section>
     </Page>
+  );
+}
+
+// ───────────────────────── edit: the fields the header doesn't carry ─────────────────────────
+
+/**
+ * Edit mode's details: sport (and type), start time, and the planned duration / distance when the
+ * workout has no steps (with steps they come from the structure). Title, day, key and intensity
+ * edit in the header; notes and tags below. Each field saves on its own.
+ */
+function EditDetails({ w, structured, patch }: { w: PlannedWorkout; structured: boolean; patch: (p: WorkoutPatch) => Promise<unknown> }) {
+  const units = useUnits();
+  const [time, setTime] = useState(w.startTime ?? '');
+  useEffect(() => setTime(w.startTime ?? ''), [w.startTime]);
+  const save = (p: WorkoutPatch) => void patch(p).catch(() => undefined);
+  const commitTime = () => {
+    if (time === (w.startTime ?? '')) return;
+    if (time && !/^\d{2}:\d{2}$/.test(time)) return setTime(w.startTime ?? '');
+    save({ startTime: time || (null as never) });
+  };
+  return (
+    <Section title="Details" stagger={false}>
+      <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-4 sm:grid-cols-[14rem_8rem]">
+          <Select
+            label="Sport"
+            value={w.sport}
+            onValueChange={(sport) => sport !== w.sport && save({ sport, subSport: null as never })}
+            options={SPORT_ORDER.map((s) => ({ value: s, label: SPORT_META[s].label, icon: <SportGlyph sport={s} size={16} /> }))}
+          />
+          <Field label="Start time">
+            <Input type="time" value={time} onChange={(e) => setTime(e.currentTarget.value)} onBlur={commitTime} aria-label="Start time" />
+          </Field>
+        </div>
+        <SubSportChips sport={w.sport} value={w.subSport} onChange={(subSport) => save({ subSport: subSport ?? (null as never) })} />
+        {!structured && (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+              <DurationField label="Duration" value={w.plannedDurationSec ?? null} onValueChange={(v) => v !== (w.plannedDurationSec ?? null) && save({ plannedDurationSec: v ?? (null as never) })} />
+              {SPORT_META[w.sport].hasDistance && (
+                <Field label="Distance">
+                  <Input
+                    key={`${w.plannedDistanceM ?? ''}-${units.system}-${units.swim}`}
+                    defaultValue={w.plannedDistanceM ? formatMeters(w.plannedDistanceM, w.sport, units) : ''}
+                    placeholder={w.sport === 'swim' ? '2500 m' : '10 km'}
+                    onBlur={(e) => {
+                      const raw = e.currentTarget.value.trim();
+                      const m = raw ? parseMeters(raw, w.sport) : null;
+                      if (raw && m == null) return;
+                      if (m !== (w.plannedDistanceM ?? null)) save({ plannedDistanceM: m ?? (null as never) });
+                    }}
+                    className="text-right"
+                  />
+                </Field>
+              )}
+            </div>
+            <p className="max-w-[60ch] text-body-sm text-fg-3">No steps: load is estimated from duration and intensity. Add steps below for a precise target profile.</p>
+          </div>
+        )}
+      </div>
+    </Section>
   );
 }
 
