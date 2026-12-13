@@ -22,3 +22,4 @@ export * from './gear';
 export { roundHalfAway, type NumSeries } from './util';
 export * from './intervals';
 export * from './profile';
+export * from './nutrition';

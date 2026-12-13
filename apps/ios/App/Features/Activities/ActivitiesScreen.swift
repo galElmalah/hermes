@@ -62,6 +62,19 @@ struct ActivitiesScreen: View {
                     .frame(maxWidth: .infinity)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
+            } else if let e = store.loadMoreError, store.nextCursor != nil {
+                VStack(spacing: Theme.Space.xs) {
+                    Text(e.isOffline ? "You\u{2019}re offline." : "Couldn\u{2019}t load more.")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(c.fg3)
+                    Button("Retry", action: loadMore)
+                        .buttonStyle(.bordered)
+                        .tint(c.fg2)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Theme.Space.s)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
         }
         .listStyle(.plain)
@@ -185,6 +198,8 @@ final class ActivitiesStore {
     private(set) var isLoadingMore = false
     private(set) var isFirstLoad = true
     private(set) var error: APIError? = nil
+    /// the last "load more" failed: the list end offers a retry
+    private(set) var loadMoreError: APIError? = nil
     private(set) var storedAt: Date? = nil
     private var query = ActivityQuery()
 
@@ -195,6 +210,7 @@ final class ActivitiesStore {
         let q = ActivityQuery(sport: sport, text: trimmed.isEmpty ? nil : trimmed, limit: 40)
         let changed = q != query
         query = q
+        loadMoreError = nil
         if let hit = client.cached(Endpoints.activities(q)), changed || items.isEmpty {
             apply(hit.value)
             storedAt = hit.storedAt
@@ -220,6 +236,7 @@ final class ActivitiesStore {
     func loadMore(client: APIClient) async {
         guard let cursor = nextCursor, !isLoadingMore else { return }
         isLoadingMore = true
+        loadMoreError = nil
         defer { isLoadingMore = false }
         var q = query
         q.cursor = cursor
@@ -230,7 +247,7 @@ final class ActivitiesStore {
             items += page.items.filter { !known.contains($0.id) }
             nextCursor = page.nextCursor
         } catch let e as APIError {
-            error = e
+            loadMoreError = e
         } catch {}
     }
 

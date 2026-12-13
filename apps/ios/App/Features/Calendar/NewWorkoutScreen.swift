@@ -1,8 +1,10 @@
 import SwiftUI
 import CadenceKit
 
-/// New workout (`Route.newWorkout`): quick add with the server grammar ("run 45m easy") or a simple
-/// form — sport, title, duration, intensity, key, day and optional time. A page, not a sheet.
+/// New workout (`Route.newWorkout`): title and sport, the steps in the structured step editor
+/// (templates such as "6 × 400 m" one tap away; no steps = a simple session of the planned
+/// duration), intensity, key, day, optional time and notes. "Quick add" (the server's one-line
+/// grammar, "run 45m easy") stays available from the toolbar menu. A page, not a sheet.
 @MainActor
 struct NewWorkoutScreen: View {
     let date: LocalDate
@@ -10,110 +12,85 @@ struct NewWorkoutScreen: View {
     @Environment(\.hermesAccent) private var accent
     @Environment(\.dismiss) private var dismiss
     @State private var draft: NewWorkoutDraft
-    @State private var quickText = ""
-    @State private var issues: [String] = []
+    @State private var editor = StepsEditorController()
+    @State private var thresholds: CurrentThresholds? = nil
     @State private var busy = false
-    @State private var timed = false
-    @FocusState private var quickFocused: Bool
+    @State private var quickAdding = false
+    @State private var quickText = ""
+    @State private var quickIssues: [String] = []
 
     init(date: LocalDate) {
         self.date = date
         _draft = State(initialValue: NewWorkoutDraft(date: date))
     }
 
+    private var context: StepContext {
+        StepContext(sport: draft.sport, units: model.units, thresholds: thresholds?.sports[draft.sport.rawValue])
+    }
+
     var body: some View {
         let c = Theme.colors(accent)
         Form {
-            Section {
-                HStack(spacing: Theme.Space.s) {
-                    TextField("run 45m easy", text: $quickText)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.done)
-                        .focused($quickFocused)
-                        .onSubmit(quickAdd)
-                    if busy && !quickText.isEmpty {
-                        ProgressView()
-                    } else {
-                        Button("Add", action: quickAdd)
-                            .font(Theme.Typography.body.weight(.semibold))
-                            .disabled(quickText.trimmingCharacters(in: .whitespaces).isEmpty || busy)
+            WorkoutTitleSection(title: $draft.title, placeholder: draft.suggestedTitle, sport: $draft.sport)
+            if !quickIssues.isEmpty {
+                Section {
+                    ForEach(quickIssues, id: \.self) { issue in
+                        Label(issue, systemImage: "info.circle")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(c.fg2)
                     }
                 }
                 .listRowBackground(c.surface1)
-                ForEach(issues, id: \.self) { issue in
-                    Label(issue, systemImage: "info.circle")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(c.fg2)
-                        .listRowBackground(c.surface1)
-                }
-            } header: {
-                Text("Quick add")
-            } footer: {
-                Text("Type it the way you would say it: \u{201C}bike 1h30 z2\u{201D}, \u{201C}swim 2500m css\u{201D}, \u{201C}run 10k tempo key\u{201D}.")
             }
-
-            Section("Or fill it in") {
-                Picker("Sport", selection: $draft.sport) {
-                    ForEach(Sport.knownCases, id: \.self) { s in
-                        Label(s.label, systemImage: s.symbolName).tag(s)
-                    }
-                }
-                TextField(draft.suggestedTitle, text: $draft.title)
-                Stepper(value: $draft.durationMin, in: DurationField.range, step: DurationField.step(below: draft.durationMin)) {
-                    HStack {
-                        Text("Duration")
-                        Spacer()
-                        Text(draft.durationText)
-                            .monospacedDigit()
-                            .foregroundStyle(c.fg2)
-                            .contentTransition(.numericText(value: Double(draft.durationMin)))
-                            .animation(Theme.Motion.snappy, value: draft.durationMin)
-                    }
-                }
-                Picker("Intensity", selection: $draft.intensity) {
-                    ForEach(IntensityClass.knownCases, id: \.self) { i in
-                        Text(i.label).tag(i)
-                    }
-                }
-                Toggle("Key session", isOn: $draft.isKey)
+            StepsEditorSection(steps: $draft.steps, context: context, controller: editor) { t in
+                if draft.title.trimmingCharacters(in: .whitespaces).isEmpty { draft.title = t.name }
+                if t.intensity != .unknown { draft.intensity = t.intensity }
             }
-            .listRowBackground(c.surface1)
-
-            Section("When") {
-                DatePicker("Day", selection: dayBinding, displayedComponents: .date)
-                Toggle("Set a start time", isOn: $timed.animation(Theme.Motion.snappy))
-                if timed {
-                    DatePicker("Start", selection: timeBinding, displayedComponents: .hourAndMinute)
-                }
+            if draft.steps.isEmpty {
+                WorkoutDurationSection(minutes: $draft.durationMin)
             }
-            .listRowBackground(c.surface1)
+            WorkoutDetailsSection(intensity: $draft.intensity, isKey: $draft.isKey)
+            WorkoutWhenSection(date: $draft.date, startTime: $draft.startTime)
+            WorkoutNotesSections(description: $draft.description, preNote: $draft.preNote)
 
             Section {
                 Button(action: create) {
-                    if busy && quickText.isEmpty { ProgressView().tint(c.onAccent) } else { Text("Add workout") }
+                    if busy { ProgressView().tint(c.onAccent) } else { Text("Add workout") }
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!draft.isValid || busy)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
+                .accessibilityIdentifier("new-workout-add")
             }
         }
         .screenBackground()
         .scrollDismissesKeyboard(.interactively)
+        .stepsEditorSheets(editor, steps: $draft.steps, context: context, date: draft.date)
         .navigationTitle("New workout")
         .navigationBarTitleDisplayMode(.inline)
-        .onChange(of: timed) { _, on in
-            draft.startTime = on ? (draft.startTime ?? "07:00") : nil
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { quickAdding = true } label: { Label("Quick add\u{2026}", systemImage: "text.cursor") }
+                    Button { editor.pasting = true } label: { Label("Paste workout text\u{2026}", systemImage: "doc.on.clipboard") }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("new-workout-more")
+            }
         }
-    }
-
-    private var dayBinding: Binding<Date> {
-        Binding(get: { PickerDate.date(draft.date) }, set: { draft.date = PickerDate.local($0) })
-    }
-
-    private var timeBinding: Binding<Date> {
-        Binding(get: { ClockTime.date(draft.startTime, on: draft.date) }, set: { draft.startTime = ClockTime.string(from: $0) })
+        .alert("Quick add", isPresented: $quickAdding) {
+            TextField("run 45m easy", text: $quickText)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Add", action: quickAdd)
+            Button("Cancel", role: .cancel) { quickText = "" }
+        } message: {
+            Text("Say it in a line: \u{201C}bike 1h30 z2\u{201D}, \u{201C}swim 2500m css\u{201D}, \u{201C}run 10k tempo key\u{201D}.")
+        }
+        .task { thresholds = await StepThresholds.load(model) }
     }
 
     private func quickAdd() {
@@ -126,7 +103,7 @@ struct NewWorkoutScreen: View {
                 if warnings.isEmpty {
                     dismiss()
                 } else {
-                    issues = warnings
+                    quickIssues = warnings
                     quickText = ""
                 }
             }

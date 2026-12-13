@@ -357,10 +357,20 @@ function ActionsMenu({ a, set, gps }: { a: ActivityDetail; set: Setter; gps: boo
       icon: <Trash2 />,
       destructive: true,
       onSelect: async () => {
-        await del.mutateAsync(a.id);
+        try {
+          await del.mutateAsync(a.id);
+        } catch (e) {
+          toast.error("Couldn't delete the activity", { description: (e as Error).message });
+          return;
+        }
         void navigate(links.activities());
         toast.undo(<>Deleted <b>{a.title}</b></>, async () => {
-          await restore.mutateAsync(a.id);
+          try {
+            await restore.mutateAsync(a.id);
+          } catch (e) {
+            toast.error("Couldn't restore the activity", { description: (e as Error).message });
+            return;
+          }
           await qc.invalidateQueries({ queryKey: qk.activities.all });
           void navigate(links.activity(a.id));
         });

@@ -124,6 +124,8 @@ struct DayScreen: View {
             }
         }
 
+        DayNutritionSummary(date: date, isFuture: !d.isToday && !d.isPast)
+
         if let week = d.week {
             WeekSummaryCard(line: week)
         }

@@ -79,7 +79,14 @@ export function weekCompare(s: WeekSummary, units?: UnitPrefs, prev?: WeekSummar
   if (pDist !== undefined && (pDist > 0 || cDist > 0)) {
     const a = distanceParts(pDist, 'run', units);
     const b = distanceParts(cDist, 'run', units);
-    const d = distanceParts(Math.abs(cDist - pDist), 'run', units);
+    // The change is shown no finer than the coarser of the two values: 72 → 135 km is "+63 km",
+    // not "+63.3 km" (which would not add up with what is on screen).
+    // (distanceParts uses 1 decimal under 100 km/mi and trims ".0", so judge by magnitude, not by the text)
+    const num = (v: string) => Number(v.replace(/,/g, ''));
+    const dec = (p: { value: string; unit: string }) => (p.unit === 'm' || p.unit === 'yd' || num(p.value) >= 100 ? 0 : 1);
+    const raw = distanceParts(Math.abs(cDist - pDist), 'run', units);
+    const places = Math.min(dec(a), dec(b), dec(raw));
+    const d = { unit: raw.unit, value: formatNumber(num(raw.value), places, { trim: true }) };
     const dd = dir(cDist - pDist, 50);
     const dist = frac(cDist, pDist);
     rows.push({

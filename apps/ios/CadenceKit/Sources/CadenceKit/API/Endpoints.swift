@@ -195,6 +195,7 @@ public enum Endpoints {
         .get("/api/events", query: [.item("from", from), .item("to", to)])
     }
 
+    public static func eventDetail(id: String) -> Endpoint<EventDetail> { .get("/api/events/\(Path.segment(id))/detail") }
     public static func createEvent(_ input: EventInput) -> Endpoint<Event> { .send(.post, "/api/events", json: input) }
     public static func patchEvent(id: String, _ patch: EventPatch) -> Endpoint<Event> { .send(.patch, "/api/events/\(Path.segment(id))", json: patch) }
     public static func deleteEvent(id: String) -> Endpoint<Event> { Endpoint(.delete, "/api/events/\(Path.segment(id))") }

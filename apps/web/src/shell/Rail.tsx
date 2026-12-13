@@ -1,6 +1,6 @@
 /**
  * Desktop / tablet rail — DESIGN_V2 §5 "Rail": wordmark, search, New workout (NEUTRAL secondary —
- * the accent is reserved for each page's own primary action), six nav items, sync status, settings.
+ * the accent is reserved for each page's own primary action), eight nav items, sync status, settings.
  * No borders: the rail is canvas, grouped by space.
  *  ≥1280: 232 ↔ 64 (persisted), width springs with `smooth`, labels fade at 140ms.
  *  768–1279: 64 with icons + tooltips; expands as a glass OVERLAY (doesn't push content).

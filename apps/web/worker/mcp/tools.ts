@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import {
   DAY_MARKER_TYPES,
+  EVENT_STATUSES,
   GOALS_MAX,
   INTENSITY_CLASSES,
   PHASE_TYPES,
@@ -21,6 +22,7 @@ import {
   type DayMarker,
   type DayNote,
   type Event,
+  type EventDetail,
   type FitnessDay,
   type Phase,
   type WeekNote,
@@ -39,10 +41,14 @@ import {
 import { addDays, diffDays, isoWeekOf, isoWeekStart, weekStart as weekStartOf } from '@cadence/core/time';
 import type { ApiClient } from './api';
 import { executionAnalysis } from './execution';
+import { PARITY_TOOLS } from './tools-parity';
+import { NUTRITION_TOOLS, nutritionHeadline } from './nutrition';
+import type { NutritionSnapshot } from '@cadence/core/domain';
 import {
   activityDetail,
   activitySummary,
   clean,
+  clock,
   eventOut,
   fitnessDay,
   paceOf,
@@ -110,7 +116,7 @@ const structureJson = z.object({
 const scope = z.enum(['this', 'following']).default('this').describe("'this' = only this workout; 'following' = this and every later workout of the same repeating series");
 
 /** Days between two dates inclusive; throws a ToolError when the range is reversed or too long. */
-function span(from: string, to: string, max: number): number {
+export function span(from: string, to: string, max: number): number {
   if (to < from) throw new ToolError('`to` must not be before `from`');
   const n = diffDays(from, to) + 1;
   if (n > max) throw new ToolError(`Range too long: ${n} days (max ${max}). Split it into smaller ranges.`);
@@ -131,7 +137,15 @@ swim: "pool 25m\\n- wu 400m choice\\n8x\\n  - 100m css on 1:50\\n- cd 200m easy"
 
 // ───────────────────────────── helpers ─────────────────────────────
 
-async function today(api: ApiClient): Promise<string> {
+/** "h:mm:ss" / "m:ss" tool argument → seconds (undefined when absent). */
+function clockArg(v: string | undefined, field: string): number | undefined {
+  if (v === undefined || v === '') return undefined;
+  const sec = parseClock(v);
+  if (!sec || sec <= 0) throw new ToolError(`${field}: use "h:mm:ss" or "m:ss"`);
+  return sec;
+}
+
+export async function today(api: ApiClient): Promise<string> {
   return (await api.get<{ date: string }>('/zones')).date;
 }
 
@@ -143,7 +157,7 @@ interface ParseResponse {
 }
 
 /** Parse workout text with the app's parser; errors become a ToolError listing every issue. */
-async function parseText(api: ApiClient, sport: Sport, text: string, onDate?: string) {
+export async function parseText(api: ApiClient, sport: Sport, text: string, onDate?: string) {
   const r = await api.send<ParseResponse>('POST', '/workouts/parse', { sport, text, ...(onDate ? { date: onDate } : {}) });
   const errors = r.issues.filter((i) => i.severity === 'error');
   if (errors.length || !r.structure?.steps.length) {
@@ -245,14 +259,14 @@ export const TOOLS: ToolDef[] = [
     name: 'get_athlete_context',
     title: 'Athlete context',
     description:
-      "Start here. Returns the athlete's overall training goals first (`goals`: free-text Markdown in the athlete's own words, e.g. \"lose weight first, then build back into marathon training\" — plan from these and the A event before anything else; null when none are recorded, in which case ask the athlete and save them with set_athlete_goals) together with the body-weight goal progress (`bodyWeight.goal`), then the athlete's profile (name, sex, birth year, units preference, IANA timezone, week start), today's date in their timezone, current thresholds per sport (FTP W, run threshold pace, swim CSS, LTHR/max/resting HR bpm, weight kg) with the HR/power/pace zone tables derived from them, upcoming events (races) for the next 12 months, current Fitness/Fatigue/Form (42-day / 7-day load averages; form = fitness − fatigue), this week's planned vs done totals, body weight (latest reading, smoothed trend, kg/week rate and goal progress), and Garmin connection + last sync time. All dates are YYYY-MM-DD in the athlete's timezone; durations in seconds; distances in metres; speeds m/s with pace strings.",
+      "Start here. Returns the athlete's overall training goals first (`goals`: free-text Markdown in the athlete's own words, e.g. \"lose weight first, then build back into marathon training\" — plan from these and the A event before anything else; null when none are recorded, in which case ask the athlete and save them with set_athlete_goals) together with the body-weight goal progress (`bodyWeight.goal`), then the athlete's profile (name, sex, birth year, units preference, IANA timezone, week start), today's date in their timezone, current thresholds per sport (FTP W, run threshold pace, swim CSS, LTHR/max/resting HR bpm, weight kg) with the HR/power/pace zone tables derived from them, upcoming events (races) for the next 12 months, current Fitness/Fatigue/Form (42-day / 7-day load averages; form = fitness − fatigue), this week's planned vs done totals, body weight (latest reading, smoothed trend, kg/week rate and goal progress), nutrition (today's kcal eaten vs target/budget and remaining, protein, water, unreviewed agent-logged entries, last-7-day averages incl. energy balance, observed maintenance; details via get_nutrition_day / get_nutrition_trend), and Garmin connection + last sync time. All dates are YYYY-MM-DD in the athlete's timezone; durations in seconds; distances in metres; speeds m/s with pace strings.",
     input: z.object({}),
     annotations: READ,
     run: async (_a, { api }) => {
       const [settings, zones, todayData, garmin, weight] = await Promise.all([
         api.get<Settings>('/settings'),
         api.get<ZonesResponse>('/zones'),
-        api.get<{ date: string; fitness: FitnessDay; week: WeekSummary }>('/today'),
+        api.get<{ date: string; fitness: FitnessDay; week: WeekSummary; nutrition?: NutritionSnapshot | null }>('/today'),
         api.get<GarminStatusResponse>('/garmin/status'),
         api.get<WeightSummary>('/weight'),
       ]);
@@ -261,6 +275,7 @@ export const TOOLS: ToolDef[] = [
         today: zones.date,
         goals: settings.goals ?? null,
         bodyWeight: weightHeadline(weight),
+        nutrition: todayData.nutrition ? nutritionHeadline(todayData.nutrition) : null,
         profile: clean({
           name: settings.name || undefined,
           sex: settings.sex,
@@ -837,7 +852,8 @@ export const TOOLS: ToolDef[] = [
   tool({
     name: 'list_events',
     title: 'List events',
-    description: 'Events (races, tests, milestones) with priority A (main goal) / B / C, sport, distance (m), goal, location. Defaults to all events from today on.',
+    description:
+      'Events (races, tests, goals, milestones) with priority A (main goal) / B / C, status (planned / completed / dnf / dns), sport, distance (m), free-text goal and structured goal time (goalTimeSec + "h:mm:ss" + goal pace), start time, location, url, description and notes (Markdown), linked result activity and result time. Defaults to all events from today on. Use get_event for one event with its training period, fitness/form and result vs goal.',
     input: z.object({ from: date('First day').optional(), to: date('Last day').optional(), includePast: z.boolean().default(false).describe('Ignore the from default and list every event') }),
     annotations: READ,
     run: async ({ from, to, includePast }, { api }) => {
@@ -847,40 +863,91 @@ export const TOOLS: ToolDef[] = [
     },
   }),
   tool({
+    name: 'get_event',
+    title: 'Get event',
+    description:
+      'One event (race / goal) with everything around it: all fields, days until it (negative once past), the training period (phase) it falls in and which week of it, the goal pace from goal time and distance, Fitness/Fatigue/Form today and on the event day (projected from the plan while ≤ 8 weeks ahead, actual afterwards), the linked result activity with result time and the delta to the goal time, and the activities of that day (candidates to link as the result with update_event resultActivityId).',
+    input: z.object({ id: id('Event id (evt_…)') }),
+    annotations: READ,
+    run: async ({ id }, { api }) => {
+      const d = await api.get<EventDetail>(`/events/${encodeURIComponent(id)}/detail`);
+      const sport = d.event.sport ?? 'run';
+      const fit = (f: EventDetail['fitnessNow']) => (f ? clean({ date: f.date, fitness: round(f.fitness, 1), fatigue: round(f.fatigue, 1), form: round(f.form, 1), formZone: f.formZone, projected: f.projected || undefined }) : undefined);
+      const act = (a: EventDetail['candidates'][number]) =>
+        clean({ id: a.id, title: a.title, sport: a.sport, startedAt: a.startedAt, durationSec: a.durationSec, movingSec: a.movingSec, distanceM: a.distanceM, load: round(a.load) });
+      return clean({
+        event: eventOut(d.event),
+        today: d.today,
+        daysUntil: d.daysUntil,
+        phase: d.phase ? clean({ ...d.phase, week: d.phaseWeek ? `${d.phaseWeek.index} of ${d.phaseWeek.count}` : undefined }) : undefined,
+        goalPace: d.goalSpeedMps ? (paceOf(d.goalSpeedMps, sport) ?? `${round(d.goalSpeedMps * 3.6, 1)} km/h`) : undefined,
+        fitnessNow: fit(d.fitnessNow),
+        eventDay: fit(d.eventDay),
+        result: d.result ? act(d.result) : undefined,
+        resultTimeSec: d.resultTimeSec ?? undefined,
+        resultTime: d.resultTimeSec ? clock(d.resultTimeSec) : undefined,
+        goalDeltaSec: d.goalDeltaSec ?? undefined,
+        candidates: d.candidates.length ? d.candidates.map(act) : undefined,
+      });
+    },
+  }),
+  tool({
     name: 'create_event',
     title: 'Create event',
-    description: 'Add an event (race / test / milestone) to the calendar. Priority A = season goal, B = important, C = training race.',
+    description:
+      'Add an event (race / test / goal / milestone) to the calendar. Priority A = season goal, B = important, C = training race. Give the goal both ways when you can: `goal` free text ("sub 40, even splits") and `goalTime` ("39:30" / "3:15:00") or `goalTimeSec`; with `distanceM` the app derives the target pace. `description` is what the event is (course, logistics), `note` the athlete\'s plan; both Markdown.',
     input: z.object({
       date: date('Event date'),
       name: z.string().min(1).max(200),
       priority: z.enum(['A', 'B', 'C']).default('B'),
+      status: z.enum(EVENT_STATUSES).optional().describe('planned (default) / completed / dnf / dns'),
       sport: sport.optional(),
       distanceM: z.number().positive().max(1_000_000).optional().describe('Distance in metres'),
-      goal: z.string().max(500).optional().describe('e.g. "sub 3:15"'),
+      goal: z.string().max(500).optional().describe('Free-text goal, e.g. "sub 3:15, negative split"'),
+      goalTimeSec: z.number().positive().max(864_000).optional().describe('Goal finish time in seconds'),
+      goalTime: z.string().max(12).optional().describe('Goal finish time as "h:mm:ss" or "m:ss" (alternative to goalTimeSec)'),
+      startTime: z.string().regex(/^\d{2}:\d{2}$/).optional().describe('Local start time "HH:MM"'),
       location: z.string().max(200).optional(),
-      note: z.string().max(5000).optional(),
+      url: z.string().max(500).optional().describe('Event website'),
+      description: z.string().max(10_000).optional().describe('What the event is: course, logistics (Markdown)'),
+      note: z.string().max(10_000).optional().describe('The athlete\'s plan / notes (Markdown)'),
     }),
     annotations: WRITE(),
-    run: async (a, { api }) => ({ created: eventOut(await api.send<Event>('POST', '/events', clean(a))) }),
+    run: async ({ goalTime, ...a }, { api }) => {
+      const body = clean({ ...a, goalTimeSec: a.goalTimeSec ?? clockArg(goalTime, 'goalTime') });
+      return { created: eventOut(await api.send<Event>('POST', '/events', body)) };
+    },
   }),
   tool({
     name: 'update_event',
     title: 'Update event',
-    description: 'Change fields of an event; only the fields you pass change, null clears an optional field.',
+    description:
+      'Change fields of an event; only the fields you pass change, null clears an optional field. After the race: set status (completed / dnf / dns), link the result with resultActivityId (see get_event candidates) and, if the official time differs from the watch, resultTime / resultTimeSec; write the race report in note.',
     input: z.object({
       id: id('Event id (evt_…)'),
       date: date('Event date').optional(),
       name: z.string().min(1).max(200).optional(),
       priority: z.enum(['A', 'B', 'C']).optional(),
+      status: z.enum(EVENT_STATUSES).nullable().optional().describe('planned / completed / dnf / dns (null = planned)'),
       sport: sport.nullable().optional(),
       distanceM: z.number().positive().max(1_000_000).nullable().optional(),
       goal: z.string().max(500).nullable().optional(),
+      goalTimeSec: z.number().positive().max(864_000).nullable().optional(),
+      goalTime: z.string().max(12).optional().describe('Goal time as "h:mm:ss" (alternative to goalTimeSec)'),
+      startTime: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
       location: z.string().max(200).nullable().optional(),
-      note: z.string().max(5000).nullable().optional(),
+      url: z.string().max(500).nullable().optional(),
+      description: z.string().max(10_000).nullable().optional(),
+      note: z.string().max(10_000).nullable().optional(),
+      resultActivityId: z.string().max(100).nullable().optional().describe('The activity that was the race (act_…)'),
+      resultTimeSec: z.number().positive().max(864_000).nullable().optional().describe('Official finish time in seconds'),
+      resultTime: z.string().max(12).optional().describe('Official finish time as "h:mm:ss" (alternative to resultTimeSec)'),
     }),
     annotations: WRITE({ destructiveHint: true, idempotentHint: true }),
-    run: async ({ id, ...patch }, { api }) => {
-      const body = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+    run: async ({ id, goalTime, resultTime, ...patch }, { api }) => {
+      const body: Record<string, unknown> = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+      if (goalTime !== undefined) body.goalTimeSec = clockArg(goalTime, 'goalTime');
+      if (resultTime !== undefined) body.resultTimeSec = clockArg(resultTime, 'resultTime');
       if (!Object.keys(body).length) throw new ToolError('Nothing to change: pass at least one field');
       return { updated: eventOut(await api.send<Event>('PATCH', `/events/${encodeURIComponent(id)}`, body)) };
     },
@@ -1017,5 +1084,10 @@ export const TOOLS: ToolDef[] = [
     },
   }),
 ];
+
+// Activities, check-ins, markers, bulk planning, library, trends, journal, gear, profile, sync log (tools-parity.ts).
+TOOLS.push(...PARITY_TOOLS);
+// Food diary, foods, saved meals, targets, water, nutrition trends (nutrition.ts).
+TOOLS.push(...NUTRITION_TOOLS);
 
 export const TOOLS_BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));

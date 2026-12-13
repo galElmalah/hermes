@@ -208,7 +208,11 @@ public struct WorkoutScreenModel: Hashable, Sendable {
             notes.append("\(range(lo, row.strokeRateHigh ?? lo)) spm")
         }
         if let s = n.strength {
-            if let kg = s.weightKg, kg > 0 { notes.append(Format.weight(kg, units: units)) }
+            if let kg = s.weightKg, kg > 0 {
+                // a load, not a body weight: "24 kg", "22.5 kg"
+                let imperial = units == .imperial
+                notes.append(Format.number(imperial ? kg / 0.45359237 : kg, decimals: 1, trim: true) + Format.unitSpace + (imperial ? "lb" : "kg"))
+            }
             if let rpe = s.rpe { notes.append("RPE \(Format.number(rpe, decimals: 1, trim: true))") }
             if let rest = s.restSec, rest > 0 { notes.append("rest \(Format.duration(rest, style: .hms))") }
         }
@@ -327,19 +331,29 @@ public struct WorkoutScreenModel: Hashable, Sendable {
         switch m.type {
         case .time: return max(0, m.sec ?? 0)
         case .distance:
-            let speed: Double
-            switch sport {
-            case .swim: speed = 1.2
-            case .row: speed = 4.2
-            case .bike: speed = 8.3
-            case .run: speed = 3.3
-            default: speed = 1.4
-            }
+            let speed = paceMps(n.target) ?? typicalSpeed(sport)
             return max(0, (m.m ?? 0) / speed) + (n.swim?.restSec ?? 0)
         case .reps: return Double(m.n ?? 0) * 4
         case .lapButton: return 300
         case .unknown: return 60
         }
+    }
+
+    /// Typical speed of a sport (m/s), for distance steps without a pace target.
+    static func typicalSpeed(_ sport: Sport) -> Double {
+        switch sport {
+        case .swim: return 1.2
+        case .row: return 4.2
+        case .bike: return 8.3
+        case .run: return 3.3
+        default: return 1.4
+        }
+    }
+
+    /// The middle of a pace target's range (m/s), nil for other targets.
+    static func paceMps(_ t: Target?) -> Double? {
+        guard let t, t.type == .pace, let a = t.lowMps, let b = t.highMps, a > 0, b > 0 else { return nil }
+        return (a + b) / 2
     }
 
     /// Bars for the profile chart. Repeats are expanded; ramps become a staircase of six bars.

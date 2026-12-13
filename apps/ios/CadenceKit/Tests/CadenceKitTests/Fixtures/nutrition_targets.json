@@ -1,0 +1,155 @@
+{
+  "date": "2026-12-13",
+  "effectiveFrom": "2026-11-01",
+  "input": {
+    "mode": "tdee",
+    "tdeeSource": "formula",
+    "ratePerWeekKg": -0.5,
+    "heightCm": 180,
+    "activityFactor": 1.375,
+    "proteinPerKg": 2,
+    "carbsG": 210,
+    "fatG": 66,
+    "fiberG": 30,
+    "waterMl": 2500,
+    "glassMl": 250,
+    "exerciseAdjust": "full"
+  },
+  "resolved": {
+    "exerciseAdjust": "full",
+    "glassMl": 250,
+    "micros": {
+      "proteinG": {
+        "custom": false,
+        "target": 50
+      },
+      "carbsG": {
+        "custom": false,
+        "target": 275
+      },
+      "fatG": {
+        "custom": false,
+        "target": 78
+      },
+      "fiberG": {
+        "custom": false,
+        "target": 28
+      },
+      "saturatedFatG": {
+        "custom": false,
+        "max": 20
+      },
+      "cholesterolMg": {
+        "custom": false,
+        "max": 300
+      },
+      "sodiumMg": {
+        "custom": false,
+        "max": 2300
+      },
+      "potassiumMg": {
+        "custom": false,
+        "target": 4700
+      },
+      "calciumMg": {
+        "custom": false,
+        "target": 1300,
+        "max": 2500
+      },
+      "ironMg": {
+        "custom": false,
+        "target": 18,
+        "max": 45
+      },
+      "magnesiumMg": {
+        "custom": false,
+        "target": 420
+      },
+      "zincMg": {
+        "custom": false,
+        "target": 11,
+        "max": 40
+      },
+      "vitaminAUg": {
+        "custom": false,
+        "target": 900,
+        "max": 3000
+      },
+      "vitaminCMg": {
+        "custom": false,
+        "target": 90,
+        "max": 2000
+      },
+      "vitaminDUg": {
+        "custom": false,
+        "target": 20,
+        "max": 100
+      },
+      "vitaminEMg": {
+        "custom": false,
+        "target": 15,
+        "max": 1000
+      },
+      "vitaminKUg": {
+        "custom": false,
+        "target": 120
+      },
+      "vitaminB6Mg": {
+        "custom": false,
+        "target": 1.7,
+        "max": 100
+      },
+      "vitaminB12Ug": {
+        "custom": false,
+        "target": 2.4
+      },
+      "folateUg": {
+        "custom": false,
+        "target": 400
+      },
+      "caffeineMg": {
+        "custom": false,
+        "max": 400
+      }
+    },
+    "warnings": [
+      "Macro targets add up to 2042 kcal, not the 1800 kcal target."
+    ],
+    "kcal": 1800,
+    "maintenance": {
+      "method": "mifflin_st_jeor",
+      "tdeeKcal": 2350,
+      "bmrKcal": 1709,
+      "weightKg": 75.9,
+      "heightCm": 180,
+      "ageYears": 36,
+      "activityFactor": 1.375
+    },
+    "deficitKcal": 550,
+    "expectedRatePerWeekKg": -0.5,
+    "proteinG": 152,
+    "carbsG": 210,
+    "fatG": 66,
+    "fiberG": 30,
+    "waterMl": 2500
+  },
+  "history": [
+    {
+      "effectiveFrom": "2026-11-01",
+      "input": {
+        "mode": "tdee",
+        "tdeeSource": "formula",
+        "ratePerWeekKg": -0.5,
+        "heightCm": 180,
+        "activityFactor": 1.375,
+        "proteinPerKg": 2,
+        "carbsG": 210,
+        "fatG": 66,
+        "fiberG": 30,
+        "waterMl": 2500,
+        "glassMl": 250,
+        "exerciseAdjust": "full"
+      }
+    }
+  ]
+}

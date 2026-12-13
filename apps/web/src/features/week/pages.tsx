@@ -55,6 +55,7 @@ import {
   type SaveStatus,
 } from '@/ui';
 import { WeekCompareBlock } from '../calendar/shared/WeekExtras';
+import { WeekIntake } from '../nutrition/trends/integrations';
 import { deleteWorkouts, useApiToday, useCopyWeek, usePhases, useSaveWeekNote, useWeek, useWeekNote, useWeekWellness, type WeekBundle } from './data';
 
 const route = getRouteApi('/_app/week/$isoWeek');
@@ -173,7 +174,7 @@ function WeekBody({ data, mode, today, phase }: { data: WeekBundle; mode: Mode; 
   return (
     <>
       <Section>
-        <Headline s={s} p={p} mode={mode} />
+        <Headline s={s} p={p} mode={mode} today={today} />
       </Section>
       <Section title={mode === 'future' ? 'The plan, day by day' : 'Planned vs done'} description={mode === 'future' ? undefined : <span className="max-md:hidden">Each day’s sessions, with completed Load against the plan. Click a session to open it.</span>}>
         <DayStrip data={data} today={today} mode={mode} />
@@ -219,7 +220,7 @@ function headlineSentence(s: WeekSummary, mode: Mode): string {
   return `${share != null ? `You completed ${share}% of the planned time` : `You trained ${fmtH(s.doneSec)} h`}${keys ? ` and ${keys}` : ''}${s.compliancePct != null ? `; compliance ${Math.round(s.compliancePct)}%` : ''}.`;
 }
 
-function Headline({ s, p, mode }: { s: WeekSummary; p?: WeekSummary; mode: Mode }) {
+function Headline({ s, p, mode, today }: { s: WeekSummary; p?: WeekSummary; mode: Mode; today?: LocalDate }) {
   const future = mode === 'future';
   return (
     <div className="flex flex-col gap-8">
@@ -248,6 +249,7 @@ function Headline({ s, p, mode }: { s: WeekSummary; p?: WeekSummary; mode: Mode 
           hint={s.formZone ? s.formZone[0].toUpperCase() + s.formZone.slice(1) : undefined}
         />
       </StatRow>
+      {!future && <WeekIntake from={s.startDate} to={s.endDate} today={today} />}
       <WeekCompareBlock summary={s} previous={p} />
     </div>
   );

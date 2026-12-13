@@ -3,7 +3,8 @@ import CadenceKit
 
 /// Today — "what do I do today, and am I fresh?" A one-sentence status, today's session(s) as the
 /// hero (with the quick log once done, "Send to watch" while planned), freshness, wellness and the
-/// morning check-in, the week so far, up next, unlogged sessions, the day note and quick add.
+/// morning check-in, nutrition (kcal left, Add food, quick add) and weight, the week so far, up next,
+/// unlogged sessions, the day note and quick add.
 /// Cached data paints first; pull to refresh.
 @MainActor
 struct TodayScreen: View {
@@ -98,8 +99,13 @@ struct TodayScreen: View {
         }
 
         WellnessView(model: m.wellness,
-                     onFeel: { v in checkIn(feel: v, soreness: nil, date: m.date) },
-                     onSoreness: { v in checkIn(feel: nil, soreness: v, date: m.date) })
+                     onFeel: { v in checkIn(feel: .some(v), date: m.date) },
+                     onSoreness: { v in checkIn(soreness: .some(v), date: m.date) })
+
+        if let nutrition = remote.value?.nutrition {
+            TodayNutritionSection(snapshot: nutrition, date: m.date)
+        }
+        TodayWeightSection(date: m.date)
 
         WeekStripSection(model: m.week)
 
@@ -151,15 +157,12 @@ struct TodayScreen: View {
         withAnimation(Theme.Motion.smooth) { remote.update { edit.apply(to: $0) } }
     }
 
-    private func checkIn(feel: Int?, soreness: Int?, date: LocalDate) {
-        guard let client = model.client else { return }
-        var input = WellnessCheckIn()
-        if let feel { input.feel = Nullable(feel) }
-        if let soreness { input.soreness = Nullable(soreness) }
-        // nil from a tap on the selected dot clears it
-        if feel == nil && soreness == nil { return }
+    /// `.some(nil)` (a tap on the selected dot) clears that rating; `nil` leaves it alone.
+    private func checkIn(feel: Int?? = nil, soreness: Int?? = nil, date: LocalDate) {
+        guard let client = model.client, let input = WellnessCheckIn.ratings(feel: feel, soreness: soreness) else { return }
+        let was = remote.value?.wellness.today
         withAnimation(Theme.Motion.smooth) {
-            remote.update { $0.checkingIn(feel: feel.map { Optional($0) }, soreness: soreness.map { Optional($0) }) }
+            remote.update { $0.checkingIn(feel: feel, soreness: soreness) }
         }
         checkIns += 1
         Task {
@@ -167,6 +170,10 @@ struct TodayScreen: View {
                 _ = try await client.checkIn(date: date, input)
                 await model.didWrite()
             } catch {
+                // roll back only the ratings this tap changed
+                withAnimation(Theme.Motion.smooth) {
+                    remote.update { $0.checkingIn(feel: feel == nil ? nil : .some(was?.feel), soreness: soreness == nil ? nil : .some(was?.soreness)) }
+                }
                 model.showError(error, doing: "save the check-in")
             }
         }

@@ -8,3 +8,7 @@ ENCRYPTION_KEY=replace-with-another-long-random-string
 #
 # Local development only: serve the built-in synthetic Garmin athlete. Never set this in production.
 # DEMO_MODE=1
+#
+# Optional: USDA FoodData Central API key for food search (free at https://fdc.nal.usda.gov/api-key-signup).
+# Without it the shared DEMO_KEY is used, which is rate limited (~30 requests/hour).
+# FDC_API_KEY=

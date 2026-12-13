@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import type { CalendarResponse, IntensityClass, LocalDate, PlannedWorkout } from '@cadence/core/domain';
+import { addDays } from '@cadence/core/time';
 import { api, call } from '@/lib/api';
 import { formatDayShort } from '@/lib/format';
 import { invalidateTraining, qk } from '@/lib/query';
@@ -67,6 +68,21 @@ export function useCardActions() {
           );
         })
         .catch(() => toast.error(`Couldn't move ${title(c)}`));
+    };
+
+    /** Move several cards by `days` (the multi-select ±Day) with one undo toast for the lot. */
+    const shiftMany = (cards: CalendarCard[], days: number) => {
+      const ws = cards.map((c) => (c.draggable ? c.workout : undefined)).filter((w): w is PlannedWorkout => !!w);
+      if (!ws.length) return;
+      Promise.allSettled(ws.map((w) => mover.move(w, addDays(w.date, days)).then(() => w))).then((results) => {
+        const moved = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+        const failedN = results.length - moved.length;
+        if (failedN) toast.error(`Couldn't move ${failedN} workout${failedN === 1 ? '' : 's'}`);
+        if (!moved.length) return;
+        toast.undo(`Moved ${moved.length} workout${moved.length === 1 ? '' : 's'} ${days > 0 ? 'later' : 'earlier'} by ${Math.abs(days) === 1 ? 'a day' : `${Math.abs(days)} days`}`, () =>
+          Promise.all(moved.map((w) => mover.mutateAsync({ id: w.id, patch: { date: w.date } }))).catch(() => toast.error("Couldn't undo the move")),
+        );
+      });
     };
 
     const duplicate = (c: CalendarCard, date: LocalDate) => {
@@ -165,7 +181,7 @@ export function useCardActions() {
 
     const quickAdd = (date: LocalDate, text: string) => quick.mutateAsync({ date, text });
 
-    return { open, move, duplicate, paste, toggleKey, setIntensity, remove, skip, garmin, saveToLibrary, quickAdd, deleteIds: (ids: string[]) => del.mutate(ids) };
+    return { open, move, shiftMany, duplicate, paste, toggleKey, setIntensity, remove, skip, garmin, saveToLibrary, quickAdd, deleteIds: (ids: string[]) => del.mutate(ids) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigate, qc]);
 }

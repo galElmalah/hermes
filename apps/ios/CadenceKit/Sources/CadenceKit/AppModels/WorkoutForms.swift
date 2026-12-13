@@ -65,16 +65,23 @@ public struct NewWorkoutDraft: Hashable, Sendable {
     public var date: LocalDate
     public var sport: Sport
     public var title: String
+    /// the planned duration when there are no steps
     public var durationMin: Int
     public var intensity: IntensityClass
     public var isKey: Bool
     /// "HH:MM" or nil (untimed)
     public var startTime: String?
+    public var description: String
+    public var preNote: String
+    /// The steps (empty = a simple session of `durationMin`).
+    public var steps: StepsDraft
 
     public init(date: LocalDate, sport: Sport = .run, title: String = "", durationMin: Int = 45,
-                intensity: IntensityClass = .endurance, isKey: Bool = false, startTime: String? = nil) {
+                intensity: IntensityClass = .endurance, isKey: Bool = false, startTime: String? = nil,
+                description: String = "", preNote: String = "", steps: StepsDraft = StepsDraft()) {
         self.date = date; self.sport = sport; self.title = title; self.durationMin = durationMin
         self.intensity = intensity; self.isKey = isKey; self.startTime = startTime
+        self.description = description; self.preNote = preNote; self.steps = steps
     }
 
     /// Placeholder / fallback title: "Endurance run", "Threshold ride".
@@ -83,34 +90,26 @@ public struct NewWorkoutDraft: Hashable, Sendable {
         return intensity == .unknown ? sport.label : "\(intensity.label) \(s)"
     }
 
-    public var isValid: Bool { Day(date) != nil && sport != .unknown && durationMin > 0 }
+    public var isValid: Bool { Day(date) != nil && sport != .unknown && durationMin > 0 && steps.errors.isEmpty }
 
     public var durationText: String { DurationField.text(minutes: durationMin) }
 
     public func input() -> WorkoutInput {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let note = { (s: String) -> String? in
+            let v = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            return v.isEmpty ? nil : v
+        }
+        let structure = steps.structure
         return WorkoutInput(date: date, sport: sport, title: t.isEmpty ? suggestedTitle : t, startTime: startTime,
-                            plannedDurationSec: Double(durationMin * 60), isKey: isKey, intensity: intensity)
+                            description: note(description), preNote: note(preNote),
+                            plannedDurationSec: structure == nil ? Double(durationMin * 60) : nil,
+                            structure: structure, isKey: isKey, intensity: intensity == .unknown ? nil : intensity)
     }
-}
-
-/// The steps of a workout being edited, as workout text, and the last server parse of that text.
-public struct StepsTextParse: Hashable, Sendable {
-    /// The text and sport this parse was made for (a parse only counts while both still match).
-    public var text: String
-    public var sport: Sport
-    public var structure: WorkoutStructure
-    public var issues: [TextIssue]
-
-    public init(text: String, sport: Sport, structure: WorkoutStructure, issues: [TextIssue] = []) {
-        self.text = text; self.sport = sport; self.structure = structure; self.issues = issues
-    }
-
-    public var errors: [TextIssue] { issues.filter(\.isError) }
 }
 
 /// Edit a whole workout: title, sport, day/time, intensity, key, description, pre-note and the
-/// steps (as workout text, parsed by the server). Duration is only editable without steps: with
+/// steps (edited as structure, sent as `structure`). Duration is only editable without steps: with
 /// steps the server derives the planned totals from the structure.
 public struct WorkoutEditDraft: Hashable, Sendable {
     public var title: String
@@ -124,15 +123,9 @@ public struct WorkoutEditDraft: Hashable, Sendable {
     public var isKey: Bool
     public var description: String
     public var preNote: String
-    /// The steps as workout text ("" = no steps).
-    public var stepsText: String
-    /// The text the original structure formatted to; nil while it is still being formatted
-    /// (the steps can't be edited until then and are left alone).
-    public private(set) var loadedStepsText: String?
-    /// The latest server parse of `stepsText`.
-    public var parsed: StepsTextParse?
+    public var steps: StepsDraft
 
-    public init(_ w: PlannedWorkout, stepsText: String? = nil) {
+    public init(_ w: PlannedWorkout) {
         title = w.title
         sport = w.sport
         date = w.date
@@ -142,55 +135,20 @@ public struct WorkoutEditDraft: Hashable, Sendable {
         isKey = w.isKey
         description = w.description ?? ""
         preNote = w.preNote ?? ""
-        let hasSteps = !(w.structure?.steps.isEmpty ?? true)
-        loadedStepsText = hasSteps ? stepsText : ""
-        self.stepsText = loadedStepsText ?? ""
-        if !hasSteps { parsed = StepsTextParse(text: "", sport: w.sport, structure: WorkoutStructure(steps: [])) }
+        steps = StepsDraft(w.structure)
     }
 
-    /// Set the formatted text of the original structure (from `/workouts/format`) once it arrives.
-    public mutating func stepsLoaded(_ text: String) {
-        guard loadedStepsText == nil else { return }
-        loadedStepsText = text
-        stepsText = text
-    }
-
-    /// Whether the steps can be edited yet (their text has been loaded).
-    public var stepsReady: Bool { loadedStepsText != nil }
-
-    /// Whether the steps differ from the original: the text was edited, or the sport changed under
-    /// existing steps (the same text means something else for another sport).
+    /// Whether the steps differ from the original's.
     public func stepsChanged(from original: PlannedWorkout) -> Bool {
-        guard let loaded = loadedStepsText else { return false }
-        let text = Self.normalized(stepsText)
-        if text != Self.normalized(loaded) { return true }
-        return sport != original.sport && !text.isEmpty
+        let o = original.structure?.steps ?? []
+        if steps.nodes != o { return true }
+        return !o.isEmpty && steps.poolLengthM != original.structure?.poolLengthM
     }
 
-    /// The text (and sport) still needs a parse before it can be saved or previewed.
-    public var needsParse: Bool {
-        guard stepsReady else { return false }
-        if Self.normalized(stepsText).isEmpty { return false }
-        return parsed?.text != stepsText || parsed?.sport != sport
-    }
+    /// Whether the edited workout has steps (decides whether duration is editable).
+    public var hasSteps: Bool { !steps.isEmpty }
 
-    /// The current parse, when it matches the current text and sport.
-    public var currentParse: StepsTextParse? {
-        if Self.normalized(stepsText).isEmpty { return StepsTextParse(text: stepsText, sport: sport, structure: WorkoutStructure(steps: [])) }
-        guard let parsed, parsed.text == stepsText, parsed.sport == sport else { return nil }
-        return parsed
-    }
-
-    /// Whether the edited workout will have steps (decides whether duration is editable).
-    public func hasSteps(original: PlannedWorkout) -> Bool {
-        guard stepsReady else { return !(original.structure?.steps.isEmpty ?? true) }
-        if Self.normalized(stepsText).isEmpty { return false }
-        // while a parse is pending, assume the text describes steps
-        return currentParse.map { !$0.structure.steps.isEmpty } ?? true
-    }
-
-    /// Only the fields that differ from `original`; nil when nothing changed (or the changed steps
-    /// aren't parsed yet: see `isValid`).
+    /// Only the fields that differ from `original`; nil when nothing changed.
     public func patch(from original: PlannedWorkout) -> WorkoutPatch? {
         var p = WorkoutPatch()
         var changed = false
@@ -206,15 +164,15 @@ public struct WorkoutEditDraft: Hashable, Sendable {
 
         let stepsDiffer = stepsChanged(from: original)
         if stepsDiffer {
-            guard let parse = currentParse else { return nil }
-            if parse.structure.steps.isEmpty {
-                if original.structure != nil { p.structure = .null; changed = true }
-            } else {
-                p.structure = .value(parse.structure)
+            if let s = steps.structure {
+                p.structure = .value(s)
+                changed = true
+            } else if original.structure != nil {
+                p.structure = .null
                 changed = true
             }
         }
-        if !hasSteps(original: original) {
+        if !hasSteps {
             let cleared = stepsDiffer && !(original.structure?.steps.isEmpty ?? true)
             if cleared || durationMin != DurationField.minutes(original.plannedDurationSec) {
                 p.plannedDurationSec = Nullable(durationMin.map { Double($0 * 60) })
@@ -224,32 +182,13 @@ public struct WorkoutEditDraft: Hashable, Sendable {
         return changed ? p : nil
     }
 
-    /// Ready to save: a title, a valid day and a known sport, and steps that are parsed without errors.
+    /// Ready to save: a title, a valid day, a known sport and steps without errors.
     public func isValid(original: PlannedWorkout) -> Bool {
-        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, Day(date) != nil, sport != .unknown else { return false }
-        guard stepsChanged(from: original) else { return true }
-        guard let parse = currentParse else { return false }
-        return parse.errors.isEmpty
+        isValid && sport != .unknown && (!stepsChanged(from: original) || steps.errors.isEmpty)
     }
 
     /// Basic validity without the steps (title, day).
     public var isValid: Bool { !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && Day(date) != nil }
-
-    /// Undo the keyboard's smart punctuation (curly quotes), which the workout text syntax doesn't read.
-    public static func plainText(_ text: String) -> String {
-        guard text.contains(where: { "\u{201C}\u{201D}\u{201E}\u{2018}\u{2019}".contains($0) }) else { return text }
-        return text.replacingOccurrences(of: "\u{201C}", with: "\"").replacingOccurrences(of: "\u{201D}", with: "\"")
-            .replacingOccurrences(of: "\u{201E}", with: "\"").replacingOccurrences(of: "\u{2018}", with: "'")
-            .replacingOccurrences(of: "\u{2019}", with: "'")
-    }
-
-    /// Trailing spaces and blank lines at the ends don't count as edits.
-    static func normalized(_ text: String) -> String {
-        text.split(separator: "\n", omittingEmptySubsequences: false)
-            .map { line in String(line.reversed().drop(while: { $0 == " " || $0 == "\t" || $0 == "\r" }).reversed()) }
-            .joined(separator: "\n")
-            .trimmingCharacters(in: .newlines)
-    }
 
     /// A note's patch value: nil = unchanged, `.null` = cleared.
     static func noteChange(_ text: String, _ original: String?) -> Nullable<String>? {
@@ -261,8 +200,16 @@ public struct WorkoutEditDraft: Hashable, Sendable {
 }
 
 /// The workout text syntax in a nutshell (packages/core/src/workout/text.ts; same examples as the
-/// web builder's text pane).
+/// web builder's text pane). Only used by "Paste workout text", which converts into the step editor.
 public enum WorkoutTextHelp {
+    /// Undo the keyboard's smart punctuation (curly quotes), which the workout text syntax doesn't read.
+    public static func plainText(_ text: String) -> String {
+        guard text.contains(where: { "\u{201C}\u{201D}\u{201E}\u{2018}\u{2019}".contains($0) }) else { return text }
+        return text.replacingOccurrences(of: "\u{201C}", with: "\"").replacingOccurrences(of: "\u{201D}", with: "\"")
+            .replacingOccurrences(of: "\u{201E}", with: "\"").replacingOccurrences(of: "\u{2018}", with: "'")
+            .replacingOccurrences(of: "\u{2019}", with: "'")
+    }
+
     public struct Row: Hashable, Sendable, Identifiable {
         public var example: String
         public var meaning: String

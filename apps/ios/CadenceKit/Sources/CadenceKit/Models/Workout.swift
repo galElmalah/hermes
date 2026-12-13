@@ -314,25 +314,26 @@ public struct TextIssue: Codable, Hashable, Sendable {
     public var isError: Bool { severity == "error" }
 }
 
+/// Planner hints the parser read from the text (key session, tags, intensity).
+public struct WorkoutTextMeta: Codable, Hashable, Sendable {
+    public var isKey: Bool?
+    public var tags: [String]?
+    public var intensity: IntensityClass?
+
+    public init(isKey: Bool? = nil, tags: [String]? = nil, intensity: IntensityClass? = nil) {
+        self.isKey = isKey; self.tags = tags; self.intensity = intensity
+    }
+}
+
 /// `POST /api/workouts/parse` response: the workout text as a structure (ids are fresh each parse).
 public struct WorkoutTextParse: Codable, Hashable, Sendable {
-    public struct Meta: Codable, Hashable, Sendable {
-        public var isKey: Bool?
-        public var tags: [String]?
-        public var intensity: IntensityClass?
-
-        public init(isKey: Bool? = nil, tags: [String]? = nil, intensity: IntensityClass? = nil) {
-            self.isKey = isKey; self.tags = tags; self.intensity = intensity
-        }
-    }
-
     public var structure: WorkoutStructure
     /// From a `title:` / `# Title` line in the text.
     public var title: String?
     public var issues: [TextIssue]
-    public var meta: Meta?
+    public var meta: WorkoutTextMeta?
 
-    public init(structure: WorkoutStructure, title: String? = nil, issues: [TextIssue] = [], meta: Meta? = nil) {
+    public init(structure: WorkoutStructure, title: String? = nil, issues: [TextIssue] = [], meta: WorkoutTextMeta? = nil) {
         self.structure = structure; self.title = title; self.issues = issues; self.meta = meta
     }
 }

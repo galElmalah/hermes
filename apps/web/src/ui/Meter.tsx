@@ -24,12 +24,14 @@ export interface MeterProps {
   valueLabel?: ReactNode;
   /** 'fg' (default, neutral) · 'accent' (only for today/now). */
   tone?: 'accent' | 'fg';
+  /** Data colour for the fill (a CSS colour/var, e.g. `var(--color-macro-protein)`); overrides `tone`. */
+  color?: string;
   size?: 'xs' | 'sm' | 'md';
   className?: string;
   'aria-label'?: string;
 }
 
-export function Meter({ value, max, target, ghost, label, valueLabel, tone = 'fg', size = 'sm', className, ...aria }: MeterProps) {
+export function Meter({ value, max, target, ghost, label, valueLabel, tone = 'fg', color, size = 'sm', className, ...aria }: MeterProps) {
   const scaleMax = Math.max(max, target ?? 0, ghost ?? 0, value, 1e-9);
   const pct = (v: number) => Math.max(0, Math.min(1, v / scaleMax));
   const h = size === 'xs' ? 'h-0.5' : size === 'sm' ? 'h-1' : 'h-1.5';
@@ -52,7 +54,8 @@ export function Meter({ value, max, target, ghost, label, valueLabel, tone = 'fg
           />
         )}
         <motion.span
-          className={cn('absolute inset-y-0 left-0 w-full origin-left rounded-full', tone === 'accent' ? 'bg-accent' : 'bg-fg-2')}
+          className={cn('absolute inset-y-0 left-0 w-full origin-left rounded-full', color ? undefined : tone === 'accent' ? 'bg-accent' : 'bg-fg-2')}
+          style={color ? { backgroundColor: color } : undefined}
           initial={false}
           animate={{ scaleX: pct(value) }}
           transition={spring.smooth}

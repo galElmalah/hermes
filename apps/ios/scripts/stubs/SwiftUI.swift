@@ -1894,6 +1894,7 @@ extension View {
     @_disfavoredOverload public func searchable<S: StringProtocol>(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: S) -> some View { _m }
     public func searchable(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View { _m }
     public func searchable(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringKey) -> some View { _m }
+    @available(iOS 17.1, *) public func searchPresentationToolbarBehavior(_ behavior: SearchPresentationToolbarBehavior) -> some View { _m }
     public func searchSuggestions<S: View>(@ViewBuilder _ suggestions: () -> S) -> some View { _m }
     public func searchCompletion(_ completion: String) -> some View { _m }
 
@@ -1977,3 +1978,9 @@ public struct ContentMarginPlacement: Sendable { public static let automatic = C
 public enum PopoverAttachmentAnchor { case rect(Anchor<CGRect>.Source), point(UnitPoint) }
 public struct Anchor<Value> { public struct Source { public static var bounds: Source { Source() } } }
 public struct PresentationAdaptation: Sendable { public static let automatic = PresentationAdaptation(), none = PresentationAdaptation(), popover = PresentationAdaptation(), sheet = PresentationAdaptation() }
+
+@available(iOS 17.1, *)
+public struct SearchPresentationToolbarBehavior: Sendable {
+    public static let automatic = SearchPresentationToolbarBehavior()
+    public static let avoidHidingContent = SearchPresentationToolbarBehavior()
+}

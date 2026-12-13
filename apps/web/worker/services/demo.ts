@@ -3,7 +3,7 @@
  * events and thresholds directly, connects Garmin to the in-process fake, then runs the REAL
  * pipeline: backfill through the mock client (list → FIT download → ingestActivity → auto-pairing),
  * wellness for the whole range, the incremental sync (watermark, physiology) and auto-push of the
- * upcoming planned workouts.
+ * upcoming planned workouts. Also seeds ~3 weeks of food diary (demo-nutrition.ts).
  *
  * A year is ~450 activities with FIT encode + parse + metrics, far more CPU than one request may
  * use, so seeding is a resumable job: `startDemoSeed` (plan + connect + backfill cursor), then
@@ -36,6 +36,7 @@ import {
   syncToday,
   type DemoAthlete,
 } from './garmin';
+import { seedDemoNutrition } from './demo-nutrition';
 import { buildWorkout, deriveWorkout } from './planning';
 import { Budget, backfillStep, createBackfill, getBackfill, requireClient, runSync, withSyncLock, type IngestHooks } from './sync';
 
@@ -322,6 +323,7 @@ export async function startDemoSeed(env: Env, input: DemoSeedInput): Promise<Dem
   };
   try {
     const plan = await seedPlan(env, athlete, seedToday);
+    await seedDemoNutrition(env, { today: seedToday, seed, sex: athlete.profile.sex });
     job.planned = plan.planned;
     job.skipped = plan.skipped;
     await connectGarmin(env, { demo: true });

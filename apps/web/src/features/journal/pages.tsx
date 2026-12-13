@@ -27,6 +27,7 @@ import { Section } from '@/ui/Section';
 import { Skeleton } from '@/ui/Skeleton';
 import { SportGlyph } from '@/ui/domain';
 import { PageItem } from '@/motion/PageTransition';
+import { adoptServerNote } from './composer';
 
 const route = getRouteApi('/_app/journal');
 
@@ -294,23 +295,28 @@ function Composer() {
   const [status, setStatus] = useState<SaveStatus>('idle');
   const saved = useRef<string | null>(null);
   const loaded = note.data !== undefined;
+  // Seed from the server, and adopt a newer note (saved from Today, Day or an agent) while the box
+  // has no unsaved edits — otherwise typing here would save stale text over it.
+  const serverBody = loaded ? (note.data?.body ?? '') : null;
   useEffect(() => {
-    if (loaded && body === null) {
-      const b = note.data?.body ?? '';
-      setBody(b);
-      saved.current = b;
+    const next = adoptServerNote(serverBody, body, saved.current);
+    if (next !== null) {
+      setBody(next);
+      saved.current = next;
     }
-  }, [loaded, note.data, body]);
+  }, [serverBody, body]);
   useEffect(() => {
     if (body === null || !today || body === saved.current) return;
     const t = setTimeout(async () => {
       setStatus('saving');
       try {
-        await call(api['day-notes'][':date'].$put({ param: { date: today }, json: { body } }));
+        const res = await call(api['day-notes'][':date'].$put({ param: { date: today }, json: { body } }));
         saved.current = body;
+        qc.setQueryData(qk.furniture.dayNote(today), res);
         setStatus('saved');
         void qc.invalidateQueries({ queryKey: qk.journal.all });
         void qc.invalidateQueries({ queryKey: qk.calendar.all });
+        void qc.invalidateQueries({ queryKey: qk.today });
         setTimeout(() => setStatus((s) => (s === 'saved' ? 'idle' : s)), 2400);
       } catch {
         setStatus('error');

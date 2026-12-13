@@ -153,11 +153,11 @@ public struct WeightChartModel: Hashable, Sendable {
         var ys = readings.map(\.y) + trend.map(\.y)
         if let g = goalY, let lo = ys.min(), let hi = ys.max(), g > lo - (hi - lo + 2) * 2, g < hi + (hi - lo + 2) * 2 { ys.append(g) }
         let lo = ys.min() ?? 60, hi = ys.max() ?? 80
-        let pad = max(0.5, (hi - lo) * 0.15)
-        let step = units == .imperial ? 1.0 : 0.5
-        let yLo = ((lo - pad) / step).rounded(.down) * step, yHi = ((hi + pad) / step).rounded(.up) * step
-        yDomain = yLo...max(yHi, yLo + step)
-        yTicks = ChartMath.niceTicks(lo: yLo, hi: yHi).map { ChartTick(value: $0, label: Format.number($0, decimals: $0.rounded() == $0 ? 0 : 1)) }
+        // ends on labelled ticks, so the highest dots have a label above them
+        let axis = ChartMath.labelledAxis(lo: lo, hi: hi, pad: max(0.2, (hi - lo) * 0.06),
+                                          minStep: units == .imperial ? 1.0 : 0.5, maxCount: 4)
+        yDomain = axis.domain
+        yTicks = axis.ticks.map { ChartTick(value: $0, label: Format.number($0, decimals: $0.rounded() == $0 ? 0 : 1)) }
     }
 
     /// Nearest day to `x`: its reading (if any) and trend.

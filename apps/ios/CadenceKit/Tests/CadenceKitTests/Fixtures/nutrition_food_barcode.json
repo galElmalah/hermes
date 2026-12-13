@@ -1,0 +1,25 @@
+{
+  "id": "food_hgeuskmked",
+  "source": "custom",
+  "sourceDetail": "custom",
+  "verified": false,
+  "name": "Protein bar",
+  "brand": "Barebells",
+  "barcode": "7340001802567",
+  "per100g": {
+    "kcal": 361.818,
+    "proteinG": 36.364,
+    "carbsG": 29.091,
+    "fatG": 14.545,
+    "fiberG": 5.455,
+    "sugarG": 2.545
+  },
+  "servings": [
+    {
+      "label": "1 bar",
+      "grams": 55
+    }
+  ],
+  "createdAt": "2026-12-13T06:58:09.036Z",
+  "updatedAt": "2026-12-13T06:58:09.036Z"
+}

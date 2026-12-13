@@ -103,6 +103,16 @@ enum DataColor {
         }
     }
 
+    // MARK: Macros (DESIGN_V2 §8 item 5): protein blue, carbs yellow, fat violet; fiber stays neutral
+
+    static func macro(_ m: Macro) -> Color {
+        switch m {
+        case .protein: return blue
+        case .carbs: return yellow
+        case .fat: return violet
+        }
+    }
+
     // MARK: Chart series
 
     /// series-1

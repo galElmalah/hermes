@@ -568,6 +568,7 @@ export function GarminPanel({ w, structure, past = false }: { w: PlannedWorkout;
 function PlanActions({ w, today }: { w: PlannedWorkout; today: LocalDate }) {
   const dup = useDuplicateWorkout();
   const repeat = useRepeatWeekly();
+  const delCopies = useDeleteWorkouts();
   const skip = useSkip();
   const lib = useSaveToLibrary();
   const navigate = useNavigate();
@@ -623,7 +624,11 @@ function PlanActions({ w, today }: { w: PlannedWorkout; today: LocalDate }) {
               repeat.mutateAsync({ id: w.id, weeks }).then(
                 (r) => {
                   setOpen(null);
-                  toast.success(<>Weekly series · <b>{r.workouts.length}</b> sessions until {formatDayShort(r.workouts[r.workouts.length - 1]?.date ?? w.date)}</>);
+                  // the response is the original plus its copies: undo deletes only the copies
+                  const copies = r.workouts.map((x) => x.id).filter((id) => id !== w.id);
+                  toast.undo(<>Weekly series · <b>{r.workouts.length}</b> sessions until {formatDayShort(r.workouts[r.workouts.length - 1]?.date ?? w.date)}</>, () =>
+                    delCopies.mutate(copies, { onError: (e) => toast.error(`Couldn’t undo the series: ${e.message}`) }),
+                  );
                 },
                 (e) => toast.error(`Couldn’t repeat: ${(e as Error).message}`),
               )

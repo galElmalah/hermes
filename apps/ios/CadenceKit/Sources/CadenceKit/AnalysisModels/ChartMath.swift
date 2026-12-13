@@ -37,6 +37,24 @@ public enum ChartMath {
         return nice * base
     }
 
+    /// A value axis that starts and ends on a tick, so every line and dot sits between two labelled
+    /// gridlines (no unlabelled band above the highest tick). `lo...hi` is the data (padded by `pad`);
+    /// the step is at least `minStep` and grows until there are at most `maxCount` ticks.
+    public static func labelledAxis(lo: Double, hi: Double, pad: Double, minStep: Double,
+                                    maxCount: Int = 4) -> (domain: ClosedRange<Double>, ticks: [Double]) {
+        guard lo.isFinite, hi.isFinite, hi >= lo, minStep > 0 else { return (0...1, [0, 1]) }
+        var step = max(minStep, niceStep((hi - lo + 2 * pad) / Double(max(1, maxCount - 1))))
+        var a = 0.0, b = 0.0
+        for _ in 0..<8 {
+            a = ((lo - pad) / step).rounded(.down) * step
+            b = max(((hi + pad) / step).rounded(.up) * step, a + step)
+            if (b - a) / step <= Double(max(1, maxCount - 1)) + 0.001 { break }
+            step = niceStep(step * 1.01)
+        }
+        let ticks = stride(from: a, through: b + step * 1e-6, by: step).map { abs($0) < step * 1e-9 ? 0 : $0 }
+        return (a...b, ticks)
+    }
+
     /// At most `maxCount` evenly stepped values inside `lo...hi` (DESIGN_V2: ≤ 3 gridlines).
     public static func niceTicks(lo: Double, hi: Double, maxCount: Int = 3) -> [Double] {
         guard lo.isFinite, hi.isFinite, maxCount > 0 else { return [] }

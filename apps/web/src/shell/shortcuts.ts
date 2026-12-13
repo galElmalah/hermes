@@ -14,7 +14,7 @@
 import { useEffect, useRef } from 'react';
 import { isMac } from '@/ui/Kbd';
 
-export type ShortcutGroup = 'General' | 'Navigation' | 'Calendar' | 'Workout' | 'Lists';
+export type ShortcutGroup = 'General' | 'Navigation' | 'Calendar' | 'Nutrition' | 'Workout' | 'Lists';
 
 export interface ShortcutDef {
   id: string;
@@ -33,7 +33,7 @@ export function defineShortcuts(list: ShortcutDef[]) {
 
 /** Every known shortcut grouped in display order. */
 export function listShortcuts(): { group: ShortcutGroup; items: ShortcutDef[] }[] {
-  const order: ShortcutGroup[] = ['General', 'Navigation', 'Calendar', 'Workout', 'Lists'];
+  const order: ShortcutGroup[] = ['General', 'Navigation', 'Calendar', 'Nutrition', 'Workout', 'Lists'];
   return order
     .map((group) => ({ group, items: [...defs.values()].filter((d) => d.group === group) }))
     .filter((g) => g.items.length > 0);
@@ -53,6 +53,7 @@ defineShortcuts([
   { id: 'theme.toggle', keys: 'shift+t', label: 'Toggle light / dark', group: 'General' },
   { id: 'nav.today', keys: 'g t', label: 'Go to Today', group: 'Navigation' },
   { id: 'nav.calendar', keys: 'g c', label: 'Go to Calendar', group: 'Navigation' },
+  { id: 'nav.nutrition', keys: 'g n', label: 'Go to Nutrition', group: 'Navigation' },
   { id: 'nav.trends', keys: 'g r', label: 'Go to Trends', group: 'Navigation' },
   { id: 'nav.activities', keys: 'g a', label: 'Go to Activities', group: 'Navigation' },
   { id: 'nav.athlete', keys: 'g p', label: 'Go to Athlete (profile, gear, sports)', group: 'Navigation' },
@@ -77,6 +78,15 @@ defineShortcuts([
   { id: 'cal.shift', keys: 's', label: 'Shift plan from here', group: 'Calendar' },
   { id: 'cal.delete', keys: 'backspace', label: 'Delete (with undo)', group: 'Calendar' },
   { id: 'cal.pickup', keys: 'space', label: 'Pick up card (keyboard drag)', group: 'Calendar' },
+  { id: 'nutrition.add', keys: 'a', label: 'Add food', group: 'Nutrition' },
+  { id: 'nutrition.quick', keys: 'q', label: 'Quick add calories', group: 'Nutrition' },
+  { id: 'nutrition.day', keys: 'left right', label: 'Previous / next day', group: 'Nutrition' },
+  { id: 'nutrition.today', keys: 't', label: 'Jump to today', group: 'Nutrition' },
+  { id: 'nutrition.water', keys: 'w', label: 'Add a glass of water', group: 'Nutrition' },
+  { id: 'nutrition.review', keys: 'r', label: 'Review next agent entry', group: 'Nutrition' },
+  { id: 'nutrition.delete', keys: 'backspace', label: 'Delete focused entry (with undo)', group: 'Nutrition' },
+  { id: 'nutrition.copy', keys: 'mod+c', label: 'Copy focused entry / meal', group: 'Nutrition' },
+  { id: 'nutrition.paste', keys: 'mod+v', label: 'Paste into focused meal', group: 'Nutrition' },
   { id: 'workout.save', keys: 'mod+enter', label: 'Save', group: 'Workout' },
 ]);
 

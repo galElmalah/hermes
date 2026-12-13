@@ -845,6 +845,10 @@ export type GearPatch = z.infer<typeof GearPatch>;
 
 // ───────────────────────────── calendar furniture ─────────────────────────────
 
+/** planned (absent = planned) → completed / dnf (started, did not finish) / dns (did not start). */
+export const EVENT_STATUSES = ['planned', 'completed', 'dnf', 'dns'] as const;
+export type EventStatus = (typeof EVENT_STATUSES)[number];
+
 export const Event = z.object({
   id: z.string(),
   date: LocalDate,
@@ -852,10 +856,27 @@ export const Event = z.object({
   priority: z.enum(['A', 'B', 'C']),
   sport: Sport.optional(),
   distanceM: z.number().optional(),
+  /** Free-text goal ("sub 40, even splits"); kept alongside the structured goalTimeSec. */
   goal: z.string().optional(),
+  /** Structured goal finish time; with distanceM it gives the target pace / speed. */
+  goalTimeSec: z.number().positive().optional(),
   location: z.string().optional(),
+  /** Local start time "HH:MM". */
+  startTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  /** What the event is: course, logistics (Markdown). */
+  description: z.string().optional(),
+  /** The athlete's plan before / race report after (Markdown). */
   note: z.string().optional(),
+  /** Event website. Script-capable schemes (javascript:, data:, vbscript:) are refused: clients open it as a link. */
+  url: z
+    .string()
+    .max(2000)
+    .refine((u) => !/^\s*(javascript|data|vbscript|file):/i.test(u), 'Use an http(s) link')
+    .optional(),
+  status: z.enum(EVENT_STATUSES).optional(),
   resultActivityId: z.string().optional(),
+  /** Official finish time; falls back to the linked activity's elapsed time. */
+  resultTimeSec: z.number().positive().optional(),
 });
 export type Event = z.infer<typeof Event>;
 
@@ -1052,6 +1073,49 @@ export const FitnessDay = z.object({
   projected: z.boolean(),
 });
 export type FitnessDay = z.infer<typeof FitnessDay>;
+
+// ───────────────────────────── event detail ─────────────────────────────
+
+/** An activity as an event's result (or a candidate to link as the result). */
+export const EventResultActivity = z.object({
+  id: z.string(),
+  title: z.string(),
+  sport: Sport,
+  startedAt: IsoInstant,
+  durationSec: z.number(), // elapsed
+  movingSec: z.number(),
+  distanceM: z.number().nullable(),
+  load: z.number(),
+});
+export type EventResultActivity = z.infer<typeof EventResultActivity>;
+
+const EventFitness = z.object({ date: LocalDate, fitness: z.number(), fatigue: z.number(), form: z.number(), formZone: FormZone.nullable(), projected: z.boolean() });
+
+/** `GET /api/events/:id/detail` — the event plus what the event page shows around it. */
+export const EventDetail = z.object({
+  event: Event,
+  today: LocalDate,
+  /** Days from today to the event (negative once it has passed). */
+  daysUntil: z.number().int(),
+  /** The training period the event falls in, and which week of it. */
+  phase: Phase.nullable(),
+  phaseWeek: z.object({ index: z.number().int(), count: z.number().int() }).nullable(),
+  /** distanceM / goalTimeSec, when both are set. */
+  goalSpeedMps: z.number().nullable(),
+  /** Fitness / fatigue / form today. */
+  fitnessNow: EventFitness.nullable(),
+  /** On the event day: projected from the plan while ≤ 8 weeks ahead, actual once past. */
+  eventDay: EventFitness.nullable(),
+  /** The linked result activity. */
+  result: EventResultActivity.nullable(),
+  /** Official result time, else the linked activity's elapsed time. */
+  resultTimeSec: z.number().nullable(),
+  /** resultTimeSec − goalTimeSec (negative = faster than the goal). */
+  goalDeltaSec: z.number().nullable(),
+  /** Activities on the event day (to pick the result from); empty before the day. */
+  candidates: z.array(EventResultActivity),
+});
+export type EventDetail = z.infer<typeof EventDetail>;
 
 export const SportTotals = z.object({
   sport: Sport,
@@ -1251,3 +1315,540 @@ export const MobileSnapshot = z.object({
   lastSyncAt: IsoInstant.nullable(),
 });
 export type MobileSnapshot = z.infer<typeof MobileSnapshot>;
+
+// ───────────────────────────── nutrition (docs/NUTRITION.md) ─────────────────────────────
+
+/** Every nutrient Hermes tracks; the unit is in the key (kcal, G, Mg, Ug = µg). All optional = unknown. */
+export const NUTRIENT_KEYS = [
+  'kcal', 'proteinG', 'carbsG', 'fatG', 'fiberG', 'sugarG',
+  'saturatedFatG', 'transFatG', 'monoFatG', 'polyFatG', 'cholesterolMg',
+  'sodiumMg', 'potassiumMg', 'calciumMg', 'ironMg', 'magnesiumMg', 'zincMg',
+  'vitaminAUg', 'vitaminCMg', 'vitaminDUg', 'vitaminEMg', 'vitaminKUg', 'vitaminB6Mg', 'vitaminB12Ug', 'folateUg',
+  'caffeineMg', 'alcoholG',
+] as const;
+export type NutrientKey = (typeof NUTRIENT_KEYS)[number];
+
+/**
+ * Display metadata. `dailyValue` = US FDA adult Daily Value (default "aim for" target, % DV);
+ * `upperLimit` = default "stay under" limit (FDA DV for nutrients to limit, adult UL / safe intake otherwise).
+ */
+export const NUTRIENT_META: Record<
+  NutrientKey,
+  { label: string; unit: 'kcal' | 'g' | 'mg' | 'µg'; group: 'energy' | 'macro' | 'fat' | 'mineral' | 'vitamin' | 'other'; dailyValue?: number; upperLimit?: number }
+> = {
+  kcal: { label: 'Calories', unit: 'kcal', group: 'energy' },
+  proteinG: { label: 'Protein', unit: 'g', group: 'macro', dailyValue: 50 },
+  carbsG: { label: 'Carbs', unit: 'g', group: 'macro', dailyValue: 275 },
+  fatG: { label: 'Fat', unit: 'g', group: 'macro', dailyValue: 78 },
+  fiberG: { label: 'Fiber', unit: 'g', group: 'macro', dailyValue: 28 },
+  sugarG: { label: 'Sugar', unit: 'g', group: 'macro' },
+  saturatedFatG: { label: 'Saturated fat', unit: 'g', group: 'fat', upperLimit: 20 },
+  transFatG: { label: 'Trans fat', unit: 'g', group: 'fat' },
+  monoFatG: { label: 'Monounsaturated fat', unit: 'g', group: 'fat' },
+  polyFatG: { label: 'Polyunsaturated fat', unit: 'g', group: 'fat' },
+  cholesterolMg: { label: 'Cholesterol', unit: 'mg', group: 'fat', upperLimit: 300 },
+  sodiumMg: { label: 'Sodium', unit: 'mg', group: 'mineral', upperLimit: 2300 },
+  potassiumMg: { label: 'Potassium', unit: 'mg', group: 'mineral', dailyValue: 4700 },
+  calciumMg: { label: 'Calcium', unit: 'mg', group: 'mineral', dailyValue: 1300, upperLimit: 2500 },
+  ironMg: { label: 'Iron', unit: 'mg', group: 'mineral', dailyValue: 18, upperLimit: 45 },
+  magnesiumMg: { label: 'Magnesium', unit: 'mg', group: 'mineral', dailyValue: 420 },
+  zincMg: { label: 'Zinc', unit: 'mg', group: 'mineral', dailyValue: 11, upperLimit: 40 },
+  vitaminAUg: { label: 'Vitamin A', unit: 'µg', group: 'vitamin', dailyValue: 900, upperLimit: 3000 },
+  vitaminCMg: { label: 'Vitamin C', unit: 'mg', group: 'vitamin', dailyValue: 90, upperLimit: 2000 },
+  vitaminDUg: { label: 'Vitamin D', unit: 'µg', group: 'vitamin', dailyValue: 20, upperLimit: 100 },
+  vitaminEMg: { label: 'Vitamin E', unit: 'mg', group: 'vitamin', dailyValue: 15, upperLimit: 1000 },
+  vitaminKUg: { label: 'Vitamin K', unit: 'µg', group: 'vitamin', dailyValue: 120 },
+  vitaminB6Mg: { label: 'Vitamin B6', unit: 'mg', group: 'vitamin', dailyValue: 1.7, upperLimit: 100 },
+  vitaminB12Ug: { label: 'Vitamin B12', unit: 'µg', group: 'vitamin', dailyValue: 2.4 },
+  folateUg: { label: 'Folate', unit: 'µg', group: 'vitamin', dailyValue: 400 },
+  caffeineMg: { label: 'Caffeine', unit: 'mg', group: 'other', upperLimit: 400 },
+  alcoholG: { label: 'Alcohol', unit: 'g', group: 'other' },
+};
+
+const nutrient = z.number().nonnegative().max(1_000_000).optional();
+export const Nutrients = z.object({
+  kcal: nutrient,
+  proteinG: nutrient,
+  carbsG: nutrient,
+  fatG: nutrient,
+  fiberG: nutrient,
+  sugarG: nutrient,
+  saturatedFatG: nutrient,
+  transFatG: nutrient,
+  monoFatG: nutrient,
+  polyFatG: nutrient,
+  cholesterolMg: nutrient,
+  sodiumMg: nutrient,
+  potassiumMg: nutrient,
+  calciumMg: nutrient,
+  ironMg: nutrient,
+  magnesiumMg: nutrient,
+  zincMg: nutrient,
+  vitaminAUg: nutrient,
+  vitaminCMg: nutrient,
+  vitaminDUg: nutrient,
+  vitaminEMg: nutrient,
+  vitaminKUg: nutrient,
+  vitaminB6Mg: nutrient,
+  vitaminB12Ug: nutrient,
+  folateUg: nutrient,
+  caffeineMg: nutrient,
+  alcoholG: nutrient,
+});
+export type Nutrients = z.infer<typeof Nutrients>;
+
+export const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner', 'snacks'] as const;
+export const MealSlot = z.enum(MEAL_SLOTS);
+export type MealSlot = z.infer<typeof MealSlot>;
+
+/** usda = USDA FoodData Central, off = Open Food Facts, custom = entered by hand. */
+export const FOOD_SOURCES = ['usda', 'off', 'custom'] as const;
+export const FoodSource = z.enum(FOOD_SOURCES);
+export type FoodSource = z.infer<typeof FoodSource>;
+
+/** Finer provenance for badges: which USDA dataset, OFF or custom. */
+export const FOOD_SOURCE_DETAILS = ['usda_foundation', 'usda_sr', 'usda_survey', 'usda_branded', 'off', 'custom'] as const;
+export const FoodSourceDetail = z.enum(FOOD_SOURCE_DETAILS);
+export type FoodSourceDetail = z.infer<typeof FoodSourceDetail>;
+
+/** A named portion, e.g. { label: "1 large", grams: 50 }. */
+export const FoodServing = z.object({ label: z.string().min(1).max(80), grams: z.number().positive().max(100_000) });
+export type FoodServing = z.infer<typeof FoodServing>;
+
+/**
+ * A food. Nutrients are stored per 100 g (per 100 ml ≈ g for drinks); `servings[0]` is the default
+ * portion. Ids: `usda:<fdcId>`, `off:<barcode>` (stable, usable straight from search results) or
+ * `food_…` for custom foods. `servingOnly`: a custom food whose weight is unknown — `per100g` then
+ * holds the nutrients of one serving and `servings` is `[{ label, grams: 100 }]` (a nominal 100 g).
+ */
+export const Food = z.object({
+  id: z.string(),
+  source: FoodSource,
+  sourceDetail: FoodSourceDetail,
+  /** Lab/government data (USDA Foundation, SR Legacy, Survey). Branded, OFF and custom foods are label or user data. */
+  verified: z.boolean(),
+  sourceId: z.string().optional(),
+  name: z.string(),
+  brand: z.string().optional(),
+  barcode: z.string().optional(),
+  /** Upstream data type: Foundation | SR Legacy | Survey (FNDDS) | Branded | Open Food Facts. */
+  dataType: z.string().optional(),
+  per100g: Nutrients,
+  servings: z.array(FoodServing),
+  servingOnly: z.boolean().optional(),
+  /** g per ml when known (drinks); `ml` quantities use it, else 1. */
+  densityGPerMl: z.number().positive().optional(),
+  /** The portion this food was last logged with (recent / search results). */
+  lastUsed: z.object({ quantity: z.number(), unit: z.string(), meal: z.string(), date: LocalDate }).optional(),
+  /** Set once the food is stored in D1 (custom, or an external food that was looked up / logged). */
+  createdAt: IsoInstant.optional(),
+  updatedAt: IsoInstant.optional(),
+});
+export type Food = z.infer<typeof Food>;
+
+/** What a diary entry keeps of its food, so later edits/deletes of the food never change history. */
+export const FoodSnapshot = Food.pick({ source: true, sourceDetail: true, sourceId: true, barcode: true, dataType: true, per100g: true, servings: true, servingOnly: true, densityGPerMl: true });
+export type FoodSnapshot = z.infer<typeof FoodSnapshot>;
+
+/** food = from a Food (scalable by quantity); quick = nutrients typed in directly. */
+export const FOOD_ENTRY_KINDS = ['food', 'quick'] as const;
+
+/**
+ * An item as eaten: shared by diary entries and saved-meal items. `unit` is `g`, `ml`, `oz`,
+ * `serving` (the food's default serving) or one of the food's serving labels; quick items use
+ * `serving`. `grams` is absent when unknown (quick items, servingOnly foods). `nutrients` = totals
+ * for this quantity.
+ */
+export const FoodItem = z.object({
+  kind: z.enum(FOOD_ENTRY_KINDS),
+  foodId: z.string().optional(),
+  name: z.string(),
+  brand: z.string().optional(),
+  quantity: z.number().positive(),
+  unit: z.string(),
+  grams: z.number().nonnegative().optional(),
+  nutrients: Nutrients,
+  food: FoodSnapshot.optional(),
+});
+export type FoodItem = z.infer<typeof FoodItem>;
+
+/**
+ * How an entry got into the diary. `agent` = logged by an MCP agent (or any agent device token);
+ * the rest are app actions: manual (search/recent), barcode (scanned), quick_add, copy, meal (saved meal).
+ */
+export const ENTRY_SOURCES = ['manual', 'agent', 'barcode', 'quick_add', 'copy', 'meal'] as const;
+export const EntrySource = z.enum(ENTRY_SOURCES);
+export type EntrySource = z.infer<typeof EntrySource>;
+
+export const FoodEntry = FoodItem.extend({
+  id: z.string(), // fe_…
+  date: LocalDate,
+  meal: MealSlot,
+  time: z.string().regex(/^\d{2}:\d{2}$/).optional(), // local HH:MM
+  note: z.string().optional(),
+  source: EntrySource,
+  /** Name of the client that logged it (device / agent name), when known. */
+  sourceName: z.string().optional(),
+  /** The amount or food is a guess (agents set this when they estimated a portion or picked a stand-in food). */
+  estimated: z.boolean(),
+  /** The agent's / athlete's original free-text description, e.g. "a big bowl of pasta with pesto". */
+  description: z.string().optional(),
+  /** When the athlete checked it. null = not reviewed (agent entries start unreviewed; app entries are reviewed on creation). */
+  reviewedAt: IsoInstant.nullable(),
+  /** The saved meal this entry was logged from. */
+  savedMealId: z.string().optional(),
+  createdAt: IsoInstant,
+  updatedAt: IsoInstant,
+});
+export type FoodEntry = z.infer<typeof FoodEntry>;
+
+/** A saved meal / recipe: a named list of items logged in one go. `yields` = portions the list makes. */
+export const SavedMeal = z.object({
+  id: z.string(), // meal_…
+  name: z.string(),
+  note: z.string().optional(),
+  defaultMeal: MealSlot.optional(),
+  yields: z.number().positive(),
+  items: z.array(FoodItem),
+  totals: Nutrients, // whole list
+  perPortion: Nutrients, // totals / yields
+  createdAt: IsoInstant,
+  updatedAt: IsoInstant,
+});
+export type SavedMeal = z.infer<typeof SavedMeal>;
+
+export const WaterLog = z.object({
+  id: z.string(), // wat_…
+  date: LocalDate,
+  time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  ml: z.number().positive(),
+  createdAt: IsoInstant,
+});
+export type WaterLog = z.infer<typeof WaterLog>;
+
+/** How much of the day's activity kcal is added to the kcal budget (Garmin tends to overestimate). */
+export const EXERCISE_ADJUSTS = ['full', 'half', 'none'] as const;
+export const ExerciseAdjust = z.enum(EXERCISE_ADJUSTS);
+export type ExerciseAdjust = z.infer<typeof ExerciseAdjust>;
+
+/** Per-nutrient override: aim for `target`, stay under `max` (either may be null to drop the default). */
+export const NutrientGoal = z.object({ target: z.number().nonnegative().nullable().optional(), max: z.number().nonnegative().nullable().optional() });
+export type NutrientGoal = z.infer<typeof NutrientGoal>;
+
+/**
+ * Stored nutrition targets (what the athlete set), effective from a date (targets change over time;
+ * a day uses the latest set effective on or before it).
+ *
+ * kcal: `mode: manual` uses `kcal`. `mode: tdee` uses maintenance − deficit, where maintenance comes
+ * from `tdeeSource`: `formula` (default; Mifflin–St Jeor BMR from the weight trend, heightCm, age from
+ * the birth year, sex × activityFactor), `observed` (the adaptive estimate from logged intake vs the
+ * weight trend over the last 28 days; falls back to formula) or `manual` (`tdeeKcal`). The deficit is
+ * `deficitKcal`, or `ratePerWeekKg` (e.g. −0.5) × 7700 / 7; default 500.
+ * Macros: grams win; else protein from proteinPerKg × weight; else macroPct of kcal.
+ * `exerciseAdjust` (default full) adds that share of the day's activity kcal to the budget.
+ * `micros` overrides the default target / limit of any nutrient (defaults: NUTRIENT_META).
+ */
+export const NutritionTargetsInput = z.object({
+  mode: z.enum(['manual', 'tdee']),
+  kcal: z.number().min(800).max(8000).optional(),
+  tdeeSource: z.enum(['formula', 'observed', 'manual']).optional(),
+  tdeeKcal: z.number().min(1000).max(8000).optional(),
+  deficitKcal: z.number().min(-1500).max(1500).optional(), // + = deficit, − = surplus
+  ratePerWeekKg: z.number().min(-1.5).max(1).optional(), // − = lose; used when deficitKcal is not set
+  heightCm: z.number().min(120).max(230).optional(),
+  activityFactor: z.number().min(1.1).max(2.2).optional(), // default 1.375 (lightly active)
+  proteinG: z.number().min(0).max(500).optional(),
+  proteinPerKg: z.number().min(0.5).max(4).optional(),
+  carbsG: z.number().min(0).max(1500).optional(),
+  fatG: z.number().min(0).max(400).optional(),
+  macroPct: z.object({ proteinPct: z.number().min(0).max(100), carbsPct: z.number().min(0).max(100), fatPct: z.number().min(0).max(100) }).optional(),
+  fiberG: z.number().min(0).max(200).optional(),
+  sugarG: z.number().min(0).max(500).optional(),
+  saturatedFatG: z.number().min(0).max(200).optional(),
+  sodiumMg: z.number().min(0).max(10_000).optional(),
+  waterMl: z.number().min(0).max(10_000).optional(),
+  glassMl: z.number().min(50).max(2000).optional(), // default 250 (one tap on "+ glass")
+  exerciseAdjust: ExerciseAdjust.optional(),
+  micros: z.partialRecord(z.enum(NUTRIENT_KEYS), NutrientGoal).optional(),
+});
+export type NutritionTargetsInput = z.infer<typeof NutritionTargetsInput>;
+
+/** Target keys a resolved target (and `remaining`) can carry. */
+export const TARGET_KEYS = ['kcal', 'proteinG', 'carbsG', 'fatG', 'fiberG', 'sugarG', 'saturatedFatG', 'sodiumMg', 'waterMl'] as const;
+const targetShape = {
+  kcal: z.number().optional(),
+  proteinG: z.number().optional(),
+  carbsG: z.number().optional(),
+  fatG: z.number().optional(),
+  fiberG: z.number().optional(),
+  sugarG: z.number().optional(),
+  saturatedFatG: z.number().optional(),
+  sodiumMg: z.number().optional(),
+  waterMl: z.number().optional(),
+};
+export const TargetValues = z.object(targetShape);
+export type TargetValues = z.infer<typeof TargetValues>;
+
+export const ResolvedNutritionTargets = z.object({
+  ...targetShape,
+  exerciseAdjust: ExerciseAdjust,
+  glassMl: z.number(),
+  /** Aim-for / stay-under per nutrient (defaults from NUTRIENT_META merged with overrides); `custom` = overridden. */
+  micros: z.partialRecord(z.enum(NUTRIENT_KEYS), z.object({ target: z.number().optional(), max: z.number().optional(), custom: z.boolean() })),
+  /** How maintenance was estimated (also used for the energy balance), when it could be. */
+  maintenance: z
+    .object({
+      method: z.enum(['tdee_override', 'mifflin_st_jeor', 'observed']),
+      tdeeKcal: z.number(),
+      bmrKcal: z.number().optional(),
+      weightKg: z.number().optional(),
+      heightCm: z.number().optional(),
+      ageYears: z.number().optional(),
+      activityFactor: z.number().optional(),
+    })
+    .optional(),
+  /** tdee − kcal target (+ = deficit) and the weekly weight change it implies at 7700 kcal/kg. */
+  deficitKcal: z.number().optional(),
+  expectedRatePerWeekKg: z.number().optional(),
+  warnings: z.array(z.string()),
+});
+export type ResolvedNutritionTargets = z.infer<typeof ResolvedNutritionTargets>;
+
+/** GET/PUT /nutrition/targets: the set effective on `date`, resolved for that date, plus the dated history. */
+export const NutritionTargets = z.object({
+  date: LocalDate,
+  effectiveFrom: LocalDate.nullable(),
+  input: NutritionTargetsInput.nullable(),
+  resolved: ResolvedNutritionTargets.nullable(),
+  history: z.array(z.object({ effectiveFrom: LocalDate, input: NutritionTargetsInput })),
+});
+export type NutritionTargets = z.infer<typeof NutritionTargets>;
+
+export const MacroSplit = z.object({ proteinPct: z.number(), carbsPct: z.number(), fatPct: z.number(), alcoholPct: z.number() });
+export type MacroSplit = z.infer<typeof MacroSplit>;
+
+/** One diary day with everything the Day view needs. */
+export const NutritionDay = z.object({
+  date: LocalDate,
+  meals: z.array(z.object({ meal: MealSlot, entries: z.array(FoodEntry), totals: Nutrients })), // always 4, in MEAL_SLOTS order
+  totals: Nutrients,
+  entryCount: z.number().int(),
+  unreviewedCount: z.number().int(),
+  /** Share (0–100) of the day's kcal from entries that report micronutrients (≥ 3 vitamins/minerals). */
+  microsCoveragePct: z.number(),
+  /** Share of energy from protein/carbs/fat/alcohol (4/4/9/7 kcal per g); null with no macros logged. */
+  macroSplit: MacroSplit.nullable(),
+  targets: ResolvedNutritionTargets.nullable(),
+  /** Activity calories that day as reported by the device (Garmin), and how many count toward the budget. */
+  exercise: z.object({ kcal: z.number(), countedKcal: z.number(), activities: z.array(z.object({ id: z.string(), title: z.string(), sport: Sport, kcal: z.number() })) }),
+  budgetKcal: z.number().optional(), // kcal target + counted exercise
+  /** Target − eaten (budgetKcal for kcal); negative = over. Only keys with a target. */
+  remaining: TargetValues,
+  netKcal: z.number(), // eaten − exercise
+  water: z.object({ totalMl: z.number(), targetMl: z.number().optional(), glassMl: z.number(), logs: z.array(WaterLog) }),
+  /** The athlete's "day complete" mark: true / false, null = not set. */
+  complete: z.boolean().nullable(),
+});
+export type NutritionDay = z.infer<typeof NutritionDay>;
+
+export const NutritionTrendDay = z.object({
+  date: LocalDate,
+  logged: z.boolean(), // at least one food entry
+  complete: z.boolean().nullable(),
+  /** Used in averages, adherence and the energy balance: logged, not marked incomplete, and either before today or marked complete. */
+  counted: z.boolean(),
+  entryCount: z.number().int(),
+  kcal: z.number(),
+  proteinG: z.number(),
+  carbsG: z.number(),
+  fatG: z.number(),
+  fiberG: z.number(),
+  sugarG: z.number(),
+  sodiumMg: z.number(),
+  waterMl: z.number(),
+  exerciseKcal: z.number(),
+  netKcal: z.number(),
+  targetKcal: z.number().optional(), // that day's kcal target
+  budgetKcal: z.number().optional(),
+  /** Eaten − (maintenance + counted exercise); negative = deficit. Counted days with a maintenance estimate only. */
+  balanceKcal: z.number().optional(),
+  avg7Kcal: z.number().optional(), // mean kcal of counted days in the 7 days ending here
+  weightKg: z.number().optional(),
+  trendKg: z.number().optional(),
+  /** Weight the intake predicts: start trend + cumulative balance ÷ 7700 (uncounted days use the mean balance). */
+  predictedTrendKg: z.number().optional(),
+});
+export type NutritionTrendDay = z.infer<typeof NutritionTrendDay>;
+
+/** Means over counted days. */
+export const NutritionAverages = z.object({
+  loggedDays: z.number().int(), // counted days averaged
+  kcal: z.number(),
+  proteinG: z.number(),
+  carbsG: z.number(),
+  fatG: z.number(),
+  fiberG: z.number(),
+  sodiumMg: z.number(),
+  waterMl: z.number(),
+  exerciseKcal: z.number(),
+  netKcal: z.number(),
+  balanceKcal: z.number().optional(),
+});
+export type NutritionAverages = z.infer<typeof NutritionAverages>;
+
+export const NutritionTrend = z.object({
+  from: LocalDate,
+  to: LocalDate,
+  today: LocalDate,
+  days: z.array(NutritionTrendDay),
+  /** Targets effective on min(to, today). */
+  targets: ResolvedNutritionTargets.nullable(),
+  average: NutritionAverages.nullable(),
+  last7: NutritionAverages.nullable(), // the 7 days ending at min(to, today)
+  adherence: z.object({
+    totalDays: z.number().int(), // days in range up to today
+    loggedDays: z.number().int(), // days with any entry
+    countedDays: z.number().int(),
+    loggedPct: z.number(),
+    onTargetDays: z.number().int(), // counted days eaten within ±10 % of the budget
+    underBudgetDays: z.number().int(),
+    overBudgetDays: z.number().int(), // > 110 % of the budget
+    proteinHitDays: z.number().int().optional(), // ≥ 90 % of the protein target
+    onTargetPct: z.number().optional(),
+  }),
+  /**
+   * Intake vs expenditure vs the scale. expected = mean balance of counted days × days ÷ 7700 kcal/kg;
+   * actual = weight-trend change over the range; observedTdeeKcal = mean intake − mean counted exercise + (−actual × 7700 ÷
+   * days) — what the scale says maintenance before exercise really is (only when `sufficiency.ok`).
+   */
+  energyBalance: z.object({
+    kcalPerKg: z.number(),
+    days: z.number().int(),
+    maintenanceKcal: z.number().optional(),
+    avgIntakeKcal: z.number().optional(),
+    avgBalanceKcal: z.number().optional(),
+    expectedChangeKg: z.number().optional(),
+    actualChangeKg: z.number().optional(),
+    startTrendKg: z.number().optional(),
+    endTrendKg: z.number().optional(),
+    weightRatePerWeekKg: z.number().optional(),
+    observedTdeeKcal: z.number().optional(),
+    sufficiency: z.object({
+      countedDays: z.number().int(),
+      spanDays: z.number().int(),
+      weighIns: z.number().int(),
+      minDays: z.number().int(),
+      minCountedPct: z.number(),
+      ok: z.boolean(),
+    }),
+    notes: z.array(z.string()),
+  }),
+});
+export type NutritionTrend = z.infer<typeof NutritionTrend>;
+
+/** Compact block for Today and the MCP athlete context. */
+export const NutritionSnapshot = z.object({
+  date: LocalDate,
+  entryCount: z.number().int(),
+  unreviewedCount: z.number().int(),
+  kcal: z.number(),
+  targetKcal: z.number().optional(),
+  budgetKcal: z.number().optional(),
+  remainingKcal: z.number().optional(),
+  proteinG: z.number(),
+  targetProteinG: z.number().optional(),
+  carbsG: z.number(),
+  fatG: z.number(),
+  exerciseKcal: z.number(),
+  waterMl: z.number(),
+  targetWaterMl: z.number().optional(),
+  last7: NutritionAverages.nullable(),
+  weightTrendKg: z.number().optional(),
+  weightRatePerWeekKg: z.number().optional(),
+  observedTdeeKcal: z.number().optional(),
+});
+export type NutritionSnapshot = z.infer<typeof NutritionSnapshot>;
+
+// ── nutrition API inputs ──
+
+const hhmm = z.string().regex(/^\d{2}:\d{2}$/, 'HH:MM');
+
+/** An item to log or save: a food by id (+ quantity/unit) or a quick add (typed-in nutrients). */
+export const FoodItemInput = z
+  .object({
+    foodId: z.string().min(1).max(120).optional(),
+    quantity: z.number().positive().max(100_000).optional(), // default 1 (serving) — or 100 for unit g/ml
+    unit: z.string().min(1).max(80).optional(), // default: the food's first serving, else 'g'
+    quick: z.object({ name: z.string().min(1).max(200).optional(), nutrients: Nutrients }).optional(),
+  })
+  .refine((v) => !!v.foodId !== !!v.quick, 'Give exactly one of foodId or quick');
+export type FoodItemInput = z.infer<typeof FoodItemInput>;
+
+export const FoodEntryInput = z.intersection(
+  FoodItemInput,
+  z.object({
+    date: LocalDate,
+    meal: MealSlot,
+    time: hhmm.optional(),
+    note: z.string().max(2000).optional(),
+    /** App hint: 'barcode' when scanned (other sources are set by the server; agent tokens always log as 'agent'). */
+    source: z.enum(['manual', 'barcode']).optional(),
+    estimated: z.boolean().optional(),
+    description: z.string().max(500).optional(),
+  }),
+);
+export type FoodEntryInput = z.infer<typeof FoodEntryInput>;
+
+export const FoodEntryPatch = z.object({
+  date: LocalDate.optional(),
+  meal: MealSlot.optional(),
+  time: hhmm.nullable().optional(),
+  note: z.string().max(2000).nullable().optional(),
+  quantity: z.number().positive().max(100_000).optional(),
+  unit: z.string().min(1).max(80).optional(),
+  /** Quick entries only. */
+  name: z.string().min(1).max(200).optional(),
+  nutrients: Nutrients.optional(),
+  estimated: z.boolean().optional(),
+  description: z.string().max(500).nullable().optional(),
+  /** true marks it reviewed (also implied by any app edit); false marks it unreviewed again. */
+  reviewed: z.boolean().optional(),
+});
+export type FoodEntryPatch = z.infer<typeof FoodEntryPatch>;
+
+/**
+ * A custom food. `basis: perServing` (default): `nutrients` are for one `serving` (label, grams;
+ * without grams the food is servingOnly). `basis: per100g`: `nutrients` are per 100 g.
+ */
+export const CustomFoodInput = z.object({
+  name: z.string().min(1).max(200),
+  brand: z.string().max(120).optional(),
+  barcode: z.string().regex(/^\d{6,14}$/, '6–14 digits').optional(),
+  basis: z.enum(['perServing', 'per100g']).optional(),
+  nutrients: Nutrients,
+  serving: z.object({ label: z.string().min(1).max(80).optional(), grams: z.number().positive().max(100_000).optional() }).optional(),
+  /** Extra portions (in addition to `serving`). */
+  servings: z.array(FoodServing).max(20).optional(),
+  densityGPerMl: z.number().positive().max(5).optional(),
+});
+export type CustomFoodInput = z.infer<typeof CustomFoodInput>;
+
+export const SavedMealInput = z.object({
+  name: z.string().min(1).max(200),
+  note: z.string().max(2000).optional(),
+  defaultMeal: MealSlot.optional(),
+  yields: z.number().positive().max(100).optional(),
+  items: z.array(FoodItemInput).min(1).max(50),
+});
+export type SavedMealInput = z.infer<typeof SavedMealInput>;
+
+/** GET /nutrition/foods/search. Results: stored foods first (page 1), then USDA (lab data before branded), then Open Food Facts. */
+export const FoodSearchResponse = z.object({
+  query: z.string(),
+  page: z.number().int(),
+  results: z.array(Food),
+  hasMore: z.boolean(),
+  /** Per source: ok, how many results, and why it failed (rate_limited | timeout | unavailable | bad_response). */
+  sources: z.array(z.object({ source: z.enum(['local', 'usda', 'off']), ok: z.boolean(), count: z.number().int(), error: z.string().optional() })),
+});
+export type FoodSearchResponse = z.infer<typeof FoodSearchResponse>;

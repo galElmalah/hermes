@@ -38,7 +38,7 @@ struct RootView: View {
     }
 }
 
-/// Today · Calendar · Trends · Activities · More, each with its own NavigationStack and path.
+/// Today · Calendar · Nutrition · Trends · More, each with its own NavigationStack and path.
 @MainActor
 struct MainTabView: View {
     @Environment(AppModel.self) private var model
@@ -52,12 +52,12 @@ struct MainTabView: View {
             TabStack(tab: .calendar) { CalendarScreen() }
                 .tabItem { Label("Calendar", systemImage: "calendar") }
                 .tag(AppTab.calendar)
+            TabStack(tab: .nutrition) { NutritionScreen() }
+                .tabItem { Label("Nutrition", systemImage: "fork.knife") }
+                .tag(AppTab.nutrition)
             TabStack(tab: .trends) { TrendsScreen() }
                 .tabItem { Label("Trends", systemImage: "chart.xyaxis.line") }
                 .tag(AppTab.trends)
-            TabStack(tab: .activities) { ActivitiesScreen() }
-                .tabItem { Label("Activities", systemImage: "list.bullet") }
-                .tag(AppTab.activities)
             TabStack(tab: .more) { MoreScreen() }
                 .tabItem { Label("More", systemImage: "ellipsis") }
                 .tag(AppTab.more)
@@ -90,7 +90,7 @@ struct TabStack<Root: View>: View {
     }
 }
 
-/// The More tab: Athlete and gear, Journal, Settings, devices, Garmin.
+/// The More tab: Activities and Weight, Athlete and gear, Journal, Settings, devices, Garmin.
 @MainActor
 struct MoreScreen: View {
     @Environment(AppModel.self) private var model
@@ -99,6 +99,10 @@ struct MoreScreen: View {
     var body: some View {
         let c = Theme.colors(accent)
         List {
+            Section {
+                row("Activities", symbol: "list.bullet", route: .activities)
+                row("Weight", symbol: "scalemass", route: .weight)
+            }
             Section {
                 row("Athlete", symbol: "person.crop.circle", route: .athlete(sport: nil))
                 row("Gear", symbol: "shoe", route: .gear)

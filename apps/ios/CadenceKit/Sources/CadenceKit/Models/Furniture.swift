@@ -9,10 +9,36 @@ public struct Event: Codable, Hashable, Sendable, Identifiable {
     public var priority: EventPriority
     public var sport: Sport?
     public var distanceM: Double?
+    /// free-text goal ("sub 40, even splits"), kept beside the structured `goalTimeSec`
     public var goal: String?
+    /// structured goal finish time; with `distanceM` it gives the target pace
+    public var goalTimeSec: Double?
     public var location: String?
+    /// local "HH:MM"
+    public var startTime: String?
+    /// what the event is: course, logistics (Markdown)
+    public var description: String?
+    /// the athlete's plan before / race report after (Markdown)
     public var note: String?
+    public var url: String?
+    /// absent = planned (older servers never send it)
+    public var status: EventStatus?
     public var resultActivityId: String?
+    /// official finish time; falls back to the linked activity's elapsed time
+    public var resultTimeSec: Double?
+
+    public init(id: String, date: LocalDate, name: String, priority: EventPriority, sport: Sport? = nil, distanceM: Double? = nil,
+                goal: String? = nil, goalTimeSec: Double? = nil, location: String? = nil, startTime: String? = nil,
+                description: String? = nil, note: String? = nil, url: String? = nil, status: EventStatus? = nil,
+                resultActivityId: String? = nil, resultTimeSec: Double? = nil) {
+        self.id = id; self.date = date; self.name = name; self.priority = priority; self.sport = sport; self.distanceM = distanceM
+        self.goal = goal; self.goalTimeSec = goalTimeSec; self.location = location; self.startTime = startTime
+        self.description = description; self.note = note; self.url = url; self.status = status
+        self.resultActivityId = resultActivityId; self.resultTimeSec = resultTimeSec
+    }
+
+    /// `status`, absent = planned
+    public var effectiveStatus: EventStatus { status ?? .planned }
 }
 
 /// `POST /api/events` body (priority defaults to B on the server).
@@ -23,13 +49,20 @@ public struct EventInput: Codable, Hashable, Sendable {
     public var sport: Sport?
     public var distanceM: Double?
     public var goal: String?
+    public var goalTimeSec: Double?
     public var location: String?
+    public var startTime: String?
+    public var description: String?
     public var note: String?
+    public var url: String?
+    public var status: EventStatus?
 
     public init(date: LocalDate, name: String, priority: EventPriority? = nil, sport: Sport? = nil, distanceM: Double? = nil,
-                goal: String? = nil, location: String? = nil, note: String? = nil) {
+                goal: String? = nil, goalTimeSec: Double? = nil, location: String? = nil, startTime: String? = nil,
+                description: String? = nil, note: String? = nil, url: String? = nil, status: EventStatus? = nil) {
         self.date = date; self.name = name; self.priority = priority; self.sport = sport; self.distanceM = distanceM
-        self.goal = goal; self.location = location; self.note = note
+        self.goal = goal; self.goalTimeSec = goalTimeSec; self.location = location; self.startTime = startTime
+        self.description = description; self.note = note; self.url = url; self.status = status
     }
 }
 
@@ -41,10 +74,70 @@ public struct EventPatch: Codable, Hashable, Sendable {
     public var sport: Nullable<Sport>?
     public var distanceM: Nullable<Double>?
     public var goal: Nullable<String>?
+    public var goalTimeSec: Nullable<Double>?
     public var location: Nullable<String>?
+    public var startTime: Nullable<String>?
+    public var description: Nullable<String>?
     public var note: Nullable<String>?
+    public var url: Nullable<String>?
+    /// `.null` = back to planned
+    public var status: Nullable<EventStatus>?
+    public var resultActivityId: Nullable<String>?
+    public var resultTimeSec: Nullable<Double>?
 
     public init() {}
+
+    /// true when nothing would change
+    public var isEmpty: Bool { self == EventPatch() }
+}
+
+/// An activity as an event's result, or a candidate to link (`EventDetail`).
+public struct EventResultActivity: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var title: String
+    public var sport: Sport
+    public var startedAt: IsoInstant
+    /// elapsed
+    public var durationSec: Double
+    public var movingSec: Double
+    public var distanceM: Double?
+    public var load: Double
+}
+
+/// Fitness / fatigue / form on one day (`EventDetail`).
+public struct EventFitness: Codable, Hashable, Sendable {
+    public var date: LocalDate
+    public var fitness: Double
+    public var fatigue: Double
+    public var form: Double
+    public var formZone: FormZone?
+    public var projected: Bool
+}
+
+public struct EventPhaseWeek: Codable, Hashable, Sendable {
+    public var index: Int
+    public var count: Int
+}
+
+/// `GET /api/events/:id/detail`: the event plus what its page shows around it.
+public struct EventDetail: Codable, Hashable, Sendable {
+    public var event: Event
+    public var today: LocalDate
+    /// negative once the event has passed
+    public var daysUntil: Int
+    public var phase: Phase?
+    public var phaseWeek: EventPhaseWeek?
+    public var goalSpeedMps: Double?
+    public var fitnessNow: EventFitness?
+    /// projected while ≤ 8 weeks ahead, actual once past
+    public var eventDay: EventFitness?
+    public var result: EventResultActivity?
+    /// official time, else the linked activity's elapsed time
+    public var resultTimeSec: Double?
+    /// result − goal (negative = faster than the goal)
+    public var goalDeltaSec: Double?
+    /// activities on the event day (to pick the result from)
+    public var candidates: [EventResultActivity]
 }
 
 public struct Phase: Codable, Hashable, Sendable, Identifiable {
@@ -149,6 +242,15 @@ public struct WellnessCheckIn: Codable, Hashable, Sendable {
 
     public init(feel: Nullable<Int>? = nil, soreness: Nullable<Int>? = nil, note: Nullable<String>? = nil, weightKg: Nullable<Double>? = nil) {
         self.feel = feel; self.soreness = soreness; self.note = note; self.weightKg = weightKg
+    }
+}
+
+extension WellnessCheckIn {
+    /// A rating check-in: `.some(n)` sets a rating, `.some(nil)` clears it (sent as JSON null),
+    /// `nil` leaves it alone. Returns nil when nothing would change.
+    public static func ratings(feel: Int?? = nil, soreness: Int?? = nil) -> WellnessCheckIn? {
+        guard feel != nil || soreness != nil else { return nil }
+        return WellnessCheckIn(feel: feel.map { Nullable($0) }, soreness: soreness.map { Nullable($0) })
     }
 }
 

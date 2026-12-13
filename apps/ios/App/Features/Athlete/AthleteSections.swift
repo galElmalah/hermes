@@ -16,6 +16,9 @@ struct AthleteGoalsSection: View {
     @State private var draft = ""
     /// the text last loaded or saved (a draft that differs has unsaved edits)
     @State private var saved = ""
+    @State private var state: SaveState = .idle
+
+    enum SaveState: Equatable { case idle, saving, saved, failed }
 
     static let maxLength = 4000
 
@@ -30,6 +33,19 @@ struct AthleteGoalsSection: View {
                     Text("\(draft.count - Self.maxLength) characters over the \(Self.maxLength) limit")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(DataColor.serious)
+                } else if let text = stateText {
+                    HStack(spacing: Theme.Space.s) {
+                        Text(text)
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(state == .failed ? DataColor.serious : c.fg3)
+                        if state == .failed {
+                            Button("Retry") { save(draft) }
+                                .font(Theme.Typography.caption)
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                    .contentTransition(.opacity)
+                    .animation(Theme.Motion.fast, value: state)
                 }
             }
             .foregroundStyle(c.fg1)
@@ -37,16 +53,36 @@ struct AthleteGoalsSection: View {
         .onAppear { draft = server; saved = server }
         .onChange(of: server) { _, now in
             // adopt a change from elsewhere (another device / the coach) unless there are unsaved edits
-            if draft == saved, now != draft.trimmingCharacters(in: .whitespacesAndNewlines) { draft = now; saved = now }
+            if draft == saved, state != .saving, now != draft.trimmingCharacters(in: .whitespacesAndNewlines) { draft = now; saved = now }
         }
         .task(id: draft) {
             guard draft != saved, draft.count <= Self.maxLength else { return }
             try? await Task.sleep(for: .milliseconds(900))
             if Task.isCancelled { return }
-            let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-            saved = draft
-            model.updateSettings(SettingsPatch(goals: value), doing: "save your goals") { $0.goals = value.isEmpty ? nil : value }
+            save(draft)
         }
+        .onDisappear {
+            if draft != saved, state != .saving, draft.count <= Self.maxLength { save(draft) }
+        }
+    }
+
+    private var stateText: String? {
+        switch state {
+        case .idle: return nil
+        case .saving: return "Saving\u{2026}"
+        case .saved: return "Saved"
+        case .failed: return "Not saved \u{2014} your text is kept"
+        }
+    }
+
+    /// `saved` moves only once the server has the text: a failed save keeps the draft (and the
+    /// unsaved state), so the rollback of the optimistic settings can't overwrite what was typed.
+    private func save(_ text: String) {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        state = .saving
+        model.updateSettings(SettingsPatch(goals: value), doing: "save your goals", onResult: { ok in
+            if ok { saved = text; state = .saved } else { state = .failed }
+        }) { $0.goals = value.isEmpty ? nil : value }
     }
 }
 

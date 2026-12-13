@@ -28,7 +28,11 @@ import {
   loginSearch,
   newWorkoutSearch,
   syncLogSearch,
-  trendsSearch, athleteSearch } from './search';
+  trendsSearch, athleteSearch,
+  nutritionDaySearch,
+  nutritionFoodsSearch,
+  nutritionFoodNewSearch,
+  nutrientsSearch } from './search';
 
 // ───────────── lazy feature modules (one chunk per feature) ─────────────
 const calendar = () => import('@/features/calendar/pages');
@@ -43,6 +47,9 @@ const settings = () => import('@/features/settings/pages');
 const athlete = () => import('@/features/athlete/AthletePage');
 const welcome = () => import('@/features/welcome/pages');
 const dev = () => import('./dev/pages');
+const nutrition = () => import('@/features/nutrition/pages');
+// Trends / Nutrients / Weight pages of the Nutrition section.
+const nutritionAnalytics = () => import('@/features/nutrition/trends/pages');
 
 // ───────────── params schemas ─────────────
 const monthParam = z.string().regex(/^\d{4}-\d{2}$/);
@@ -157,7 +164,15 @@ const trendsVolumeRoute = createRoute({ getParentRoute: () => appRoute, path: '/
 const trendsIntensityRoute = createRoute({ getParentRoute: () => appRoute, path: '/trends/intensity', validateSearch: trendsSearch, component: lazyRouteComponent(trends, 'TrendsIntensityPage') });
 const trendsPeaksRoute = createRoute({ getParentRoute: () => appRoute, path: '/trends/peaks', validateSearch: trendsSearch, component: lazyRouteComponent(trends, 'TrendsPeaksPage') });
 const trendsWellnessRoute = createRoute({ getParentRoute: () => appRoute, path: '/trends/wellness', validateSearch: trendsSearch, component: lazyRouteComponent(trends, 'TrendsWellnessPage') });
-const trendsWeightRoute = createRoute({ getParentRoute: () => appRoute, path: '/trends/weight', validateSearch: trendsSearch, component: lazyRouteComponent(trends, 'TrendsWeightPage') });
+// Weight moved under Nutrition (UX spec §1.1): keep old links and bookmarks working, search params included.
+const trendsWeightRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/trends/weight',
+  validateSearch: trendsSearch,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: '/nutrition/weight', search, replace: true });
+  },
+});
 const trendsSportRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/trends/sport/$sport',
@@ -165,6 +180,26 @@ const trendsSportRoute = createRoute({
   validateSearch: trendsSearch,
   component: lazyRouteComponent(trends, 'TrendsSportPage'),
 });
+
+// ── Nutrition (docs/NUTRITION.md, UX spec §1.1) ──
+const nutritionRoute = createRoute({ getParentRoute: () => appRoute, path: '/nutrition', validateSearch: nutritionDaySearch, component: lazyRouteComponent(nutrition, 'NutritionDayPage') });
+const nutritionDayRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/nutrition/day/$date',
+  params: { parse: parse(LocalDate, 'date') as (raw: Record<string, string>) => { date: string }, stringify: (p: { date: string }) => p },
+  validateSearch: nutritionDaySearch,
+  component: lazyRouteComponent(nutrition, 'NutritionDayPage'),
+});
+const nutritionFoodsRoute = createRoute({ getParentRoute: () => appRoute, path: '/nutrition/foods', validateSearch: nutritionFoodsSearch, component: lazyRouteComponent(nutrition, 'FoodsPage') });
+const nutritionFoodNewRoute = createRoute({ getParentRoute: () => appRoute, path: '/nutrition/foods/new', validateSearch: nutritionFoodNewSearch, component: lazyRouteComponent(nutrition, 'FoodFormPage') });
+const nutritionFoodRoute = createRoute({ getParentRoute: () => appRoute, path: '/nutrition/foods/$id', component: lazyRouteComponent(nutrition, 'FoodFormPage') });
+const nutritionMealNewRoute = createRoute({ getParentRoute: () => appRoute, path: '/nutrition/meals/new', component: lazyRouteComponent(nutrition, 'SavedMealPage') });
+const nutritionMealRoute = createRoute({ getParentRoute: () => appRoute, path: '/nutrition/meals/$id', component: lazyRouteComponent(nutrition, 'SavedMealPage') });
+const nutritionTargetsRoute = createRoute({ getParentRoute: () => appRoute, path: '/nutrition/targets', component: lazyRouteComponent(nutrition, 'TargetsPage') });
+const nutritionTrendsRoute = createRoute({ getParentRoute: () => appRoute, path: '/nutrition/trends', validateSearch: trendsSearch, component: lazyRouteComponent(nutritionAnalytics, 'NutritionTrendsPage') });
+const nutritionNutrientsRoute = createRoute({ getParentRoute: () => appRoute, path: '/nutrition/nutrients', validateSearch: nutrientsSearch, component: lazyRouteComponent(nutritionAnalytics, 'NutrientsPage') });
+const nutritionNutrientRoute = createRoute({ getParentRoute: () => appRoute, path: '/nutrition/nutrients/$key', validateSearch: nutrientsSearch, component: lazyRouteComponent(nutritionAnalytics, 'NutrientDetailPage') });
+const nutritionWeightRoute = createRoute({ getParentRoute: () => appRoute, path: '/nutrition/weight', validateSearch: trendsSearch, component: lazyRouteComponent(nutritionAnalytics, 'NutritionWeightPage') });
 
 const athleteRoute = createRoute({ getParentRoute: () => appRoute, path: '/athlete', validateSearch: athleteSearch, component: lazyRouteComponent(athlete, 'AthletePage') });
 
@@ -233,6 +268,18 @@ export const routeTree = rootRoute.addChildren([
     trendsWellnessRoute,
     trendsWeightRoute,
     trendsSportRoute,
+    nutritionRoute,
+    nutritionDayRoute,
+    nutritionFoodsRoute,
+    nutritionFoodNewRoute,
+    nutritionFoodRoute,
+    nutritionMealNewRoute,
+    nutritionMealRoute,
+    nutritionTargetsRoute,
+    nutritionTrendsRoute,
+    nutritionNutrientsRoute,
+    nutritionNutrientRoute,
+    nutritionWeightRoute,
     athleteRoute,
     weekRoute,
     journalRoute,

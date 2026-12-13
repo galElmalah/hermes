@@ -1,7 +1,7 @@
-import { BookCopy, CalendarDays, ChartSpline, CircleUserRound, History, NotebookPen, Settings, Sunrise, type LucideIcon } from 'lucide-react';
+import { Apple, BookCopy, CalendarDays, ChartSpline, CircleUserRound, History, NotebookPen, Settings, Sunrise, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
-  to: '/today' | '/calendar' | '/trends' | '/activities' | '/athlete' | '/library' | '/journal' | '/settings/profile';
+  to: '/today' | '/calendar' | '/nutrition' | '/trends' | '/activities' | '/athlete' | '/library' | '/journal' | '/settings/profile';
   label: string;
   icon: LucideIcon;
   /** Shortcut id from the registry. */
@@ -14,6 +14,7 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { to: '/today', label: 'Today', icon: Sunrise, shortcut: 'nav.today', match: ['/today'] },
   { to: '/calendar', label: 'Calendar', icon: CalendarDays, shortcut: 'nav.calendar', match: ['/calendar', '/week', '/season', '/events', '/workouts'] },
+  { to: '/nutrition', label: 'Nutrition', icon: Apple, shortcut: 'nav.nutrition', match: ['/nutrition'] },
   { to: '/trends', label: 'Trends', icon: ChartSpline, shortcut: 'nav.trends', match: ['/trends'] },
   { to: '/activities', label: 'Activities', icon: History, shortcut: 'nav.activities', match: ['/activities'] },
   { to: '/athlete', label: 'Athlete', icon: CircleUserRound, shortcut: 'nav.athlete', match: ['/athlete'] },

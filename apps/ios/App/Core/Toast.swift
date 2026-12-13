@@ -5,12 +5,13 @@ import CadenceKit
 /// No confirm dialogs: destructive actions happen at once and offer Undo here for a few seconds.
 @MainActor
 struct ToastHost: ViewModifier {
+    var enabled = true
     @Environment(AppModel.self) private var model
     @Environment(\.hermesAccent) private var accent
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            if let toast = model.toast {
+            if enabled, let toast = model.toast {
                 ToastBanner(toast: toast)
                     .padding(.horizontal, Theme.Space.gutter)
                     .padding(.bottom, Theme.Space.xs)
@@ -61,4 +62,7 @@ private struct ToastBanner: View {
 
 extension View {
     func toastHost() -> some View { modifier(ToastHost()) }
+    /// For a screen with its own bottom bar: attach after that bar's `safeAreaInset` so the toast
+    /// stacks below it instead of covering it (an outer host overlaps it while the keyboard is up).
+    func toastHost(enabled: Bool) -> some View { modifier(ToastHost(enabled: enabled)) }
 }

@@ -18,6 +18,7 @@ import { Page, PageHeader } from '@/ui/PageHeader';
 import { CommandPalette } from '@/ui/palette/CommandPalette';
 import { palette } from '@/ui/palette/registry';
 import { runLatestUndo, toast } from '@/ui/toast';
+import { AddFoodHost } from '@/features/nutrition/AddFoodHost';
 import { installDefaultCommands } from './commands';
 import { MobileBar } from './MobileBar';
 import { Rail, RAIL_COLLAPSED, RAIL_EXPANDED } from './Rail';
@@ -96,6 +97,7 @@ export function AppShell() {
   useShortcut('rail.toggle', toggle);
   useShortcut('nav.today', () => void router.navigate({ to: '/today' }));
   useShortcut('nav.calendar', () => void router.navigate({ to: '/calendar' }));
+  useShortcut('nav.nutrition', () => void router.navigate({ to: '/nutrition' }));
   useShortcut('nav.trends', () => void router.navigate({ to: '/trends' }));
   useShortcut('nav.activities', () => void router.navigate({ to: '/activities' }));
   useShortcut('nav.athlete', () => void router.navigate({ to: '/athlete' }));
@@ -129,6 +131,7 @@ export function AppShell() {
         </main>
       </motion.div>
       {mobile && <MobileBar />}
+      <AddFoodHost />
     </div>
   );
 }

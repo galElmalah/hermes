@@ -87,6 +87,8 @@
   --color-sport-row: var(--c-violet);    --color-sport-ski: var(--c-red);
   --color-sport-yoga: var(--color-gray-9); --color-sport-other: var(--color-gray-9);
   --color-series-1: var(--c-blue); --color-series-2: var(--c-orange); --color-series-3: var(--c-aqua);
+  /* Macros (DESIGN_V2 §8.5): protein blue, carbs yellow, fat violet; fiber stays neutral. */
+  --color-macro-protein: var(--c-blue); --color-macro-carbs: var(--c-yellow); --color-macro-fat: var(--c-violet);
   --color-good: var(--s-good); --color-warn: var(--s-warn); --color-serious: var(--s-serious); --color-critical: var(--s-critical);
 
   /* Grayscale sport ramp for stacked charts / mix bars (product.md §3.6.4). */

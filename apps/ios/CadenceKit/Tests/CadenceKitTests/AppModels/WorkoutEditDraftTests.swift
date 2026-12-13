@@ -1,9 +1,9 @@
 import XCTest
 @testable import CadenceKit
 
+/// "Edit workout": the steps are edited as structure and sent as `structure` (what the server stores
+/// and returns), alongside only the other fields that changed.
 final class WorkoutEditDraftTests: XCTestCase {
-    private let text = "- wu 12m ramp 50-75%\n2x\n  - 20m 85-89%\n  - r 5m 50-55%\n- cd 10m 50%"
-
     private func structured() throws -> PlannedWorkout { try Fixtures.decode(PlannedWorkout.self, "workout_structured") }
 
     private func unstructured() throws -> PlannedWorkout {
@@ -15,67 +15,50 @@ final class WorkoutEditDraftTests: XCTestCase {
         return w
     }
 
-    private func parse(_ text: String, _ sport: Sport, steps: Int = 1, issues: [TextIssue] = []) -> StepsTextParse {
-        let nodes = (0..<steps).map { StructureNode.step(id: "n\($0)", role: .active, measure: .time(600)) }
-        return StepsTextParse(text: text, sport: sport, structure: WorkoutStructure(steps: nodes), issues: issues)
-    }
-
     private func keys(_ p: WorkoutPatch) throws -> Set<String> {
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONCoding.encode(p)) as? [String: Any])
         return Set(json.keys)
     }
 
-    func testStepsWaitForTheirTextAndUntouchedTextSendsNothing() throws {
+    func testUntouchedDraftSendsNothing() throws {
         let w = try structured()
-        var d = WorkoutEditDraft(w)
-        XCTAssertFalse(d.stepsReady)
-        XCTAssertFalse(d.needsParse)
-        XCTAssertTrue(d.hasSteps(original: w))
+        let d = WorkoutEditDraft(w)
+        XCTAssertEqual(d.steps.nodes, w.structure?.steps)
+        XCTAssertTrue(d.hasSteps)
+        XCTAssertFalse(d.stepsChanged(from: w))
         XCTAssertNil(d.patch(from: w))
         XCTAssertTrue(d.isValid(original: w))
-
-        d.stepsLoaded(text)
-        XCTAssertTrue(d.stepsReady)
-        XCTAssertEqual(d.stepsText, text)
-        d.stepsLoaded("ignored")
-        XCTAssertEqual(d.stepsText, text, "the first formatted text wins")
-
-        d.stepsText = text + "\n\n  "
-        XCTAssertFalse(d.stepsChanged(from: w), "trailing blank lines are not an edit")
-        XCTAssertNil(d.patch(from: w))
     }
 
-    func testEditedStepsNeedAParseWithoutErrors() throws {
+    func testEditedStepsSendTheWholeStructure() throws {
         let w = try structured()
-        var d = WorkoutEditDraft(w, stepsText: text)
-        d.stepsText = text.replacingOccurrences(of: "2x", with: "3x")
+        var d = WorkoutEditDraft(w)
+        XCTAssertTrue(d.steps.setCount(at: [1], 3))
         XCTAssertTrue(d.stepsChanged(from: w))
-        XCTAssertTrue(d.needsParse)
-        XCTAssertNil(d.patch(from: w), "nothing to send until the text is parsed")
-        XCTAssertFalse(d.isValid(original: w))
-
-        d.parsed = parse(d.stepsText, .bike, issues: [TextIssue(line: 2, col: 1, message: "Bad", severity: "error")])
-        XCTAssertFalse(d.needsParse)
-        XCTAssertFalse(d.isValid(original: w), "errors block saving")
-
-        d.parsed = parse(d.stepsText, .bike, steps: 3, issues: [TextIssue(line: 1, col: 1, message: "Hm", severity: "warning")])
-        XCTAssertTrue(d.isValid(original: w), "warnings don't")
         let p = try XCTUnwrap(d.patch(from: w))
         XCTAssertEqual(try keys(p), ["structure"])
         guard case .value(let s) = p.structure else { return XCTFail("expected a structure") }
-        XCTAssertEqual(s.steps.count, 3)
+        XCTAssertEqual(s.steps.map(\.id), ["s1", "s4", "s5"], "ids are kept")
+        XCTAssertEqual(s.steps[1].count, 3)
 
-        d.stepsText += " "  // stale parse no longer matches
-        XCTAssertTrue(d.needsParse)
-        XCTAssertNil(d.currentParse)
+        // undo back to the original: nothing to send again
+        XCTAssertTrue(d.steps.undo())
+        XCTAssertNil(d.patch(from: w))
+    }
+
+    func testStepsWithAZeroDurationBlockSaving() throws {
+        let w = try structured()
+        var d = WorkoutEditDraft(w)
+        d.steps.replace(at: [0], with: .step(id: "x", role: .warmup, measure: .time(0)))
+        XCTAssertFalse(d.isValid(original: w))
+        XCTAssertEqual(d.steps.errors, ["A step has no duration"])
     }
 
     func testClearingStepsSendsNullAndTheDuration() throws {
         let w = try structured()
-        var d = WorkoutEditDraft(w, stepsText: text)
-        d.stepsText = "  \n"
-        XCTAssertFalse(d.needsParse, "empty text needs no server")
-        XCTAssertFalse(d.hasSteps(original: w))
+        var d = WorkoutEditDraft(w)
+        d.steps.replaceAll([])
+        XCTAssertFalse(d.hasSteps)
         let p = try XCTUnwrap(d.patch(from: w))
         XCTAssertEqual(p.structure, .null)
         XCTAssertEqual(p.plannedDurationSec, .value(72 * 60))
@@ -85,36 +68,27 @@ final class WorkoutEditDraftTests: XCTestCase {
     func testAddingStepsToAnUnstructuredWorkout() throws {
         let w = try unstructured()
         var d = WorkoutEditDraft(w)
-        XCTAssertTrue(d.stepsReady)
-        XCTAssertEqual(d.stepsText, "")
-        XCTAssertFalse(d.hasSteps(original: w))
+        XCTAssertFalse(d.hasSteps)
         d.durationMin = 50
         XCTAssertEqual(try d.patch(from: w).map(keys), ["plannedDurationSec"])
 
-        d.stepsText = "- 50m z2"
-        XCTAssertTrue(d.hasSteps(original: w), "pending text is assumed to be steps")
-        d.parsed = parse(d.stepsText, .bike)
+        d.steps.add(StepPresets.node(.active, context: StepContext(sport: .bike)))
+        XCTAssertTrue(d.hasSteps)
         let p = try XCTUnwrap(d.patch(from: w))
         XCTAssertEqual(try keys(p), ["structure"], "duration comes from the steps")
     }
 
-    func testSportChangeReparsesTheSteps() throws {
+    func testSportChangeKeepsTheSteps() throws {
         let w = try structured()
-        var d = WorkoutEditDraft(w, stepsText: text)
+        var d = WorkoutEditDraft(w)
         d.sport = .run
-        XCTAssertTrue(d.stepsChanged(from: w))
-        XCTAssertTrue(d.needsParse)
-        d.parsed = parse(text, .bike)
-        XCTAssertNil(d.currentParse, "a parse for the old sport doesn't count")
-        d.parsed = parse(text, .run, steps: 4)
         let p = try XCTUnwrap(d.patch(from: w))
-        XCTAssertEqual(p.sport, .run)
-        XCTAssertEqual(try keys(p), ["sport", "structure"])
+        XCTAssertEqual(try keys(p), ["sport"])
     }
 
     func testDetailsAndNotes() throws {
         let w = try structured()
-        var d = WorkoutEditDraft(w, stepsText: text)
+        var d = WorkoutEditDraft(w)
         XCTAssertEqual(d.description, w.description)
         d.isKey = false
         d.intensity = .threshold
@@ -127,9 +101,28 @@ final class WorkoutEditDraftTests: XCTestCase {
         XCTAssertEqual(p.preNote, .value("Fuel: 60 g/h"))
         XCTAssertEqual(try keys(p), ["isKey", "intensity", "description", "preNote"])
 
-        d = WorkoutEditDraft(w, stepsText: text)
+        d = WorkoutEditDraft(w)
         d.description = (w.description ?? "") + "  "
         XCTAssertNil(d.patch(from: w), "whitespace around a note is not a change")
+    }
+
+    func testStructureRoundTripsThroughJSONUnchanged() throws {
+        // what the editor sends is exactly what the server returned (no lossy text step in between)
+        let w = try structured()
+        var d = WorkoutEditDraft(w)
+        d.steps.duplicate(at: [1, 0])
+        let data = try JSONCoding.encode(try XCTUnwrap(d.steps.structure))
+        let back = try JSONCoding.makeDecoder().decode(WorkoutStructure.self, from: data)
+        XCTAssertEqual(back, d.steps.structure)
+        // and it has the server's shape: kind/id on every node, no nulls for absent fields
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let steps = try XCTUnwrap(json["steps"] as? [[String: Any]])
+        XCTAssertEqual(steps[1]["kind"] as? String, "repeat")
+        XCTAssertNil(steps[1]["role"], "repeats carry no role")
+        let inner = try XCTUnwrap(steps[1]["steps"] as? [[String: Any]])
+        XCTAssertEqual(inner.count, 3)
+        XCTAssertNotEqual(inner[0]["id"] as? String, inner[1]["id"] as? String, "the copy has a fresh id")
+        XCTAssertEqual((inner[1]["measure"] as? [String: Any])?["type"] as? String, "time")
     }
 
     func testParseAndFormatRequests() throws {
@@ -160,7 +153,7 @@ final class WorkoutEditDraftTests: XCTestCase {
     }
 
     func testPlainTextUndoesSmartQuotes() {
-        XCTAssertEqual(WorkoutEditDraft.plainText("- \u{201C}Walk back\u{201D} 70s // don\u{2019}t"), "- \"Walk back\" 70s // don't")
-        XCTAssertEqual(WorkoutEditDraft.plainText("- 10m z2"), "- 10m z2")
+        XCTAssertEqual(WorkoutTextHelp.plainText("- \u{201C}Walk back\u{201D} 70s // don\u{2019}t"), "- \"Walk back\" 70s // don't")
+        XCTAssertEqual(WorkoutTextHelp.plainText("- 10m z2"), "- 10m z2")
     }
 }

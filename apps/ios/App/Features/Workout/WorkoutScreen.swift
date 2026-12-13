@@ -47,6 +47,12 @@ struct WorkoutScreen: View {
         }
         .task(id: model.dataVersion) { await load() }
         .task(id: noteDraft) { await saveNote() }
+        .onDisappear {
+            // leaving right after typing: save the pending note now instead of losing it with the debounce
+            guard let w = remote.value, noteLoadedFor == w.id, noteDraft != (w.preNote ?? "") else { return }
+            let text = noteDraft
+            Task { await writeNote(text, workout: w) }
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: keyTaps)
     }
 
@@ -336,11 +342,16 @@ struct WorkoutScreen: View {
     }
 
     private func saveNote() async {
-        guard let client = model.client, let w = remote.value, noteLoadedFor == w.id else { return }
+        guard let w = remote.value, noteLoadedFor == w.id else { return }
         let text = noteDraft
         guard text != (w.preNote ?? "") else { return }
         try? await Task.sleep(for: .milliseconds(900))
         guard !Task.isCancelled else { return }
+        await writeNote(text, workout: w)
+    }
+
+    private func writeNote(_ text: String, workout w: PlannedWorkout) async {
+        guard let client = model.client else { return }
         noteState = .saving
         do {
             let fresh = try await client.setWorkoutNote(id: w.id, text.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -418,6 +429,12 @@ struct StepRowView: View {
 struct StepProfileChart: View {
     let profile: StepProfile
     var height: CGFloat = 96
+    /// "Tap a segment for its details." above the bars until one is picked (off in the step editor,
+    /// where the chart is a live preview rather than the thing being read)
+    var showsHint = true
+    /// tap / slide to inspect segments; off for the editor's live preview, where the drag would
+    /// fight the Form's vertical scroll (a swipe starting on the chart did not scroll the list)
+    var interactive = true
     @Environment(\.hermesAccent) private var accent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var grown = false
@@ -427,9 +444,15 @@ struct StepProfileChart: View {
         let c = Theme.colors(accent)
         let current = selected.flatMap { i in profile.segments.indices.contains(i) ? profile.segments[i] : nil }
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            SegmentReadout(segment: current, count: profile.segments.count) { selected = nil }
+            if current != nil || showsHint {
+                SegmentReadout(segment: current, count: profile.segments.count) { selected = nil }
+            }
             GeometryReader { geo in
-                bars(size: geo.size, current: current, c: c)
+                if interactive {
+                    bars(size: geo.size, current: current, c: c)
+                } else {
+                    barsOnly(size: geo.size)
+                }
             }
             .frame(height: height)
             .sensoryFeedback(.selection, trigger: selected)
@@ -460,6 +483,19 @@ struct StepProfileChart: View {
         }
         .accessibilityIdentifier("step-profile")
     }
+    private func barsOnly(size: CGSize) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            Rectangle()
+                .fill(Theme.colors(accent).line1)
+                .frame(height: 1)
+            ForEach(profile.bars) { bar in
+                bar_(bar, size: size)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .bottomLeading)
+        .allowsHitTesting(false)
+    }
+
     private func bars(size: CGSize, current: ProfileSegment?, c: ThemeColors) -> some View {
         ZStack(alignment: .bottomLeading) {
             Rectangle()

@@ -17,6 +17,32 @@ public struct TodayResponse: Codable, Hashable, Sendable {
     public var markers: [DayMarker]
     /// Recent activities (≤ 7 days, max 5) still missing RPE or feel.
     public var pendingLogs: [Activity]
+    /// today's food diary in brief (docs/NUTRITION.md); null when the server could not compute it,
+    /// absent on servers without nutrition. Decoded leniently: a bad value never fails Today.
+    public var nutrition: NutritionSnapshot?
+}
+
+extension TodayResponse {
+    private enum CodingKeys: String, CodingKey {
+        case date, workouts, activities, wellness, fitness, weekStrip, week, nextEvent, nextAEvent, dayNote, markers, pendingLogs, nutrition
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        date = try c.decode(LocalDate.self, forKey: .date)
+        workouts = try c.decode([PlannedWorkout].self, forKey: .workouts)
+        activities = try c.decode([Activity].self, forKey: .activities)
+        wellness = try c.decode(TodayWellness.self, forKey: .wellness)
+        fitness = try c.decode(FitnessDay.self, forKey: .fitness)
+        weekStrip = try c.decode([WeekStripDay].self, forKey: .weekStrip)
+        week = try c.decode(WeekSummary.self, forKey: .week)
+        nextEvent = try c.decodeIfPresent(EventCountdown.self, forKey: .nextEvent)
+        nextAEvent = try c.decodeIfPresent(EventCountdown.self, forKey: .nextAEvent)
+        dayNote = try c.decodeIfPresent(DayNote.self, forKey: .dayNote)
+        markers = try c.decode([DayMarker].self, forKey: .markers)
+        pendingLogs = try c.decode([Activity].self, forKey: .pendingLogs)
+        nutrition = (try? c.decodeIfPresent(NutritionSnapshot.self, forKey: .nutrition)) ?? nil
+    }
 }
 
 public struct TodayWellness: Codable, Hashable, Sendable {

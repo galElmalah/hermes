@@ -44,7 +44,7 @@ import { morph } from '@/motion/morph';
 import { spring } from '@/motion/tokens';
 import { Builder, GarminLine } from './builder/Builder';
 import { formatMeters, parseMeters } from './builder/fields';
-import { STRUCTURED_SPORTS, presetNode, useThresholdsOn } from './model';
+import { DEFAULT_SPORT, STRUCTURED_SPORTS, presetNode, useThresholdsOn } from './model';
 import { SportGrid, SubSportChips, TemplateMini, TotalsTiles } from './parts';
 import { useCreateTemplate, useGarminPush, useTemplate, useTemplates, useWorkout } from './queries';
 import { useUnits } from '@/lib/units';
@@ -60,7 +60,7 @@ export function WorkoutNewPage() {
 
   const [sport, setSport] = useState<Sport | undefined>(search.sport);
   const [subSport, setSubSport] = useState<SubSport | undefined>();
-  const { thresholds, today: apiToday } = useThresholdsOn(sport ?? 'bike', search.date);
+  const { thresholds, today: apiToday } = useThresholdsOn(sport ?? DEFAULT_SPORT, search.date);
   const today = apiToday ?? localToday;
   const [date, setDate] = useState<string>(search.date ?? '');
   useEffect(() => {
@@ -149,7 +149,7 @@ export function WorkoutNewPage() {
 
   // ── derived ──
   const structured = mode === 'structured' && structure.steps.length > 0;
-  const s = sport ?? 'bike';
+  const s = sport ?? DEFAULT_SPORT;
   const estimate = useMemo(() => estimateWorkout(structure, s, thresholds), [structure, s, thresholds]);
   const suggested = useMemo(() => (structured ? classifyPlannedIntensity(structure, s, thresholds) : null), [structured, structure, s, thresholds]);
   const effIntensity = !intensityEdited && suggested ? suggested.intensity : intensity;

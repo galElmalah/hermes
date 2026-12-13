@@ -73,7 +73,12 @@ extension AppModel {
             showToast("Copied \(title) to \(Format.dateMedium(date))") { [weak self] in
                 guard let self, let client = self.client else { return }
                 local?(.removed(id: copy.id))
-                _ = try? await client.deleteWorkout(id: copy.id)
+                do {
+                    _ = try await client.deleteWorkout(id: copy.id)
+                } catch {
+                    local?(.upserted(copy))
+                    self.showError(error, doing: "undo the copy")
+                }
                 await self.didWrite()
             }
             await didWrite()
@@ -177,7 +182,12 @@ extension AppModel {
             showToast("Added \(res.workout.title) on \(Format.dateMedium(res.workout.date))") { [weak self] in
                 guard let self, let client = self.client else { return }
                 local?(.removed(id: id))
-                _ = try? await client.deleteWorkout(id: id)
+                do {
+                    _ = try await client.deleteWorkout(id: id)
+                } catch {
+                    local?(.upserted(res.workout))
+                    self.showError(error, doing: "undo the add")
+                }
                 await self.didWrite()
             }
             await didWrite()

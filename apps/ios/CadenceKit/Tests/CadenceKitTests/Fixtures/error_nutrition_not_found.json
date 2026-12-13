@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "not_found",
+    "message": "Barcode 0000000000000 not found"
+  }
+}

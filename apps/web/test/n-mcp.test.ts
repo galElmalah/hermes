@@ -152,7 +152,7 @@ describe('MCP endpoint', () => {
     for (const name of [
       'get_athlete_context', 'get_calendar', 'get_today', 'get_workout', 'create_workout', 'update_workout', 'move_workout', 'delete_workout',
       'skip_workout', 'list_templates', 'list_activities', 'get_activity', 'get_fitness_trend', 'get_weekly_summary', 'get_wellness',
-      'get_thresholds', 'set_threshold', 'list_events', 'create_event', 'update_event', 'delete_event', 'set_day_note', 'sync_now', 'push_workout_to_watch',
+      'get_thresholds', 'set_threshold', 'list_events', 'get_event', 'create_event', 'update_event', 'delete_event', 'set_day_note', 'sync_now', 'push_workout_to_watch',
       'log_weight', 'get_weight', 'set_weight_goal', 'set_athlete_goals',
     ]) {
       expect(byName.has(name), name).toBe(true);
@@ -332,6 +332,20 @@ describe('MCP endpoint', () => {
     expect(upd.updated.goal).toBeUndefined();
     const list = await ok('list_events', {});
     expect(list.events.some((e: { id: string }) => e.id === ev.created.id)).toBe(true);
+    // every field round-trips, goal time as a clock string or seconds
+    const full = await ok('update_event', {
+      id: ev.created.id, goalTime: '2:59:30', startTime: '08:30', url: 'https://example.com/race', description: '**Flat** course', note: 'Gels at 5 km', status: 'planned',
+    });
+    expect(full.updated).toMatchObject({ goalTimeSec: 10770, goalTime: '2:59:30', goalPace: '4:15/km', startTime: '08:30', url: 'https://example.com/race', description: '**Flat** course', status: 'planned' });
+    const bad = await call('update_event', { id: ev.created.id, goalTime: 'fast' });
+    expect(bad.isError).toBe(true);
+    const got = await ok('get_event', { id: ev.created.id });
+    expect(got.event).toMatchObject({ id: ev.created.id, goalTime: '2:59:30', location: 'Rotterdam' });
+    expect(got.daysUntil).toBeGreaterThan(0);
+    expect(got.goalPace).toBe('4:15/km');
+    const done = await ok('update_event', { id: ev.created.id, status: 'completed', resultTime: '2:58:10' });
+    expect(done.updated).toMatchObject({ status: 'completed', resultTimeSec: 10690, resultTime: '2:58:10' });
+    expect((await ok('get_event', { id: ev.created.id })).goalDeltaSec).toBe(-80);
     await ok('delete_event', { id: ev.created.id });
 
     const note = await ok('set_day_note', { date: '2030-04-13', body: 'Carb load' });

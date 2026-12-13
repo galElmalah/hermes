@@ -29,10 +29,12 @@ export interface ApiClient {
 }
 
 const INTERNAL_ORIGIN = 'https://mcp.internal';
+/** Marks in-process MCP calls so the API treats them as an agent (e.g. food entries log as source agent, unreviewed). */
+export const MCP_CLIENT_HEADER = 'x-hermes-client';
 
 export function apiClient(fetcher: ApiFetch, env: Env, ctx: ExecutionContext, authorization: string): ApiClient {
   async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const headers = new Headers({ authorization, accept: 'application/json' });
+    const headers = new Headers({ authorization, accept: 'application/json', [MCP_CLIENT_HEADER]: 'mcp' });
     if (body !== undefined) headers.set('content-type', 'application/json');
     const res = await fetcher(
       new Request(`${INTERNAL_ORIGIN}/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }),

@@ -1,0 +1,412 @@
+{
+  "recent": [
+    {
+      "id": "usda:170567",
+      "source": "usda",
+      "sourceDetail": "usda_sr",
+      "verified": true,
+      "sourceId": "170567",
+      "name": "Nuts, almonds",
+      "dataType": "SR Legacy",
+      "per100g": {
+        "kcal": 579,
+        "proteinG": 21.15,
+        "carbsG": 21.55,
+        "fatG": 49.93,
+        "fiberG": 12.5,
+        "sugarG": 4.35,
+        "saturatedFatG": 3.8,
+        "sodiumMg": 1,
+        "potassiumMg": 733,
+        "calciumMg": 269,
+        "ironMg": 3.71,
+        "vitaminCMg": 0,
+        "magnesiumMg": 270,
+        "vitaminEMg": 25.6
+      },
+      "servings": [
+        {
+          "label": "1 oz (23 whole kernels)",
+          "grams": 28
+        },
+        {
+          "label": "1/4 cup",
+          "grams": 36
+        }
+      ],
+      "createdAt": "2026-12-13T06:58:08.992Z",
+      "updatedAt": "2026-12-13T06:58:08.992Z",
+      "lastUsed": {
+        "quantity": 30,
+        "unit": "g",
+        "meal": "snacks",
+        "date": "2026-12-13"
+      }
+    },
+    {
+      "id": "usda:170379",
+      "source": "usda",
+      "sourceDetail": "usda_sr",
+      "verified": true,
+      "sourceId": "170379",
+      "name": "Broccoli, raw",
+      "dataType": "SR Legacy",
+      "per100g": {
+        "kcal": 34,
+        "proteinG": 2.82,
+        "carbsG": 6.64,
+        "fatG": 0.37,
+        "fiberG": 2.6,
+        "sugarG": 1.7,
+        "saturatedFatG": 0.04,
+        "sodiumMg": 33,
+        "potassiumMg": 316,
+        "calciumMg": 47,
+        "ironMg": 0.73,
+        "vitaminCMg": 89.2,
+        "vitaminKUg": 101.6
+      },
+      "servings": [
+        {
+          "label": "1 cup, chopped",
+          "grams": 91
+        }
+      ],
+      "createdAt": "2026-12-13T06:58:08.584Z",
+      "updatedAt": "2026-12-13T06:58:08.584Z",
+      "lastUsed": {
+        "quantity": 80,
+        "unit": "g",
+        "meal": "lunch",
+        "date": "2026-12-13"
+      }
+    },
+    {
+      "id": "usda:168878",
+      "source": "usda",
+      "sourceDetail": "usda_sr",
+      "verified": true,
+      "sourceId": "168878",
+      "name": "Rice, white, long-grain, regular, enriched, cooked",
+      "dataType": "SR Legacy",
+      "per100g": {
+        "kcal": 130,
+        "proteinG": 2.69,
+        "carbsG": 28.17,
+        "fatG": 0.28,
+        "fiberG": 0.4,
+        "sugarG": 0.05,
+        "saturatedFatG": 0.08,
+        "sodiumMg": 1,
+        "potassiumMg": 35,
+        "calciumMg": 10,
+        "ironMg": 1.2,
+        "vitaminCMg": 0
+      },
+      "servings": [
+        {
+          "label": "1 cup",
+          "grams": 158
+        }
+      ],
+      "createdAt": "2026-12-13T06:58:08.558Z",
+      "updatedAt": "2026-12-13T06:58:08.558Z",
+      "lastUsed": {
+        "quantity": 200,
+        "unit": "g",
+        "meal": "lunch",
+        "date": "2026-12-13"
+      }
+    },
+    {
+      "id": "usda:171477",
+      "source": "usda",
+      "sourceDetail": "usda_sr",
+      "verified": true,
+      "sourceId": "171477",
+      "name": "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+      "dataType": "SR Legacy",
+      "per100g": {
+        "kcal": 165,
+        "proteinG": 31.02,
+        "carbsG": 0,
+        "fatG": 3.57,
+        "fiberG": 0,
+        "sugarG": 0,
+        "saturatedFatG": 1.01,
+        "sodiumMg": 74,
+        "potassiumMg": 256,
+        "calciumMg": 15,
+        "ironMg": 1.04,
+        "vitaminCMg": 0,
+        "vitaminB6Mg": 0.6
+      },
+      "servings": [
+        {
+          "label": "1/2 breast",
+          "grams": 86
+        },
+        {
+          "label": "3 oz",
+          "grams": 85
+        }
+      ],
+      "createdAt": "2026-12-13T06:58:08.534Z",
+      "updatedAt": "2026-12-13T06:58:08.534Z",
+      "lastUsed": {
+        "quantity": 180,
+        "unit": "g",
+        "meal": "lunch",
+        "date": "2026-12-13"
+      }
+    },
+    {
+      "id": "usda:171688",
+      "source": "usda",
+      "sourceDetail": "usda_sr",
+      "verified": true,
+      "sourceId": "171688",
+      "name": "Apples, raw, with skin",
+      "dataType": "SR Legacy",
+      "per100g": {
+        "kcal": 52,
+        "proteinG": 0.26,
+        "carbsG": 13.81,
+        "fatG": 0.17,
+        "fiberG": 2.4,
+        "sugarG": 10.39,
+        "saturatedFatG": 0.03,
+        "sodiumMg": 1,
+        "potassiumMg": 107,
+        "calciumMg": 6,
+        "ironMg": 0.12,
+        "vitaminCMg": 4.6
+      },
+      "servings": [
+        {
+          "label": "1 medium",
+          "grams": 182
+        },
+        {
+          "label": "1 cup, sliced",
+          "grams": 109
+        }
+      ],
+      "createdAt": "2026-12-13T06:58:08.645Z",
+      "updatedAt": "2026-12-13T06:58:08.645Z",
+      "lastUsed": {
+        "quantity": 1,
+        "unit": "1 medium",
+        "meal": "snacks",
+        "date": "2026-12-11"
+      }
+    }
+  ],
+  "frequent": [
+    {
+      "id": "usda:170379",
+      "source": "usda",
+      "sourceDetail": "usda_sr",
+      "verified": true,
+      "sourceId": "170379",
+      "name": "Broccoli, raw",
+      "dataType": "SR Legacy",
+      "per100g": {
+        "kcal": 34,
+        "proteinG": 2.82,
+        "carbsG": 6.64,
+        "fatG": 0.37,
+        "fiberG": 2.6,
+        "sugarG": 1.7,
+        "saturatedFatG": 0.04,
+        "sodiumMg": 33,
+        "potassiumMg": 316,
+        "calciumMg": 47,
+        "ironMg": 0.73,
+        "vitaminCMg": 89.2,
+        "vitaminKUg": 101.6
+      },
+      "servings": [
+        {
+          "label": "1 cup, chopped",
+          "grams": 91
+        }
+      ],
+      "createdAt": "2026-12-13T06:58:08.584Z",
+      "updatedAt": "2026-12-13T06:58:08.584Z",
+      "lastUsed": {
+        "quantity": 80,
+        "unit": "g",
+        "meal": "lunch",
+        "date": "2026-12-13"
+      }
+    },
+    {
+      "id": "usda:168878",
+      "source": "usda",
+      "sourceDetail": "usda_sr",
+      "verified": true,
+      "sourceId": "168878",
+      "name": "Rice, white, long-grain, regular, enriched, cooked",
+      "dataType": "SR Legacy",
+      "per100g": {
+        "kcal": 130,
+        "proteinG": 2.69,
+        "carbsG": 28.17,
+        "fatG": 0.28,
+        "fiberG": 0.4,
+        "sugarG": 0.05,
+        "saturatedFatG": 0.08,
+        "sodiumMg": 1,
+        "potassiumMg": 35,
+        "calciumMg": 10,
+        "ironMg": 1.2,
+        "vitaminCMg": 0
+      },
+      "servings": [
+        {
+          "label": "1 cup",
+          "grams": 158
+        }
+      ],
+      "createdAt": "2026-12-13T06:58:08.558Z",
+      "updatedAt": "2026-12-13T06:58:08.558Z",
+      "lastUsed": {
+        "quantity": 200,
+        "unit": "g",
+        "meal": "lunch",
+        "date": "2026-12-13"
+      }
+    },
+    {
+      "id": "usda:171477",
+      "source": "usda",
+      "sourceDetail": "usda_sr",
+      "verified": true,
+      "sourceId": "171477",
+      "name": "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+      "dataType": "SR Legacy",
+      "per100g": {
+        "kcal": 165,
+        "proteinG": 31.02,
+        "carbsG": 0,
+        "fatG": 3.57,
+        "fiberG": 0,
+        "sugarG": 0,
+        "saturatedFatG": 1.01,
+        "sodiumMg": 74,
+        "potassiumMg": 256,
+        "calciumMg": 15,
+        "ironMg": 1.04,
+        "vitaminCMg": 0,
+        "vitaminB6Mg": 0.6
+      },
+      "servings": [
+        {
+          "label": "1/2 breast",
+          "grams": 86
+        },
+        {
+          "label": "3 oz",
+          "grams": 85
+        }
+      ],
+      "createdAt": "2026-12-13T06:58:08.534Z",
+      "updatedAt": "2026-12-13T06:58:08.534Z",
+      "lastUsed": {
+        "quantity": 180,
+        "unit": "g",
+        "meal": "lunch",
+        "date": "2026-12-13"
+      }
+    },
+    {
+      "id": "usda:173904",
+      "source": "usda",
+      "sourceDetail": "usda_sr",
+      "verified": true,
+      "sourceId": "173904",
+      "name": "Cereals, oats, regular and quick, not fortified, dry",
+      "dataType": "SR Legacy",
+      "per100g": {
+        "kcal": 379,
+        "proteinG": 13.15,
+        "carbsG": 67.7,
+        "fatG": 6.52,
+        "fiberG": 10.1,
+        "sugarG": 0.99,
+        "saturatedFatG": 1.11,
+        "sodiumMg": 6,
+        "potassiumMg": 362,
+        "calciumMg": 52,
+        "ironMg": 4.25,
+        "vitaminCMg": 0,
+        "magnesiumMg": 138
+      },
+      "servings": [
+        {
+          "label": "1/2 cup",
+          "grams": 40
+        },
+        {
+          "label": "1 cup",
+          "grams": 81
+        }
+      ],
+      "createdAt": "2026-12-13T06:58:08.437Z",
+      "updatedAt": "2026-12-13T06:58:08.437Z",
+      "lastUsed": {
+        "quantity": 40,
+        "unit": "g",
+        "meal": "breakfast",
+        "date": "2026-12-11"
+      }
+    },
+    {
+      "id": "usda:173944",
+      "source": "usda",
+      "sourceDetail": "usda_sr",
+      "verified": true,
+      "sourceId": "173944",
+      "name": "Bananas, raw",
+      "dataType": "SR Legacy",
+      "per100g": {
+        "kcal": 89,
+        "proteinG": 1.09,
+        "carbsG": 22.84,
+        "fatG": 0.33,
+        "fiberG": 2.6,
+        "sugarG": 12.23,
+        "saturatedFatG": 0.11,
+        "sodiumMg": 1,
+        "potassiumMg": 358,
+        "calciumMg": 5,
+        "ironMg": 0.26,
+        "vitaminCMg": 8.7,
+        "vitaminB6Mg": 0.37
+      },
+      "servings": [
+        {
+          "label": "1 medium (7\" to 7-7/8\" long)",
+          "grams": 118
+        },
+        {
+          "label": "1 large",
+          "grams": 136
+        },
+        {
+          "label": "1 cup, sliced",
+          "grams": 150
+        }
+      ],
+      "createdAt": "2026-12-13T06:58:08.423Z",
+      "updatedAt": "2026-12-13T06:58:08.423Z",
+      "lastUsed": {
+        "quantity": 1,
+        "unit": "1 medium (7\" to 7-7/8\" long)",
+        "meal": "breakfast",
+        "date": "2026-12-11"
+      }
+    }
+  ]
+}

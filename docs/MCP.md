@@ -148,6 +148,13 @@ writes but not destructive; **O** = `openWorldHint` (talks to Garmin).
 | `set_day_note` | D | Replace a day's note (`""` deletes it) |
 | `sync_now` | W, O | Run a Garmin sync now (activities, wellness, thresholds, push pending workouts) |
 | `push_workout_to_watch` | W, O | Send one workout to Garmin; clear error when Garmin is not connected or only read access (Personal API key) is configured |
+| `search_foods` / `lookup_barcode` / `get_food` | R, O | Food database: stored foods, USDA FoodData Central, Open Food Facts (ids to log with, nutrients, servings) |
+| `get_recent_foods`, `list_custom_foods` / `create_custom_food` / `update_custom_food` / `delete_custom_food` | R / W / D | Usual foods with their last portion; custom foods |
+| `log_food` | W | Log several diary items in one call (food + quantity/unit, or quick nutrients); agent entries are flagged for review |
+| `update_food_entry`, `delete_food_entries` / `restore_food_entries`, `move_food_entries`, `copy_food_entries`, `review_food_entries` | D / W | Edit, delete/undo, move, copy (meal or whole day) and mark entries reviewed |
+| `get_nutrition_day` / `get_nutrition_trend` / `set_nutrition_day_complete` | R / R / W | Day diary vs targets (remaining, exercise, water); trend with energy balance vs weight trend; day complete mark |
+| `get_nutrition_targets` / `set_nutrition_targets` / `clear_nutrition_targets` | R / D / D | Dated kcal/macro/water targets (manual or maintenance − deficit) |
+| `list_meals` / `create_meal` / `update_meal` / `delete_meal` / `log_meal`, `log_water` / `delete_water_log` | R / W / D | Saved meals & recipes; water. Full nutrition contract: `docs/NUTRITION.md` §6 |
 
 ## OAuth details
 

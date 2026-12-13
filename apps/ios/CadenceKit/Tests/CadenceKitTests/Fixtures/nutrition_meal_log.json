@@ -1,0 +1,197 @@
+{
+  "entries": [
+    {
+      "kind": "food",
+      "name": "Yogurt, Greek, plain, nonfat",
+      "quantity": 200,
+      "unit": "g",
+      "nutrients": {
+        "kcal": 118,
+        "proteinG": 20.4,
+        "carbsG": 7.2,
+        "fatG": 0.8,
+        "fiberG": 0,
+        "sugarG": 6.5,
+        "saturatedFatG": 0.2,
+        "sodiumMg": 72,
+        "potassiumMg": 282,
+        "calciumMg": 220,
+        "ironMg": 0.1,
+        "vitaminCMg": 0,
+        "vitaminB12Ug": 1.5
+      },
+      "foodId": "usda:170894",
+      "grams": 200,
+      "food": {
+        "source": "usda",
+        "sourceDetail": "usda_sr",
+        "per100g": {
+          "kcal": 59,
+          "proteinG": 10.19,
+          "carbsG": 3.6,
+          "fatG": 0.39,
+          "fiberG": 0,
+          "sugarG": 3.24,
+          "saturatedFatG": 0.12,
+          "sodiumMg": 36,
+          "potassiumMg": 141,
+          "calciumMg": 110,
+          "ironMg": 0.07,
+          "vitaminCMg": 0,
+          "vitaminB12Ug": 0.75
+        },
+        "servings": [
+          {
+            "label": "1 container (6 oz)",
+            "grams": 170
+          },
+          {
+            "label": "1 cup",
+            "grams": 245
+          }
+        ],
+        "sourceId": "170894",
+        "dataType": "SR Legacy"
+      },
+      "id": "fe_nzkxlq4xmv",
+      "date": "2026-12-14",
+      "meal": "breakfast",
+      "source": "meal",
+      "estimated": false,
+      "reviewedAt": "2026-12-13T06:58:22.593Z",
+      "createdAt": "2026-12-13T06:58:22.593Z",
+      "updatedAt": "2026-12-13T06:58:22.593Z",
+      "savedMealId": "meal_ns43oy72nb"
+    },
+    {
+      "kind": "food",
+      "name": "Bananas, raw",
+      "quantity": 1,
+      "unit": "1 medium (7\" to 7-7/8\" long)",
+      "nutrients": {
+        "kcal": 105,
+        "proteinG": 1.3,
+        "carbsG": 27,
+        "fatG": 0.4,
+        "fiberG": 3.1,
+        "sugarG": 14.4,
+        "saturatedFatG": 0.1,
+        "sodiumMg": 1.2,
+        "potassiumMg": 422.4,
+        "calciumMg": 5.9,
+        "ironMg": 0.3,
+        "vitaminCMg": 10.3,
+        "vitaminB6Mg": 0.4
+      },
+      "foodId": "usda:173944",
+      "grams": 118,
+      "food": {
+        "source": "usda",
+        "sourceDetail": "usda_sr",
+        "per100g": {
+          "kcal": 89,
+          "proteinG": 1.09,
+          "carbsG": 22.84,
+          "fatG": 0.33,
+          "fiberG": 2.6,
+          "sugarG": 12.23,
+          "saturatedFatG": 0.11,
+          "sodiumMg": 1,
+          "potassiumMg": 358,
+          "calciumMg": 5,
+          "ironMg": 0.26,
+          "vitaminCMg": 8.7,
+          "vitaminB6Mg": 0.37
+        },
+        "servings": [
+          {
+            "label": "1 medium (7\" to 7-7/8\" long)",
+            "grams": 118
+          },
+          {
+            "label": "1 large",
+            "grams": 136
+          },
+          {
+            "label": "1 cup, sliced",
+            "grams": 150
+          }
+        ],
+        "sourceId": "173944",
+        "dataType": "SR Legacy"
+      },
+      "id": "fe_zry3yj5f1p",
+      "date": "2026-12-14",
+      "meal": "breakfast",
+      "source": "meal",
+      "estimated": false,
+      "reviewedAt": "2026-12-13T06:58:22.593Z",
+      "createdAt": "2026-12-13T06:58:22.593Z",
+      "updatedAt": "2026-12-13T06:58:22.593Z",
+      "savedMealId": "meal_ns43oy72nb"
+    },
+    {
+      "kind": "food",
+      "name": "Cereals, oats, regular and quick, not fortified, dry",
+      "quantity": 40,
+      "unit": "g",
+      "nutrients": {
+        "kcal": 152,
+        "proteinG": 5.3,
+        "carbsG": 27.1,
+        "fatG": 2.6,
+        "fiberG": 4,
+        "sugarG": 0.4,
+        "saturatedFatG": 0.4,
+        "sodiumMg": 2.4,
+        "potassiumMg": 144.8,
+        "calciumMg": 20.8,
+        "ironMg": 1.7,
+        "magnesiumMg": 55.2,
+        "vitaminCMg": 0
+      },
+      "foodId": "usda:173904",
+      "grams": 40,
+      "food": {
+        "source": "usda",
+        "sourceDetail": "usda_sr",
+        "per100g": {
+          "kcal": 379,
+          "proteinG": 13.15,
+          "carbsG": 67.7,
+          "fatG": 6.52,
+          "fiberG": 10.1,
+          "sugarG": 0.99,
+          "saturatedFatG": 1.11,
+          "sodiumMg": 6,
+          "potassiumMg": 362,
+          "calciumMg": 52,
+          "ironMg": 4.25,
+          "vitaminCMg": 0,
+          "magnesiumMg": 138
+        },
+        "servings": [
+          {
+            "label": "1/2 cup",
+            "grams": 40
+          },
+          {
+            "label": "1 cup",
+            "grams": 81
+          }
+        ],
+        "sourceId": "173904",
+        "dataType": "SR Legacy"
+      },
+      "id": "fe_mdkb7qpgom",
+      "date": "2026-12-14",
+      "meal": "breakfast",
+      "source": "meal",
+      "estimated": false,
+      "reviewedAt": "2026-12-13T06:58:22.593Z",
+      "createdAt": "2026-12-13T06:58:22.593Z",
+      "updatedAt": "2026-12-13T06:58:22.593Z",
+      "savedMealId": "meal_ns43oy72nb"
+    }
+  ]
+}

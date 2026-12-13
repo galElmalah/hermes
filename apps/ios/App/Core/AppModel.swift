@@ -4,9 +4,19 @@ import UIKit
 import WidgetKit
 import CadenceKit
 
-/// The app's tabs: Today · Calendar · Trends · Activities · More (Journal, Settings, devices, Garmin).
+/// The app's tabs: Today · Calendar · Nutrition · Trends · More (Activities, Weight, Journal,
+/// Settings, devices, Garmin).
 enum AppTab: String, Hashable, CaseIterable {
-    case today, calendar, trends, activities, more
+    case today, calendar, nutrition, trends, more
+}
+
+/// Asks the Nutrition tab to open its add-food sheet (deep links, the Today card).
+struct NutritionAddRequest: Equatable, Identifiable {
+    let id = UUID()
+    var date: LocalDate
+    var meal: MealSlot
+    /// open straight on the barcode scanner
+    var scan = false
 }
 
 /// A short message at the bottom of the screen, optionally with Undo (no confirm dialogs anywhere).
@@ -56,12 +66,14 @@ final class AppModel {
     var todayPath: [Route] = []
     var calendarPath: [Route] = []
     var trendsPath: [Route] = []
-    var activitiesPath: [Route] = []
+    var nutritionPath: [Route] = []
     var morePath: [Route] = []
     /// A date the calendar should show (set by deep links; the calendar clears it).
     var calendarFocus: LocalDate? = nil
     /// Set when a deep link asks for the morning check-in; the Today screen scrolls to it and clears it.
     var focusCheckIn = false
+    /// Set to open the add-food sheet on the Nutrition tab; the diary consumes and clears it.
+    var nutritionAddRequest: NutritionAddRequest? = nil
     var toast: ToastItem? = nil
 
     // MARK: Storage
@@ -222,7 +234,7 @@ final class AppModel {
         responseCache.removeAll()
         ResponseCache(directory: config.containerURL.appendingPathComponent("WidgetResponses", isDirectory: true)).removeAll()
         CheckInStore(defaults: config.defaults).clear()
-        todayPath = []; calendarPath = []; trendsPath = []; activitiesPath = []; morePath = []
+        todayPath = []; calendarPath = []; trendsPath = []; nutritionPath = []; morePath = []
         selectedTab = .today
         toast = nil
         withAnimation(Theme.Motion.smooth) { phase = .signedOut }
@@ -281,19 +293,23 @@ final class AppModel {
     }
 
     /// Applies a settings change locally at once, then PATCHes it; restores the previous settings on failure.
-    func updateSettings(_ patch: SettingsPatch, doing: String, _ change: (inout AthleteSettings) -> Void) {
-        guard var local = settings, let client else { return }
+    /// `onResult` (optional) hears whether the change was saved, so an editor can keep unsaved text.
+    func updateSettings(_ patch: SettingsPatch, doing: String, onResult: ((Bool) -> Void)? = nil,
+                        _ change: (inout AthleteSettings) -> Void) {
+        guard var local = settings, let client else { onResult?(false); return }
         let before = local
         change(&local)
-        guard local != before else { return }
+        guard local != before else { onResult?(true); return }
         withAnimation(Theme.Motion.smooth) { apply(local) }
         Task {
             do {
                 apply(try await client.patchSettings(patch))
+                onResult?(true)
                 await didWrite()
             } catch {
                 withAnimation(Theme.Motion.smooth) { apply(before) }
                 showError(error, doing: doing)
+                onResult?(false)
             }
         }
     }
@@ -418,7 +434,7 @@ final class AppModel {
         case .today: return todayPath
         case .calendar: return calendarPath
         case .trends: return trendsPath
-        case .activities: return activitiesPath
+        case .nutrition: return nutritionPath
         case .more: return morePath
         }
     }
@@ -428,7 +444,7 @@ final class AppModel {
         case .today: todayPath = routes
         case .calendar: calendarPath = routes
         case .trends: trendsPath = routes
-        case .activities: activitiesPath = routes
+        case .nutrition: nutritionPath = routes
         case .more: morePath = routes
         }
     }
@@ -469,7 +485,7 @@ final class AppModel {
         case .workout(let id):
             show(selectedTab == .more ? .today : selectedTab, [.workout(id: id)], keepStack: true)
         case .activity(let id):
-            show(.activities, [.activity(id: id)])
+            show(selectedTab == .more || selectedTab == .nutrition ? .more : selectedTab, [.activity(id: id)], keepStack: true)
         case .event(let id):
             show(.calendar, [.event(id: id)])
         case .newWorkout(let date):
@@ -482,7 +498,23 @@ final class AppModel {
             show(.trends, [])
         case .athlete(let sport):
             show(.more, [.athlete(sport: sport)])
+        case .nutrition(let date):
+            show(.nutrition, date.flatMap { $0 == today ? nil : [.nutritionDay($0)] } ?? [])
+        case .nutritionAdd(let meal):
+            show(.nutrition, [])
+            openAddFood(meal: meal.flatMap { MealSlot(rawValue: $0) })
+        case .nutritionScan:
+            show(.nutrition, [])
+            openAddFood(scan: true)
+        case .weight:
+            show(.nutrition, [.weight])
         }
+    }
+
+    /// Opens the add-food sheet on today's diary (meal by time of day unless given).
+    func openAddFood(date: LocalDate? = nil, meal: MealSlot? = nil, scan: Bool = false) {
+        selectedTab = .nutrition
+        nutritionAddRequest = NutritionAddRequest(date: date ?? today, meal: meal ?? NutritionMath.mealForNow(), scan: scan)
     }
 
     private func show(_ tab: AppTab, _ routes: [Route], keepStack: Bool = false) {

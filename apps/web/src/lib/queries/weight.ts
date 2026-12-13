@@ -26,6 +26,8 @@ function useInvalidateWeight() {
       qc.invalidateQueries({ queryKey: qk.today }),
       qc.invalidateQueries({ queryKey: qk.calendar.all }),
       qc.invalidateQueries({ queryKey: qk.settings }),
+      // a logged weight can move the dated weight threshold (Athlete header, Settings → Weight, W/kg)
+      qc.invalidateQueries({ queryKey: qk.thresholds.all }),
     ]);
 }
 

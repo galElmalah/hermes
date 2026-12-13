@@ -1,0 +1,2989 @@
+{
+  "from": "2026-11-17",
+  "to": "2026-11-23",
+  "days": [
+    {
+      "date": "2026-11-17",
+      "meals": [
+        {
+          "meal": "breakfast",
+          "entries": [
+            {
+              "id": "fe_nllsdvypzs",
+              "date": "2026-11-17",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Greek yogurt, 2%",
+              "quantity": 0.8,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 146,
+                "proteinG": 20,
+                "carbsG": 8,
+                "fatG": 4,
+                "sugarG": 7,
+                "sodiumMg": 70,
+                "potassiumMg": 280,
+                "calciumMg": 230,
+                "zincMg": 1,
+                "vitaminAUg": 20,
+                "vitaminB12Ug": 1.3
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.123Z",
+              "updatedAt": "2026-12-13T06:52:25.123Z",
+              "reviewedAt": "2026-12-13T06:52:25.123Z"
+            },
+            {
+              "id": "fe_vs0zyinm24",
+              "date": "2026-11-17",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Oats",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 152,
+                "proteinG": 5.3,
+                "carbsG": 27,
+                "fatG": 2.6,
+                "fiberG": 4,
+                "potassiumMg": 145,
+                "ironMg": 1.7,
+                "magnesiumMg": 55,
+                "zincMg": 1.5
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.123Z",
+              "updatedAt": "2026-12-13T06:52:25.123Z",
+              "reviewedAt": "2026-12-13T06:52:25.123Z"
+            },
+            {
+              "id": "fe_uhkuzph3rg",
+              "date": "2026-11-17",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Banana",
+              "quantity": 1.5,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 105,
+                "proteinG": 1.3,
+                "carbsG": 27,
+                "fatG": 0.4,
+                "fiberG": 3.1,
+                "sugarG": 14,
+                "potassiumMg": 422,
+                "magnesiumMg": 32,
+                "vitaminCMg": 10,
+                "vitaminB6Mg": 0.4
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.123Z",
+              "updatedAt": "2026-12-13T06:52:25.123Z",
+              "reviewedAt": "2026-12-13T06:52:25.123Z"
+            },
+            {
+              "id": "fe_f0j2af58y4",
+              "date": "2026-11-17",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Coffee with milk",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 40,
+                "proteinG": 2,
+                "carbsG": 3,
+                "fatG": 2,
+                "calciumMg": 70,
+                "caffeineMg": 95
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.123Z",
+              "updatedAt": "2026-12-13T06:52:25.123Z",
+              "reviewedAt": "2026-12-13T06:52:25.123Z"
+            }
+          ],
+          "totals": {
+            "kcal": 443,
+            "proteinG": 28.6,
+            "carbsG": 65,
+            "fatG": 9,
+            "fiberG": 7.1,
+            "sugarG": 21,
+            "sodiumMg": 70,
+            "potassiumMg": 847,
+            "calciumMg": 300,
+            "ironMg": 1.7,
+            "magnesiumMg": 87,
+            "zincMg": 2.5,
+            "vitaminAUg": 20,
+            "vitaminCMg": 10,
+            "vitaminB6Mg": 0.4,
+            "vitaminB12Ug": 1.3,
+            "caffeineMg": 95
+          }
+        },
+        {
+          "meal": "lunch",
+          "entries": [
+            {
+              "id": "fe_rvgc0kev2b",
+              "date": "2026-11-17",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Chicken breast, grilled",
+              "quantity": 1.5,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 248,
+                "proteinG": 46,
+                "carbsG": 0,
+                "fatG": 5.4,
+                "saturatedFatG": 1.5,
+                "cholesterolMg": 125,
+                "sodiumMg": 110,
+                "potassiumMg": 390,
+                "magnesiumMg": 45,
+                "zincMg": 1.5,
+                "vitaminB6Mg": 0.9
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.123Z",
+              "updatedAt": "2026-12-13T06:52:25.123Z",
+              "reviewedAt": "2026-12-13T06:52:25.123Z"
+            },
+            {
+              "id": "fe_y4mk4hsdnn",
+              "date": "2026-11-17",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Rice, cooked",
+              "quantity": 1.5,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 205,
+                "proteinG": 4.3,
+                "carbsG": 45,
+                "fatG": 0.4,
+                "fiberG": 0.6,
+                "ironMg": 0.3,
+                "magnesiumMg": 19
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.123Z",
+              "updatedAt": "2026-12-13T06:52:25.123Z",
+              "reviewedAt": "2026-12-13T06:52:25.123Z"
+            },
+            {
+              "id": "fe_iqn2z61s3q",
+              "date": "2026-11-17",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Mixed salad with olive oil",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 160,
+                "proteinG": 2,
+                "carbsG": 7,
+                "fatG": 14,
+                "fiberG": 3,
+                "sodiumMg": 60,
+                "potassiumMg": 300,
+                "vitaminAUg": 280,
+                "vitaminCMg": 25,
+                "vitaminEMg": 2.5,
+                "vitaminKUg": 110,
+                "folateUg": 80
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.123Z",
+              "updatedAt": "2026-12-13T06:52:25.123Z",
+              "reviewedAt": "2026-12-13T06:52:25.123Z"
+            }
+          ],
+          "totals": {
+            "kcal": 613,
+            "proteinG": 52.3,
+            "carbsG": 52,
+            "fatG": 19.8,
+            "fiberG": 3.6,
+            "saturatedFatG": 1.5,
+            "cholesterolMg": 125,
+            "sodiumMg": 170,
+            "potassiumMg": 690,
+            "ironMg": 0.3,
+            "magnesiumMg": 64,
+            "zincMg": 1.5,
+            "vitaminAUg": 280,
+            "vitaminCMg": 25,
+            "vitaminEMg": 2.5,
+            "vitaminKUg": 110,
+            "vitaminB6Mg": 0.9,
+            "folateUg": 80
+          }
+        },
+        {
+          "meal": "dinner",
+          "entries": [
+            {
+              "id": "fe_we97pdmhui",
+              "date": "2026-11-17",
+              "meal": "dinner",
+              "kind": "quick",
+              "name": "Pasta bolognese",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 620,
+                "proteinG": 32,
+                "carbsG": 78,
+                "fatG": 19,
+                "fiberG": 6,
+                "saturatedFatG": 7,
+                "sodiumMg": 880,
+                "potassiumMg": 780,
+                "ironMg": 4.5,
+                "zincMg": 5
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.123Z",
+              "updatedAt": "2026-12-13T06:52:25.123Z",
+              "reviewedAt": "2026-12-13T06:52:25.123Z"
+            },
+            {
+              "id": "fe_vnf9uu19nn",
+              "date": "2026-11-17",
+              "meal": "dinner",
+              "kind": "quick",
+              "name": "Mixed salad with olive oil",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 160,
+                "proteinG": 2,
+                "carbsG": 7,
+                "fatG": 14,
+                "fiberG": 3,
+                "sodiumMg": 60,
+                "potassiumMg": 300,
+                "vitaminAUg": 280,
+                "vitaminCMg": 25,
+                "vitaminEMg": 2.5,
+                "vitaminKUg": 110,
+                "folateUg": 80
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.123Z",
+              "updatedAt": "2026-12-13T06:52:25.123Z",
+              "reviewedAt": "2026-12-13T06:52:25.123Z"
+            }
+          ],
+          "totals": {
+            "kcal": 780,
+            "proteinG": 34,
+            "carbsG": 85,
+            "fatG": 33,
+            "fiberG": 9,
+            "saturatedFatG": 7,
+            "sodiumMg": 940,
+            "potassiumMg": 1080,
+            "ironMg": 4.5,
+            "zincMg": 5,
+            "vitaminAUg": 280,
+            "vitaminCMg": 25,
+            "vitaminEMg": 2.5,
+            "vitaminKUg": 110,
+            "folateUg": 80
+          }
+        },
+        {
+          "meal": "snacks",
+          "entries": [],
+          "totals": {}
+        }
+      ],
+      "totals": {
+        "kcal": 1836,
+        "proteinG": 114.9,
+        "carbsG": 202,
+        "fatG": 61.8,
+        "fiberG": 19.7,
+        "sugarG": 21,
+        "saturatedFatG": 8.5,
+        "cholesterolMg": 125,
+        "sodiumMg": 1180,
+        "potassiumMg": 2617,
+        "calciumMg": 300,
+        "ironMg": 6.5,
+        "magnesiumMg": 151,
+        "zincMg": 9,
+        "vitaminAUg": 580,
+        "vitaminCMg": 60,
+        "vitaminEMg": 5,
+        "vitaminKUg": 220,
+        "vitaminB6Mg": 1.3,
+        "vitaminB12Ug": 1.3,
+        "folateUg": 160,
+        "caffeineMg": 95
+      },
+      "entryCount": 9,
+      "unreviewedCount": 0,
+      "microsCoveragePct": 87,
+      "macroSplit": {
+        "proteinPct": 25,
+        "carbsPct": 44,
+        "fatPct": 30,
+        "alcoholPct": 0
+      },
+      "targets": {
+        "exerciseAdjust": "full",
+        "glassMl": 250,
+        "micros": {
+          "proteinG": {
+            "custom": false,
+            "target": 50
+          },
+          "carbsG": {
+            "custom": false,
+            "target": 275
+          },
+          "fatG": {
+            "custom": false,
+            "target": 78
+          },
+          "fiberG": {
+            "custom": false,
+            "target": 28
+          },
+          "saturatedFatG": {
+            "custom": false,
+            "max": 20
+          },
+          "cholesterolMg": {
+            "custom": false,
+            "max": 300
+          },
+          "sodiumMg": {
+            "custom": false,
+            "max": 2300
+          },
+          "potassiumMg": {
+            "custom": false,
+            "target": 4700
+          },
+          "calciumMg": {
+            "custom": false,
+            "target": 1300,
+            "max": 2500
+          },
+          "ironMg": {
+            "custom": false,
+            "target": 18,
+            "max": 45
+          },
+          "magnesiumMg": {
+            "custom": false,
+            "target": 420
+          },
+          "zincMg": {
+            "custom": false,
+            "target": 11,
+            "max": 40
+          },
+          "vitaminAUg": {
+            "custom": false,
+            "target": 900,
+            "max": 3000
+          },
+          "vitaminCMg": {
+            "custom": false,
+            "target": 90,
+            "max": 2000
+          },
+          "vitaminDUg": {
+            "custom": false,
+            "target": 20,
+            "max": 100
+          },
+          "vitaminEMg": {
+            "custom": false,
+            "target": 15,
+            "max": 1000
+          },
+          "vitaminKUg": {
+            "custom": false,
+            "target": 120
+          },
+          "vitaminB6Mg": {
+            "custom": false,
+            "target": 1.7,
+            "max": 100
+          },
+          "vitaminB12Ug": {
+            "custom": false,
+            "target": 2.4
+          },
+          "folateUg": {
+            "custom": false,
+            "target": 400
+          },
+          "caffeineMg": {
+            "custom": false,
+            "max": 400
+          }
+        },
+        "warnings": [],
+        "kcal": 1780,
+        "maintenance": {
+          "method": "mifflin_st_jeor",
+          "tdeeKcal": 2284,
+          "bmrKcal": 1661,
+          "weightKg": 72.6,
+          "heightCm": 180,
+          "ageYears": 39,
+          "activityFactor": 1.375
+        },
+        "deficitKcal": 504,
+        "expectedRatePerWeekKg": -0.46,
+        "proteinG": 145,
+        "fatG": 65,
+        "fiberG": 30,
+        "waterMl": 2500
+      },
+      "exercise": {
+        "kcal": 1402,
+        "countedKcal": 1402,
+        "activities": [
+          {
+            "id": "act_vkvxz93as0",
+            "title": "Easy 25′ + 6×20″ strides",
+            "sport": "run",
+            "kcal": 518
+          },
+          {
+            "id": "act_tjy1n4vlr6",
+            "title": "Sweet spot 3×12′",
+            "sport": "bike",
+            "kcal": 884
+          }
+        ]
+      },
+      "remaining": {
+        "kcal": 1346,
+        "proteinG": 30.1,
+        "fatG": 3.2,
+        "fiberG": 10.3,
+        "waterMl": 250
+      },
+      "netKcal": 434,
+      "water": {
+        "totalMl": 2250,
+        "glassMl": 250,
+        "logs": [
+          {
+            "id": "wat_bngdp6b1e0",
+            "date": "2026-11-17",
+            "ml": 2250,
+            "createdAt": "2026-12-13T06:52:25.138Z"
+          }
+        ],
+        "targetMl": 2500
+      },
+      "complete": null,
+      "budgetKcal": 3182
+    },
+    {
+      "date": "2026-11-18",
+      "meals": [
+        {
+          "meal": "breakfast",
+          "entries": [],
+          "totals": {}
+        },
+        {
+          "meal": "lunch",
+          "entries": [],
+          "totals": {}
+        },
+        {
+          "meal": "dinner",
+          "entries": [],
+          "totals": {}
+        },
+        {
+          "meal": "snacks",
+          "entries": [],
+          "totals": {}
+        }
+      ],
+      "totals": {},
+      "entryCount": 0,
+      "unreviewedCount": 0,
+      "microsCoveragePct": 0,
+      "macroSplit": null,
+      "targets": {
+        "exerciseAdjust": "full",
+        "glassMl": 250,
+        "micros": {
+          "proteinG": {
+            "custom": false,
+            "target": 50
+          },
+          "carbsG": {
+            "custom": false,
+            "target": 275
+          },
+          "fatG": {
+            "custom": false,
+            "target": 78
+          },
+          "fiberG": {
+            "custom": false,
+            "target": 28
+          },
+          "saturatedFatG": {
+            "custom": false,
+            "max": 20
+          },
+          "cholesterolMg": {
+            "custom": false,
+            "max": 300
+          },
+          "sodiumMg": {
+            "custom": false,
+            "max": 2300
+          },
+          "potassiumMg": {
+            "custom": false,
+            "target": 4700
+          },
+          "calciumMg": {
+            "custom": false,
+            "target": 1300,
+            "max": 2500
+          },
+          "ironMg": {
+            "custom": false,
+            "target": 18,
+            "max": 45
+          },
+          "magnesiumMg": {
+            "custom": false,
+            "target": 420
+          },
+          "zincMg": {
+            "custom": false,
+            "target": 11,
+            "max": 40
+          },
+          "vitaminAUg": {
+            "custom": false,
+            "target": 900,
+            "max": 3000
+          },
+          "vitaminCMg": {
+            "custom": false,
+            "target": 90,
+            "max": 2000
+          },
+          "vitaminDUg": {
+            "custom": false,
+            "target": 20,
+            "max": 100
+          },
+          "vitaminEMg": {
+            "custom": false,
+            "target": 15,
+            "max": 1000
+          },
+          "vitaminKUg": {
+            "custom": false,
+            "target": 120
+          },
+          "vitaminB6Mg": {
+            "custom": false,
+            "target": 1.7,
+            "max": 100
+          },
+          "vitaminB12Ug": {
+            "custom": false,
+            "target": 2.4
+          },
+          "folateUg": {
+            "custom": false,
+            "target": 400
+          },
+          "caffeineMg": {
+            "custom": false,
+            "max": 400
+          }
+        },
+        "warnings": [],
+        "kcal": 1790,
+        "maintenance": {
+          "method": "mifflin_st_jeor",
+          "tdeeKcal": 2286,
+          "bmrKcal": 1663,
+          "weightKg": 72.8,
+          "heightCm": 180,
+          "ageYears": 39,
+          "activityFactor": 1.375
+        },
+        "deficitKcal": 496,
+        "expectedRatePerWeekKg": -0.45,
+        "proteinG": 146,
+        "fatG": 65,
+        "fiberG": 30,
+        "waterMl": 2500
+      },
+      "exercise": {
+        "kcal": 781,
+        "countedKcal": 781,
+        "activities": [
+          {
+            "id": "act_95l1iz4gco",
+            "title": "CSS 3×400",
+            "sport": "swim",
+            "kcal": 430
+          },
+          {
+            "id": "act_kk7q3w0v4c",
+            "title": "UT2 30′ r20",
+            "sport": "row",
+            "kcal": 351
+          }
+        ]
+      },
+      "remaining": {
+        "kcal": 2571,
+        "proteinG": 146,
+        "fatG": 65,
+        "fiberG": 30,
+        "waterMl": 2500
+      },
+      "netKcal": -781,
+      "water": {
+        "totalMl": 0,
+        "glassMl": 250,
+        "logs": [],
+        "targetMl": 2500
+      },
+      "complete": null,
+      "budgetKcal": 2571
+    },
+    {
+      "date": "2026-11-19",
+      "meals": [
+        {
+          "meal": "breakfast",
+          "entries": [
+            {
+              "id": "fe_2ln5oa06db",
+              "date": "2026-11-19",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Greek yogurt, 2%",
+              "quantity": 0.8,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 146,
+                "proteinG": 20,
+                "carbsG": 8,
+                "fatG": 4,
+                "sugarG": 7,
+                "sodiumMg": 70,
+                "potassiumMg": 280,
+                "calciumMg": 230,
+                "zincMg": 1,
+                "vitaminAUg": 20,
+                "vitaminB12Ug": 1.3
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.162Z",
+              "updatedAt": "2026-12-13T06:52:25.162Z",
+              "reviewedAt": "2026-12-13T06:52:25.162Z"
+            },
+            {
+              "id": "fe_e1g0lbon3a",
+              "date": "2026-11-19",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Berries",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 60,
+                "proteinG": 1,
+                "carbsG": 14,
+                "fatG": 0.4,
+                "fiberG": 4,
+                "vitaminCMg": 40,
+                "vitaminKUg": 15
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.162Z",
+              "updatedAt": "2026-12-13T06:52:25.162Z",
+              "reviewedAt": "2026-12-13T06:52:25.162Z"
+            },
+            {
+              "id": "fe_ucstihy3th",
+              "date": "2026-11-19",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Almonds, 30 g",
+              "quantity": 0.8,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 174,
+                "proteinG": 6.4,
+                "carbsG": 6.5,
+                "fatG": 15,
+                "fiberG": 3.7,
+                "calciumMg": 80,
+                "magnesiumMg": 81,
+                "vitaminEMg": 7.7
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.162Z",
+              "updatedAt": "2026-12-13T06:52:25.162Z",
+              "reviewedAt": "2026-12-13T06:52:25.162Z"
+            },
+            {
+              "id": "fe_ol1m1urdef",
+              "date": "2026-11-19",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Coffee with milk",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 40,
+                "proteinG": 2,
+                "carbsG": 3,
+                "fatG": 2,
+                "calciumMg": 70,
+                "caffeineMg": 95
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.162Z",
+              "updatedAt": "2026-12-13T06:52:25.162Z",
+              "reviewedAt": "2026-12-13T06:52:25.162Z"
+            }
+          ],
+          "totals": {
+            "kcal": 420,
+            "proteinG": 29.4,
+            "carbsG": 31.5,
+            "fatG": 21.4,
+            "fiberG": 7.7,
+            "sugarG": 7,
+            "sodiumMg": 70,
+            "potassiumMg": 280,
+            "calciumMg": 380,
+            "magnesiumMg": 81,
+            "zincMg": 1,
+            "vitaminAUg": 20,
+            "vitaminCMg": 40,
+            "vitaminEMg": 7.7,
+            "vitaminKUg": 15,
+            "vitaminB12Ug": 1.3,
+            "caffeineMg": 95
+          }
+        },
+        {
+          "meal": "lunch",
+          "entries": [
+            {
+              "id": "fe_qb4u0pevih",
+              "date": "2026-11-19",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Chicken breast, grilled",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 248,
+                "proteinG": 46,
+                "carbsG": 0,
+                "fatG": 5.4,
+                "saturatedFatG": 1.5,
+                "cholesterolMg": 125,
+                "sodiumMg": 110,
+                "potassiumMg": 390,
+                "magnesiumMg": 45,
+                "zincMg": 1.5,
+                "vitaminB6Mg": 0.9
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.162Z",
+              "updatedAt": "2026-12-13T06:52:25.162Z",
+              "reviewedAt": "2026-12-13T06:52:25.162Z"
+            },
+            {
+              "id": "fe_z7gtlxtbw4",
+              "date": "2026-11-19",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Rice, cooked",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 205,
+                "proteinG": 4.3,
+                "carbsG": 45,
+                "fatG": 0.4,
+                "fiberG": 0.6,
+                "ironMg": 0.3,
+                "magnesiumMg": 19
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.162Z",
+              "updatedAt": "2026-12-13T06:52:25.162Z",
+              "reviewedAt": "2026-12-13T06:52:25.162Z"
+            },
+            {
+              "id": "fe_e35gpz32xc",
+              "date": "2026-11-19",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Mixed salad with olive oil",
+              "quantity": 0.8,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 160,
+                "proteinG": 2,
+                "carbsG": 7,
+                "fatG": 14,
+                "fiberG": 3,
+                "sodiumMg": 60,
+                "potassiumMg": 300,
+                "vitaminAUg": 280,
+                "vitaminCMg": 25,
+                "vitaminEMg": 2.5,
+                "vitaminKUg": 110,
+                "folateUg": 80
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.162Z",
+              "updatedAt": "2026-12-13T06:52:25.162Z",
+              "reviewedAt": "2026-12-13T06:52:25.162Z"
+            }
+          ],
+          "totals": {
+            "kcal": 613,
+            "proteinG": 52.3,
+            "carbsG": 52,
+            "fatG": 19.8,
+            "fiberG": 3.6,
+            "saturatedFatG": 1.5,
+            "cholesterolMg": 125,
+            "sodiumMg": 170,
+            "potassiumMg": 690,
+            "ironMg": 0.3,
+            "magnesiumMg": 64,
+            "zincMg": 1.5,
+            "vitaminAUg": 280,
+            "vitaminCMg": 25,
+            "vitaminEMg": 2.5,
+            "vitaminKUg": 110,
+            "vitaminB6Mg": 0.9,
+            "folateUg": 80
+          }
+        },
+        {
+          "meal": "dinner",
+          "entries": [
+            {
+              "id": "fe_lompnwo11s",
+              "date": "2026-11-19",
+              "meal": "dinner",
+              "kind": "quick",
+              "name": "Salmon fillet",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 280,
+                "proteinG": 39,
+                "carbsG": 0,
+                "fatG": 13,
+                "saturatedFatG": 2.5,
+                "cholesterolMg": 95,
+                "sodiumMg": 90,
+                "potassiumMg": 620,
+                "magnesiumMg": 48,
+                "vitaminDUg": 14,
+                "vitaminB12Ug": 4.9
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.162Z",
+              "updatedAt": "2026-12-13T06:52:25.162Z",
+              "reviewedAt": "2026-12-13T06:52:25.162Z"
+            },
+            {
+              "id": "fe_m0l0ruqqmc",
+              "date": "2026-11-19",
+              "meal": "dinner",
+              "kind": "quick",
+              "name": "Sweet potato",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 180,
+                "proteinG": 4,
+                "carbsG": 41,
+                "fatG": 0.3,
+                "fiberG": 6.6,
+                "sodiumMg": 70,
+                "potassiumMg": 950,
+                "magnesiumMg": 54,
+                "vitaminAUg": 1900,
+                "vitaminCMg": 39
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.162Z",
+              "updatedAt": "2026-12-13T06:52:25.162Z",
+              "reviewedAt": "2026-12-13T06:52:25.162Z"
+            },
+            {
+              "id": "fe_w9pzubqkn6",
+              "date": "2026-11-19",
+              "meal": "dinner",
+              "kind": "quick",
+              "name": "Broccoli, steamed",
+              "quantity": 1.2,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 55,
+                "proteinG": 3.7,
+                "carbsG": 11,
+                "fatG": 0.6,
+                "fiberG": 5.1,
+                "potassiumMg": 457,
+                "calciumMg": 62,
+                "vitaminCMg": 101,
+                "vitaminKUg": 220,
+                "folateUg": 168
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.162Z",
+              "updatedAt": "2026-12-13T06:52:25.162Z",
+              "reviewedAt": "2026-12-13T06:52:25.162Z"
+            }
+          ],
+          "totals": {
+            "kcal": 515,
+            "proteinG": 46.7,
+            "carbsG": 52,
+            "fatG": 13.9,
+            "fiberG": 11.7,
+            "saturatedFatG": 2.5,
+            "cholesterolMg": 95,
+            "sodiumMg": 160,
+            "potassiumMg": 2027,
+            "calciumMg": 62,
+            "magnesiumMg": 102,
+            "vitaminAUg": 1900,
+            "vitaminCMg": 140,
+            "vitaminDUg": 14,
+            "vitaminKUg": 220,
+            "vitaminB12Ug": 4.9,
+            "folateUg": 168
+          }
+        },
+        {
+          "meal": "snacks",
+          "entries": [
+            {
+              "id": "fe_b0krglhkua",
+              "date": "2026-11-19",
+              "meal": "snacks",
+              "kind": "quick",
+              "name": "Apple",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 95,
+                "proteinG": 0.5,
+                "carbsG": 25,
+                "fatG": 0.3,
+                "fiberG": 4.4,
+                "sugarG": 19,
+                "potassiumMg": 195,
+                "vitaminCMg": 8
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.162Z",
+              "updatedAt": "2026-12-13T06:52:25.162Z",
+              "reviewedAt": "2026-12-13T06:52:25.162Z"
+            },
+            {
+              "id": "fe_0if2ftuiu2",
+              "date": "2026-11-19",
+              "meal": "snacks",
+              "kind": "quick",
+              "name": "Almonds, 30 g",
+              "quantity": 1.5,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 174,
+                "proteinG": 6.4,
+                "carbsG": 6.5,
+                "fatG": 15,
+                "fiberG": 3.7,
+                "calciumMg": 80,
+                "magnesiumMg": 81,
+                "vitaminEMg": 7.7
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.162Z",
+              "updatedAt": "2026-12-13T06:52:25.162Z",
+              "reviewedAt": "2026-12-13T06:52:25.162Z"
+            }
+          ],
+          "totals": {
+            "kcal": 269,
+            "proteinG": 6.9,
+            "carbsG": 31.5,
+            "fatG": 15.3,
+            "fiberG": 8.1,
+            "sugarG": 19,
+            "potassiumMg": 195,
+            "calciumMg": 80,
+            "magnesiumMg": 81,
+            "vitaminCMg": 8,
+            "vitaminEMg": 7.7
+          }
+        }
+      ],
+      "totals": {
+        "kcal": 1817,
+        "proteinG": 135.3,
+        "carbsG": 167,
+        "fatG": 70.4,
+        "fiberG": 31.1,
+        "sugarG": 26,
+        "saturatedFatG": 4,
+        "cholesterolMg": 220,
+        "sodiumMg": 400,
+        "potassiumMg": 3192,
+        "calciumMg": 522,
+        "ironMg": 0.3,
+        "magnesiumMg": 328,
+        "zincMg": 2.5,
+        "vitaminAUg": 2200,
+        "vitaminCMg": 213,
+        "vitaminDUg": 14,
+        "vitaminEMg": 17.9,
+        "vitaminKUg": 345,
+        "vitaminB6Mg": 0.9,
+        "vitaminB12Ug": 6.2,
+        "folateUg": 248,
+        "caffeineMg": 95
+      },
+      "entryCount": 12,
+      "unreviewedCount": 0,
+      "microsCoveragePct": 78,
+      "macroSplit": {
+        "proteinPct": 29,
+        "carbsPct": 36,
+        "fatPct": 34,
+        "alcoholPct": 0
+      },
+      "targets": {
+        "exerciseAdjust": "full",
+        "glassMl": 250,
+        "micros": {
+          "proteinG": {
+            "custom": false,
+            "target": 50
+          },
+          "carbsG": {
+            "custom": false,
+            "target": 275
+          },
+          "fatG": {
+            "custom": false,
+            "target": 78
+          },
+          "fiberG": {
+            "custom": false,
+            "target": 28
+          },
+          "saturatedFatG": {
+            "custom": false,
+            "max": 20
+          },
+          "cholesterolMg": {
+            "custom": false,
+            "max": 300
+          },
+          "sodiumMg": {
+            "custom": false,
+            "max": 2300
+          },
+          "potassiumMg": {
+            "custom": false,
+            "target": 4700
+          },
+          "calciumMg": {
+            "custom": false,
+            "target": 1300,
+            "max": 2500
+          },
+          "ironMg": {
+            "custom": false,
+            "target": 18,
+            "max": 45
+          },
+          "magnesiumMg": {
+            "custom": false,
+            "target": 420
+          },
+          "zincMg": {
+            "custom": false,
+            "target": 11,
+            "max": 40
+          },
+          "vitaminAUg": {
+            "custom": false,
+            "target": 900,
+            "max": 3000
+          },
+          "vitaminCMg": {
+            "custom": false,
+            "target": 90,
+            "max": 2000
+          },
+          "vitaminDUg": {
+            "custom": false,
+            "target": 20,
+            "max": 100
+          },
+          "vitaminEMg": {
+            "custom": false,
+            "target": 15,
+            "max": 1000
+          },
+          "vitaminKUg": {
+            "custom": false,
+            "target": 120
+          },
+          "vitaminB6Mg": {
+            "custom": false,
+            "target": 1.7,
+            "max": 100
+          },
+          "vitaminB12Ug": {
+            "custom": false,
+            "target": 2.4
+          },
+          "folateUg": {
+            "custom": false,
+            "target": 400
+          },
+          "caffeineMg": {
+            "custom": false,
+            "max": 400
+          }
+        },
+        "warnings": [],
+        "kcal": 1790,
+        "maintenance": {
+          "method": "mifflin_st_jeor",
+          "tdeeKcal": 2286,
+          "bmrKcal": 1662,
+          "weightKg": 72.7,
+          "heightCm": 180,
+          "ageYears": 39,
+          "activityFactor": 1.375
+        },
+        "deficitKcal": 496,
+        "expectedRatePerWeekKg": -0.45,
+        "proteinG": 145,
+        "fatG": 65,
+        "fiberG": 30,
+        "waterMl": 2500
+      },
+      "exercise": {
+        "kcal": 730,
+        "countedKcal": 730,
+        "activities": [
+          {
+            "id": "act_2ilokdg6ce",
+            "title": "Tempo 25′ continuous",
+            "sport": "run",
+            "kcal": 730
+          }
+        ]
+      },
+      "remaining": {
+        "kcal": 703,
+        "proteinG": 9.7,
+        "fatG": -5.4,
+        "fiberG": -1.1,
+        "waterMl": 750
+      },
+      "netKcal": 1087,
+      "water": {
+        "totalMl": 1750,
+        "glassMl": 250,
+        "logs": [
+          {
+            "id": "wat_jxwoyroj1d",
+            "date": "2026-11-19",
+            "ml": 1750,
+            "createdAt": "2026-12-13T06:52:25.187Z"
+          }
+        ],
+        "targetMl": 2500
+      },
+      "complete": null,
+      "budgetKcal": 2520
+    },
+    {
+      "date": "2026-11-20",
+      "meals": [
+        {
+          "meal": "breakfast",
+          "entries": [
+            {
+              "id": "fe_r66wflynj8",
+              "date": "2026-11-20",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Greek yogurt, 2%",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 146,
+                "proteinG": 20,
+                "carbsG": 8,
+                "fatG": 4,
+                "sugarG": 7,
+                "sodiumMg": 70,
+                "potassiumMg": 280,
+                "calciumMg": 230,
+                "zincMg": 1,
+                "vitaminAUg": 20,
+                "vitaminB12Ug": 1.3
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.210Z",
+              "updatedAt": "2026-12-13T06:52:25.210Z",
+              "reviewedAt": "2026-12-13T06:52:25.210Z"
+            },
+            {
+              "id": "fe_oz54fnmaq6",
+              "date": "2026-11-20",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Berries",
+              "quantity": 1.2,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 60,
+                "proteinG": 1,
+                "carbsG": 14,
+                "fatG": 0.4,
+                "fiberG": 4,
+                "vitaminCMg": 40,
+                "vitaminKUg": 15
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.210Z",
+              "updatedAt": "2026-12-13T06:52:25.210Z",
+              "reviewedAt": "2026-12-13T06:52:25.210Z"
+            },
+            {
+              "id": "fe_hcwvn3qyd6",
+              "date": "2026-11-20",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Almonds, 30 g",
+              "quantity": 0.8,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 174,
+                "proteinG": 6.4,
+                "carbsG": 6.5,
+                "fatG": 15,
+                "fiberG": 3.7,
+                "calciumMg": 80,
+                "magnesiumMg": 81,
+                "vitaminEMg": 7.7
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.210Z",
+              "updatedAt": "2026-12-13T06:52:25.210Z",
+              "reviewedAt": "2026-12-13T06:52:25.210Z"
+            },
+            {
+              "id": "fe_gbrype8tou",
+              "date": "2026-11-20",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Coffee with milk",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 40,
+                "proteinG": 2,
+                "carbsG": 3,
+                "fatG": 2,
+                "calciumMg": 70,
+                "caffeineMg": 95
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.210Z",
+              "updatedAt": "2026-12-13T06:52:25.210Z",
+              "reviewedAt": "2026-12-13T06:52:25.210Z"
+            }
+          ],
+          "totals": {
+            "kcal": 420,
+            "proteinG": 29.4,
+            "carbsG": 31.5,
+            "fatG": 21.4,
+            "fiberG": 7.7,
+            "sugarG": 7,
+            "sodiumMg": 70,
+            "potassiumMg": 280,
+            "calciumMg": 380,
+            "magnesiumMg": 81,
+            "zincMg": 1,
+            "vitaminAUg": 20,
+            "vitaminCMg": 40,
+            "vitaminEMg": 7.7,
+            "vitaminKUg": 15,
+            "vitaminB12Ug": 1.3,
+            "caffeineMg": 95
+          }
+        },
+        {
+          "meal": "lunch",
+          "entries": [
+            {
+              "id": "fe_eo6eo4byba",
+              "date": "2026-11-20",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Tuna sandwich",
+              "quantity": 1.5,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 430,
+                "proteinG": 30,
+                "carbsG": 42,
+                "fatG": 15,
+                "fiberG": 4,
+                "sodiumMg": 760,
+                "ironMg": 2.5,
+                "vitaminDUg": 1.5,
+                "vitaminB12Ug": 2.2
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.210Z",
+              "updatedAt": "2026-12-13T06:52:25.210Z",
+              "reviewedAt": "2026-12-13T06:52:25.210Z"
+            },
+            {
+              "id": "fe_6r2ye9cn6n",
+              "date": "2026-11-20",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Apple",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 95,
+                "proteinG": 0.5,
+                "carbsG": 25,
+                "fatG": 0.3,
+                "fiberG": 4.4,
+                "sugarG": 19,
+                "potassiumMg": 195,
+                "vitaminCMg": 8
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.210Z",
+              "updatedAt": "2026-12-13T06:52:25.210Z",
+              "reviewedAt": "2026-12-13T06:52:25.210Z"
+            }
+          ],
+          "totals": {
+            "kcal": 525,
+            "proteinG": 30.5,
+            "carbsG": 67,
+            "fatG": 15.3,
+            "fiberG": 8.4,
+            "sugarG": 19,
+            "sodiumMg": 760,
+            "potassiumMg": 195,
+            "ironMg": 2.5,
+            "vitaminCMg": 8,
+            "vitaminDUg": 1.5,
+            "vitaminB12Ug": 2.2
+          }
+        },
+        {
+          "meal": "dinner",
+          "entries": [
+            {
+              "id": "fe_zyuskjx9mm",
+              "date": "2026-11-20",
+              "meal": "dinner",
+              "kind": "quick",
+              "name": "Pizza, 2 slices",
+              "quantity": 1.2,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 570,
+                "proteinG": 24,
+                "carbsG": 66,
+                "fatG": 22,
+                "saturatedFatG": 10,
+                "sodiumMg": 1280,
+                "calciumMg": 380
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.210Z",
+              "updatedAt": "2026-12-13T06:52:25.210Z",
+              "reviewedAt": "2026-12-13T06:52:25.210Z"
+            },
+            {
+              "id": "fe_8l9t76u0p5",
+              "date": "2026-11-20",
+              "meal": "dinner",
+              "kind": "quick",
+              "name": "Beer",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 150,
+                "proteinG": 1.6,
+                "carbsG": 13,
+                "fatG": 0,
+                "sodiumMg": 14,
+                "alcoholG": 14
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.210Z",
+              "updatedAt": "2026-12-13T06:52:25.210Z",
+              "reviewedAt": "2026-12-13T06:52:25.210Z"
+            }
+          ],
+          "totals": {
+            "kcal": 720,
+            "proteinG": 25.6,
+            "carbsG": 79,
+            "fatG": 22,
+            "saturatedFatG": 10,
+            "sodiumMg": 1294,
+            "calciumMg": 380,
+            "alcoholG": 14
+          }
+        },
+        {
+          "meal": "snacks",
+          "entries": [
+            {
+              "id": "fe_k5sm4v5y32",
+              "date": "2026-11-20",
+              "meal": "snacks",
+              "kind": "quick",
+              "name": "Dark chocolate, 2 squares",
+              "quantity": 1.5,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 120,
+                "proteinG": 1.5,
+                "carbsG": 9,
+                "fatG": 9,
+                "saturatedFatG": 5,
+                "ironMg": 2.4,
+                "magnesiumMg": 46,
+                "caffeineMg": 20
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.210Z",
+              "updatedAt": "2026-12-13T06:52:25.210Z",
+              "reviewedAt": "2026-12-13T06:52:25.210Z"
+            }
+          ],
+          "totals": {
+            "kcal": 120,
+            "proteinG": 1.5,
+            "carbsG": 9,
+            "fatG": 9,
+            "saturatedFatG": 5,
+            "ironMg": 2.4,
+            "magnesiumMg": 46,
+            "caffeineMg": 20
+          }
+        }
+      ],
+      "totals": {
+        "kcal": 1785,
+        "proteinG": 87,
+        "carbsG": 186.5,
+        "fatG": 67.7,
+        "fiberG": 16.1,
+        "sugarG": 26,
+        "saturatedFatG": 15,
+        "sodiumMg": 2124,
+        "potassiumMg": 475,
+        "calciumMg": 760,
+        "ironMg": 4.9,
+        "magnesiumMg": 127,
+        "zincMg": 1,
+        "vitaminAUg": 20,
+        "vitaminCMg": 48,
+        "vitaminDUg": 1.5,
+        "vitaminEMg": 7.7,
+        "vitaminKUg": 15,
+        "vitaminB12Ug": 3.5,
+        "caffeineMg": 115,
+        "alcoholG": 14
+      },
+      "entryCount": 9,
+      "unreviewedCount": 0,
+      "microsCoveragePct": 42,
+      "macroSplit": {
+        "proteinPct": 19,
+        "carbsPct": 41,
+        "fatPct": 34,
+        "alcoholPct": 5
+      },
+      "targets": {
+        "exerciseAdjust": "full",
+        "glassMl": 250,
+        "micros": {
+          "proteinG": {
+            "custom": false,
+            "target": 50
+          },
+          "carbsG": {
+            "custom": false,
+            "target": 275
+          },
+          "fatG": {
+            "custom": false,
+            "target": 78
+          },
+          "fiberG": {
+            "custom": false,
+            "target": 28
+          },
+          "saturatedFatG": {
+            "custom": false,
+            "max": 20
+          },
+          "cholesterolMg": {
+            "custom": false,
+            "max": 300
+          },
+          "sodiumMg": {
+            "custom": false,
+            "max": 2300
+          },
+          "potassiumMg": {
+            "custom": false,
+            "target": 4700
+          },
+          "calciumMg": {
+            "custom": false,
+            "target": 1300,
+            "max": 2500
+          },
+          "ironMg": {
+            "custom": false,
+            "target": 18,
+            "max": 45
+          },
+          "magnesiumMg": {
+            "custom": false,
+            "target": 420
+          },
+          "zincMg": {
+            "custom": false,
+            "target": 11,
+            "max": 40
+          },
+          "vitaminAUg": {
+            "custom": false,
+            "target": 900,
+            "max": 3000
+          },
+          "vitaminCMg": {
+            "custom": false,
+            "target": 90,
+            "max": 2000
+          },
+          "vitaminDUg": {
+            "custom": false,
+            "target": 20,
+            "max": 100
+          },
+          "vitaminEMg": {
+            "custom": false,
+            "target": 15,
+            "max": 1000
+          },
+          "vitaminKUg": {
+            "custom": false,
+            "target": 120
+          },
+          "vitaminB6Mg": {
+            "custom": false,
+            "target": 1.7,
+            "max": 100
+          },
+          "vitaminB12Ug": {
+            "custom": false,
+            "target": 2.4
+          },
+          "folateUg": {
+            "custom": false,
+            "target": 400
+          },
+          "caffeineMg": {
+            "custom": false,
+            "max": 400
+          }
+        },
+        "warnings": [],
+        "kcal": 1780,
+        "maintenance": {
+          "method": "mifflin_st_jeor",
+          "tdeeKcal": 2282,
+          "bmrKcal": 1660,
+          "weightKg": 72.5,
+          "heightCm": 180,
+          "ageYears": 39,
+          "activityFactor": 1.375
+        },
+        "deficitKcal": 502,
+        "expectedRatePerWeekKg": -0.46,
+        "proteinG": 145,
+        "fatG": 65,
+        "fiberG": 30,
+        "waterMl": 2500
+      },
+      "exercise": {
+        "kcal": 0,
+        "countedKcal": 0,
+        "activities": []
+      },
+      "remaining": {
+        "kcal": -5,
+        "proteinG": 58,
+        "fatG": -2.7,
+        "fiberG": 13.9,
+        "waterMl": 500
+      },
+      "netKcal": 1785,
+      "water": {
+        "totalMl": 2000,
+        "glassMl": 250,
+        "logs": [
+          {
+            "id": "wat_0uh4cnyceg",
+            "date": "2026-11-20",
+            "ml": 2000,
+            "createdAt": "2026-12-13T06:52:25.230Z"
+          }
+        ],
+        "targetMl": 2500
+      },
+      "complete": null,
+      "budgetKcal": 1780
+    },
+    {
+      "date": "2026-11-21",
+      "meals": [
+        {
+          "meal": "breakfast",
+          "entries": [
+            {
+              "id": "fe_9k0b6oxnrg",
+              "date": "2026-11-21",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Greek yogurt, 2%",
+              "quantity": 0.8,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 146,
+                "proteinG": 20,
+                "carbsG": 8,
+                "fatG": 4,
+                "sugarG": 7,
+                "sodiumMg": 70,
+                "potassiumMg": 280,
+                "calciumMg": 230,
+                "zincMg": 1,
+                "vitaminAUg": 20,
+                "vitaminB12Ug": 1.3
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.252Z",
+              "updatedAt": "2026-12-13T06:52:25.252Z",
+              "reviewedAt": "2026-12-13T06:52:25.252Z"
+            },
+            {
+              "id": "fe_qzyshjo1z9",
+              "date": "2026-11-21",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Oats",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 152,
+                "proteinG": 5.3,
+                "carbsG": 27,
+                "fatG": 2.6,
+                "fiberG": 4,
+                "potassiumMg": 145,
+                "ironMg": 1.7,
+                "magnesiumMg": 55,
+                "zincMg": 1.5
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.252Z",
+              "updatedAt": "2026-12-13T06:52:25.252Z",
+              "reviewedAt": "2026-12-13T06:52:25.252Z"
+            },
+            {
+              "id": "fe_nzdzmammln",
+              "date": "2026-11-21",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Banana",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 105,
+                "proteinG": 1.3,
+                "carbsG": 27,
+                "fatG": 0.4,
+                "fiberG": 3.1,
+                "sugarG": 14,
+                "potassiumMg": 422,
+                "magnesiumMg": 32,
+                "vitaminCMg": 10,
+                "vitaminB6Mg": 0.4
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.252Z",
+              "updatedAt": "2026-12-13T06:52:25.252Z",
+              "reviewedAt": "2026-12-13T06:52:25.252Z"
+            },
+            {
+              "id": "fe_skaipqwwtc",
+              "date": "2026-11-21",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Coffee with milk",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 40,
+                "proteinG": 2,
+                "carbsG": 3,
+                "fatG": 2,
+                "calciumMg": 70,
+                "caffeineMg": 95
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.252Z",
+              "updatedAt": "2026-12-13T06:52:25.252Z",
+              "reviewedAt": "2026-12-13T06:52:25.252Z"
+            }
+          ],
+          "totals": {
+            "kcal": 443,
+            "proteinG": 28.6,
+            "carbsG": 65,
+            "fatG": 9,
+            "fiberG": 7.1,
+            "sugarG": 21,
+            "sodiumMg": 70,
+            "potassiumMg": 847,
+            "calciumMg": 300,
+            "ironMg": 1.7,
+            "magnesiumMg": 87,
+            "zincMg": 2.5,
+            "vitaminAUg": 20,
+            "vitaminCMg": 10,
+            "vitaminB6Mg": 0.4,
+            "vitaminB12Ug": 1.3,
+            "caffeineMg": 95
+          }
+        },
+        {
+          "meal": "lunch",
+          "entries": [
+            {
+              "id": "fe_tc2ihxgdct",
+              "date": "2026-11-21",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Lentil soup",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 320,
+                "proteinG": 18,
+                "carbsG": 48,
+                "fatG": 6,
+                "fiberG": 15,
+                "sodiumMg": 920,
+                "potassiumMg": 730,
+                "ironMg": 6.5,
+                "magnesiumMg": 70,
+                "zincMg": 2.5,
+                "folateUg": 360
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.252Z",
+              "updatedAt": "2026-12-13T06:52:25.252Z",
+              "reviewedAt": "2026-12-13T06:52:25.252Z"
+            },
+            {
+              "id": "fe_wm913qu2b2",
+              "date": "2026-11-21",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Sourdough toast",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 185,
+                "proteinG": 7.5,
+                "carbsG": 36,
+                "fatG": 1.2,
+                "fiberG": 1.5,
+                "sodiumMg": 410,
+                "ironMg": 2.2,
+                "folateUg": 90
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.252Z",
+              "updatedAt": "2026-12-13T06:52:25.252Z",
+              "reviewedAt": "2026-12-13T06:52:25.252Z"
+            }
+          ],
+          "totals": {
+            "kcal": 505,
+            "proteinG": 25.5,
+            "carbsG": 84,
+            "fatG": 7.2,
+            "fiberG": 16.5,
+            "sodiumMg": 1330,
+            "potassiumMg": 730,
+            "ironMg": 8.7,
+            "magnesiumMg": 70,
+            "zincMg": 2.5,
+            "folateUg": 450
+          }
+        },
+        {
+          "meal": "dinner",
+          "entries": [
+            {
+              "id": "fe_79a902pn4n",
+              "date": "2026-11-21",
+              "meal": "dinner",
+              "kind": "quick",
+              "name": "Pizza, 2 slices",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 570,
+                "proteinG": 24,
+                "carbsG": 66,
+                "fatG": 22,
+                "saturatedFatG": 10,
+                "sodiumMg": 1280,
+                "calciumMg": 380
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.252Z",
+              "updatedAt": "2026-12-13T06:52:25.252Z",
+              "reviewedAt": "2026-12-13T06:52:25.252Z"
+            },
+            {
+              "id": "fe_zd0qm3uujp",
+              "date": "2026-11-21",
+              "meal": "dinner",
+              "kind": "quick",
+              "name": "Beer",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 150,
+                "proteinG": 1.6,
+                "carbsG": 13,
+                "fatG": 0,
+                "sodiumMg": 14,
+                "alcoholG": 14
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.252Z",
+              "updatedAt": "2026-12-13T06:52:25.252Z",
+              "reviewedAt": "2026-12-13T06:52:25.252Z"
+            }
+          ],
+          "totals": {
+            "kcal": 720,
+            "proteinG": 25.6,
+            "carbsG": 79,
+            "fatG": 22,
+            "saturatedFatG": 10,
+            "sodiumMg": 1294,
+            "calciumMg": 380,
+            "alcoholG": 14
+          }
+        },
+        {
+          "meal": "snacks",
+          "entries": [],
+          "totals": {}
+        }
+      ],
+      "totals": {
+        "kcal": 1668,
+        "proteinG": 79.7,
+        "carbsG": 228,
+        "fatG": 38.2,
+        "fiberG": 23.6,
+        "sugarG": 21,
+        "saturatedFatG": 10,
+        "sodiumMg": 2694,
+        "potassiumMg": 1577,
+        "calciumMg": 680,
+        "ironMg": 10.4,
+        "magnesiumMg": 157,
+        "zincMg": 5,
+        "vitaminAUg": 20,
+        "vitaminCMg": 10,
+        "vitaminB6Mg": 0.4,
+        "vitaminB12Ug": 1.3,
+        "folateUg": 450,
+        "caffeineMg": 95,
+        "alcoholG": 14
+      },
+      "entryCount": 8,
+      "unreviewedCount": 0,
+      "microsCoveragePct": 54,
+      "macroSplit": {
+        "proteinPct": 19,
+        "carbsPct": 55,
+        "fatPct": 21,
+        "alcoholPct": 6
+      },
+      "targets": {
+        "exerciseAdjust": "full",
+        "glassMl": 250,
+        "micros": {
+          "proteinG": {
+            "custom": false,
+            "target": 50
+          },
+          "carbsG": {
+            "custom": false,
+            "target": 275
+          },
+          "fatG": {
+            "custom": false,
+            "target": 78
+          },
+          "fiberG": {
+            "custom": false,
+            "target": 28
+          },
+          "saturatedFatG": {
+            "custom": false,
+            "max": 20
+          },
+          "cholesterolMg": {
+            "custom": false,
+            "max": 300
+          },
+          "sodiumMg": {
+            "custom": false,
+            "max": 2300
+          },
+          "potassiumMg": {
+            "custom": false,
+            "target": 4700
+          },
+          "calciumMg": {
+            "custom": false,
+            "target": 1300,
+            "max": 2500
+          },
+          "ironMg": {
+            "custom": false,
+            "target": 18,
+            "max": 45
+          },
+          "magnesiumMg": {
+            "custom": false,
+            "target": 420
+          },
+          "zincMg": {
+            "custom": false,
+            "target": 11,
+            "max": 40
+          },
+          "vitaminAUg": {
+            "custom": false,
+            "target": 900,
+            "max": 3000
+          },
+          "vitaminCMg": {
+            "custom": false,
+            "target": 90,
+            "max": 2000
+          },
+          "vitaminDUg": {
+            "custom": false,
+            "target": 20,
+            "max": 100
+          },
+          "vitaminEMg": {
+            "custom": false,
+            "target": 15,
+            "max": 1000
+          },
+          "vitaminKUg": {
+            "custom": false,
+            "target": 120
+          },
+          "vitaminB6Mg": {
+            "custom": false,
+            "target": 1.7,
+            "max": 100
+          },
+          "vitaminB12Ug": {
+            "custom": false,
+            "target": 2.4
+          },
+          "folateUg": {
+            "custom": false,
+            "target": 400
+          },
+          "caffeineMg": {
+            "custom": false,
+            "max": 400
+          }
+        },
+        "warnings": [],
+        "kcal": 1780,
+        "maintenance": {
+          "method": "mifflin_st_jeor",
+          "tdeeKcal": 2282,
+          "bmrKcal": 1660,
+          "weightKg": 72.5,
+          "heightCm": 180,
+          "ageYears": 39,
+          "activityFactor": 1.375
+        },
+        "deficitKcal": 502,
+        "expectedRatePerWeekKg": -0.46,
+        "proteinG": 145,
+        "fatG": 65,
+        "fiberG": 30,
+        "waterMl": 2500
+      },
+      "exercise": {
+        "kcal": 1253,
+        "countedKcal": 1253,
+        "activities": [
+          {
+            "id": "act_jlry8wrxdj",
+            "title": "Long ride 1h55 — Gavarres loop",
+            "sport": "bike",
+            "kcal": 1253
+          }
+        ]
+      },
+      "remaining": {
+        "kcal": 1365,
+        "proteinG": 65.3,
+        "fatG": 26.8,
+        "fiberG": 6.4,
+        "waterMl": -250
+      },
+      "netKcal": 415,
+      "water": {
+        "totalMl": 2750,
+        "glassMl": 250,
+        "logs": [
+          {
+            "id": "wat_avcyu3nc2c",
+            "date": "2026-11-21",
+            "ml": 2750,
+            "createdAt": "2026-12-13T06:52:25.271Z"
+          }
+        ],
+        "targetMl": 2500
+      },
+      "complete": null,
+      "budgetKcal": 3033
+    },
+    {
+      "date": "2026-11-22",
+      "meals": [
+        {
+          "meal": "breakfast",
+          "entries": [
+            {
+              "id": "fe_ej4x7ujfk2",
+              "date": "2026-11-22",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Greek yogurt, 2%",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 146,
+                "proteinG": 20,
+                "carbsG": 8,
+                "fatG": 4,
+                "sugarG": 7,
+                "sodiumMg": 70,
+                "potassiumMg": 280,
+                "calciumMg": 230,
+                "zincMg": 1,
+                "vitaminAUg": 20,
+                "vitaminB12Ug": 1.3
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.293Z",
+              "updatedAt": "2026-12-13T06:52:25.293Z",
+              "reviewedAt": "2026-12-13T06:52:25.293Z"
+            },
+            {
+              "id": "fe_3ft6dx0pbu",
+              "date": "2026-11-22",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Berries",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 60,
+                "proteinG": 1,
+                "carbsG": 14,
+                "fatG": 0.4,
+                "fiberG": 4,
+                "vitaminCMg": 40,
+                "vitaminKUg": 15
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.293Z",
+              "updatedAt": "2026-12-13T06:52:25.293Z",
+              "reviewedAt": "2026-12-13T06:52:25.293Z"
+            },
+            {
+              "id": "fe_xr460tb0mo",
+              "date": "2026-11-22",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Almonds, 30 g",
+              "quantity": 0.8,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 174,
+                "proteinG": 6.4,
+                "carbsG": 6.5,
+                "fatG": 15,
+                "fiberG": 3.7,
+                "calciumMg": 80,
+                "magnesiumMg": 81,
+                "vitaminEMg": 7.7
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.293Z",
+              "updatedAt": "2026-12-13T06:52:25.293Z",
+              "reviewedAt": "2026-12-13T06:52:25.293Z"
+            },
+            {
+              "id": "fe_gqjspvdaib",
+              "date": "2026-11-22",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Coffee with milk",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 40,
+                "proteinG": 2,
+                "carbsG": 3,
+                "fatG": 2,
+                "calciumMg": 70,
+                "caffeineMg": 95
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.293Z",
+              "updatedAt": "2026-12-13T06:52:25.293Z",
+              "reviewedAt": "2026-12-13T06:52:25.293Z"
+            }
+          ],
+          "totals": {
+            "kcal": 420,
+            "proteinG": 29.4,
+            "carbsG": 31.5,
+            "fatG": 21.4,
+            "fiberG": 7.7,
+            "sugarG": 7,
+            "sodiumMg": 70,
+            "potassiumMg": 280,
+            "calciumMg": 380,
+            "magnesiumMg": 81,
+            "zincMg": 1,
+            "vitaminAUg": 20,
+            "vitaminCMg": 40,
+            "vitaminEMg": 7.7,
+            "vitaminKUg": 15,
+            "vitaminB12Ug": 1.3,
+            "caffeineMg": 95
+          }
+        },
+        {
+          "meal": "lunch",
+          "entries": [
+            {
+              "id": "fe_mqx93cttcs",
+              "date": "2026-11-22",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Tuna sandwich",
+              "quantity": 1.2,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 430,
+                "proteinG": 30,
+                "carbsG": 42,
+                "fatG": 15,
+                "fiberG": 4,
+                "sodiumMg": 760,
+                "ironMg": 2.5,
+                "vitaminDUg": 1.5,
+                "vitaminB12Ug": 2.2
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.293Z",
+              "updatedAt": "2026-12-13T06:52:25.293Z",
+              "reviewedAt": "2026-12-13T06:52:25.293Z"
+            },
+            {
+              "id": "fe_fqf6e1r5n0",
+              "date": "2026-11-22",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Apple",
+              "quantity": 1.5,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 95,
+                "proteinG": 0.5,
+                "carbsG": 25,
+                "fatG": 0.3,
+                "fiberG": 4.4,
+                "sugarG": 19,
+                "potassiumMg": 195,
+                "vitaminCMg": 8
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.293Z",
+              "updatedAt": "2026-12-13T06:52:25.293Z",
+              "reviewedAt": "2026-12-13T06:52:25.293Z"
+            }
+          ],
+          "totals": {
+            "kcal": 525,
+            "proteinG": 30.5,
+            "carbsG": 67,
+            "fatG": 15.3,
+            "fiberG": 8.4,
+            "sugarG": 19,
+            "sodiumMg": 760,
+            "potassiumMg": 195,
+            "ironMg": 2.5,
+            "vitaminCMg": 8,
+            "vitaminDUg": 1.5,
+            "vitaminB12Ug": 2.2
+          }
+        },
+        {
+          "meal": "dinner",
+          "entries": [
+            {
+              "id": "fe_32hx2h3hqb",
+              "date": "2026-11-22",
+              "meal": "dinner",
+              "kind": "quick",
+              "name": "Pasta bolognese",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 620,
+                "proteinG": 32,
+                "carbsG": 78,
+                "fatG": 19,
+                "fiberG": 6,
+                "saturatedFatG": 7,
+                "sodiumMg": 880,
+                "potassiumMg": 780,
+                "ironMg": 4.5,
+                "zincMg": 5
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.293Z",
+              "updatedAt": "2026-12-13T06:52:25.293Z",
+              "reviewedAt": "2026-12-13T06:52:25.293Z"
+            },
+            {
+              "id": "fe_cmkho9f61n",
+              "date": "2026-11-22",
+              "meal": "dinner",
+              "kind": "quick",
+              "name": "Mixed salad with olive oil",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 160,
+                "proteinG": 2,
+                "carbsG": 7,
+                "fatG": 14,
+                "fiberG": 3,
+                "sodiumMg": 60,
+                "potassiumMg": 300,
+                "vitaminAUg": 280,
+                "vitaminCMg": 25,
+                "vitaminEMg": 2.5,
+                "vitaminKUg": 110,
+                "folateUg": 80
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.293Z",
+              "updatedAt": "2026-12-13T06:52:25.293Z",
+              "reviewedAt": "2026-12-13T06:52:25.293Z"
+            }
+          ],
+          "totals": {
+            "kcal": 780,
+            "proteinG": 34,
+            "carbsG": 85,
+            "fatG": 33,
+            "fiberG": 9,
+            "saturatedFatG": 7,
+            "sodiumMg": 940,
+            "potassiumMg": 1080,
+            "ironMg": 4.5,
+            "zincMg": 5,
+            "vitaminAUg": 280,
+            "vitaminCMg": 25,
+            "vitaminEMg": 2.5,
+            "vitaminKUg": 110,
+            "folateUg": 80
+          }
+        },
+        {
+          "meal": "snacks",
+          "entries": [],
+          "totals": {}
+        }
+      ],
+      "totals": {
+        "kcal": 1725,
+        "proteinG": 93.9,
+        "carbsG": 183.5,
+        "fatG": 69.7,
+        "fiberG": 25.1,
+        "sugarG": 26,
+        "saturatedFatG": 7,
+        "sodiumMg": 1770,
+        "potassiumMg": 1555,
+        "calciumMg": 380,
+        "ironMg": 7,
+        "magnesiumMg": 81,
+        "zincMg": 6,
+        "vitaminAUg": 300,
+        "vitaminCMg": 73,
+        "vitaminDUg": 1.5,
+        "vitaminEMg": 10.2,
+        "vitaminKUg": 125,
+        "vitaminB12Ug": 3.5,
+        "folateUg": 80,
+        "caffeineMg": 95
+      },
+      "entryCount": 8,
+      "unreviewedCount": 0,
+      "microsCoveragePct": 89,
+      "macroSplit": {
+        "proteinPct": 22,
+        "carbsPct": 42,
+        "fatPct": 36,
+        "alcoholPct": 0
+      },
+      "targets": {
+        "exerciseAdjust": "full",
+        "glassMl": 250,
+        "micros": {
+          "proteinG": {
+            "custom": false,
+            "target": 50
+          },
+          "carbsG": {
+            "custom": false,
+            "target": 275
+          },
+          "fatG": {
+            "custom": false,
+            "target": 78
+          },
+          "fiberG": {
+            "custom": false,
+            "target": 28
+          },
+          "saturatedFatG": {
+            "custom": false,
+            "max": 20
+          },
+          "cholesterolMg": {
+            "custom": false,
+            "max": 300
+          },
+          "sodiumMg": {
+            "custom": false,
+            "max": 2300
+          },
+          "potassiumMg": {
+            "custom": false,
+            "target": 4700
+          },
+          "calciumMg": {
+            "custom": false,
+            "target": 1300,
+            "max": 2500
+          },
+          "ironMg": {
+            "custom": false,
+            "target": 18,
+            "max": 45
+          },
+          "magnesiumMg": {
+            "custom": false,
+            "target": 420
+          },
+          "zincMg": {
+            "custom": false,
+            "target": 11,
+            "max": 40
+          },
+          "vitaminAUg": {
+            "custom": false,
+            "target": 900,
+            "max": 3000
+          },
+          "vitaminCMg": {
+            "custom": false,
+            "target": 90,
+            "max": 2000
+          },
+          "vitaminDUg": {
+            "custom": false,
+            "target": 20,
+            "max": 100
+          },
+          "vitaminEMg": {
+            "custom": false,
+            "target": 15,
+            "max": 1000
+          },
+          "vitaminKUg": {
+            "custom": false,
+            "target": 120
+          },
+          "vitaminB6Mg": {
+            "custom": false,
+            "target": 1.7,
+            "max": 100
+          },
+          "vitaminB12Ug": {
+            "custom": false,
+            "target": 2.4
+          },
+          "folateUg": {
+            "custom": false,
+            "target": 400
+          },
+          "caffeineMg": {
+            "custom": false,
+            "max": 400
+          }
+        },
+        "warnings": [],
+        "kcal": 1780,
+        "maintenance": {
+          "method": "mifflin_st_jeor",
+          "tdeeKcal": 2282,
+          "bmrKcal": 1660,
+          "weightKg": 72.5,
+          "heightCm": 180,
+          "ageYears": 39,
+          "activityFactor": 1.375
+        },
+        "deficitKcal": 502,
+        "expectedRatePerWeekKg": -0.46,
+        "proteinG": 145,
+        "fatG": 65,
+        "fiberG": 30,
+        "waterMl": 2500
+      },
+      "exercise": {
+        "kcal": 1174,
+        "countedKcal": 1174,
+        "activities": [
+          {
+            "id": "act_kcndpy7y6p",
+            "title": "Long run 80′ progression",
+            "sport": "run",
+            "kcal": 1174
+          }
+        ]
+      },
+      "remaining": {
+        "kcal": 1229,
+        "proteinG": 51.1,
+        "fatG": -4.7,
+        "fiberG": 4.9,
+        "waterMl": 0
+      },
+      "netKcal": 551,
+      "water": {
+        "totalMl": 2500,
+        "glassMl": 250,
+        "logs": [
+          {
+            "id": "wat_nti3v3t00u",
+            "date": "2026-11-22",
+            "ml": 2500,
+            "createdAt": "2026-12-13T06:52:25.320Z"
+          }
+        ],
+        "targetMl": 2500
+      },
+      "complete": null,
+      "budgetKcal": 2954
+    },
+    {
+      "date": "2026-11-23",
+      "meals": [
+        {
+          "meal": "breakfast",
+          "entries": [
+            {
+              "id": "fe_51uy184p0q",
+              "date": "2026-11-23",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Eggs, 2 large",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 143,
+                "proteinG": 12.6,
+                "carbsG": 0.7,
+                "fatG": 9.5,
+                "saturatedFatG": 3.1,
+                "cholesterolMg": 372,
+                "sodiumMg": 142,
+                "ironMg": 1.8,
+                "zincMg": 1.3,
+                "vitaminAUg": 160,
+                "vitaminDUg": 2,
+                "vitaminB12Ug": 0.9,
+                "folateUg": 47
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.336Z",
+              "updatedAt": "2026-12-13T06:52:25.336Z",
+              "reviewedAt": "2026-12-13T06:52:25.336Z"
+            },
+            {
+              "id": "fe_b0kmwjipgt",
+              "date": "2026-11-23",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Sourdough toast",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 185,
+                "proteinG": 7.5,
+                "carbsG": 36,
+                "fatG": 1.2,
+                "fiberG": 1.5,
+                "sodiumMg": 410,
+                "ironMg": 2.2,
+                "folateUg": 90
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.336Z",
+              "updatedAt": "2026-12-13T06:52:25.336Z",
+              "reviewedAt": "2026-12-13T06:52:25.336Z"
+            },
+            {
+              "id": "fe_uw36jsq2uo",
+              "date": "2026-11-23",
+              "meal": "breakfast",
+              "kind": "quick",
+              "name": "Coffee with milk",
+              "quantity": 1,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 40,
+                "proteinG": 2,
+                "carbsG": 3,
+                "fatG": 2,
+                "calciumMg": 70,
+                "caffeineMg": 95
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.336Z",
+              "updatedAt": "2026-12-13T06:52:25.336Z",
+              "reviewedAt": "2026-12-13T06:52:25.336Z"
+            }
+          ],
+          "totals": {
+            "kcal": 368,
+            "proteinG": 22.1,
+            "carbsG": 39.7,
+            "fatG": 12.7,
+            "fiberG": 1.5,
+            "saturatedFatG": 3.1,
+            "cholesterolMg": 372,
+            "sodiumMg": 552,
+            "calciumMg": 70,
+            "ironMg": 4,
+            "zincMg": 1.3,
+            "vitaminAUg": 160,
+            "vitaminDUg": 2,
+            "vitaminB12Ug": 0.9,
+            "folateUg": 137,
+            "caffeineMg": 95
+          }
+        },
+        {
+          "meal": "lunch",
+          "entries": [
+            {
+              "id": "fe_svt4t41des",
+              "date": "2026-11-23",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Lentil soup",
+              "quantity": 1.2,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 320,
+                "proteinG": 18,
+                "carbsG": 48,
+                "fatG": 6,
+                "fiberG": 15,
+                "sodiumMg": 920,
+                "potassiumMg": 730,
+                "ironMg": 6.5,
+                "magnesiumMg": 70,
+                "zincMg": 2.5,
+                "folateUg": 360
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.336Z",
+              "updatedAt": "2026-12-13T06:52:25.336Z",
+              "reviewedAt": "2026-12-13T06:52:25.336Z"
+            },
+            {
+              "id": "fe_5rat317uol",
+              "date": "2026-11-23",
+              "meal": "lunch",
+              "kind": "quick",
+              "name": "Sourdough toast",
+              "quantity": 1.2,
+              "unit": "serving",
+              "nutrients": {
+                "kcal": 185,
+                "proteinG": 7.5,
+                "carbsG": 36,
+                "fatG": 1.2,
+                "fiberG": 1.5,
+                "sodiumMg": 410,
+                "ironMg": 2.2,
+                "folateUg": 90
+              },
+              "source": "quick_add",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:52:25.336Z",
+              "updatedAt": "2026-12-13T06:52:25.336Z",
+              "reviewedAt": "2026-12-13T06:52:25.336Z"
+            }
+          ],
+          "totals": {
+            "kcal": 505,
+            "proteinG": 25.5,
+            "carbsG": 84,
+            "fatG": 7.2,
+            "fiberG": 16.5,
+            "sodiumMg": 1330,
+            "potassiumMg": 730,
+            "ironMg": 8.7,
+            "magnesiumMg": 70,
+            "zincMg": 2.5,
+            "folateUg": 450
+          }
+        },
+        {
+          "meal": "dinner",
+          "entries": [],
+          "totals": {}
+        },
+        {
+          "meal": "snacks",
+          "entries": [],
+          "totals": {}
+        }
+      ],
+      "totals": {
+        "kcal": 873,
+        "proteinG": 47.6,
+        "carbsG": 123.7,
+        "fatG": 19.9,
+        "fiberG": 18,
+        "saturatedFatG": 3.1,
+        "cholesterolMg": 372,
+        "sodiumMg": 1882,
+        "potassiumMg": 730,
+        "calciumMg": 70,
+        "ironMg": 12.7,
+        "magnesiumMg": 70,
+        "zincMg": 3.8,
+        "vitaminAUg": 160,
+        "vitaminDUg": 2,
+        "vitaminB12Ug": 0.9,
+        "folateUg": 587,
+        "caffeineMg": 95
+      },
+      "entryCount": 5,
+      "unreviewedCount": 0,
+      "microsCoveragePct": 95,
+      "macroSplit": {
+        "proteinPct": 22,
+        "carbsPct": 57,
+        "fatPct": 21,
+        "alcoholPct": 0
+      },
+      "targets": {
+        "exerciseAdjust": "full",
+        "glassMl": 250,
+        "micros": {
+          "proteinG": {
+            "custom": false,
+            "target": 50
+          },
+          "carbsG": {
+            "custom": false,
+            "target": 275
+          },
+          "fatG": {
+            "custom": false,
+            "target": 78
+          },
+          "fiberG": {
+            "custom": false,
+            "target": 28
+          },
+          "saturatedFatG": {
+            "custom": false,
+            "max": 20
+          },
+          "cholesterolMg": {
+            "custom": false,
+            "max": 300
+          },
+          "sodiumMg": {
+            "custom": false,
+            "max": 2300
+          },
+          "potassiumMg": {
+            "custom": false,
+            "target": 4700
+          },
+          "calciumMg": {
+            "custom": false,
+            "target": 1300,
+            "max": 2500
+          },
+          "ironMg": {
+            "custom": false,
+            "target": 18,
+            "max": 45
+          },
+          "magnesiumMg": {
+            "custom": false,
+            "target": 420
+          },
+          "zincMg": {
+            "custom": false,
+            "target": 11,
+            "max": 40
+          },
+          "vitaminAUg": {
+            "custom": false,
+            "target": 900,
+            "max": 3000
+          },
+          "vitaminCMg": {
+            "custom": false,
+            "target": 90,
+            "max": 2000
+          },
+          "vitaminDUg": {
+            "custom": false,
+            "target": 20,
+            "max": 100
+          },
+          "vitaminEMg": {
+            "custom": false,
+            "target": 15,
+            "max": 1000
+          },
+          "vitaminKUg": {
+            "custom": false,
+            "target": 120
+          },
+          "vitaminB6Mg": {
+            "custom": false,
+            "target": 1.7,
+            "max": 100
+          },
+          "vitaminB12Ug": {
+            "custom": false,
+            "target": 2.4
+          },
+          "folateUg": {
+            "custom": false,
+            "target": 400
+          },
+          "caffeineMg": {
+            "custom": false,
+            "max": 400
+          }
+        },
+        "warnings": [],
+        "kcal": 1780,
+        "maintenance": {
+          "method": "mifflin_st_jeor",
+          "tdeeKcal": 2282,
+          "bmrKcal": 1659,
+          "weightKg": 72.4,
+          "heightCm": 180,
+          "ageYears": 39,
+          "activityFactor": 1.375
+        },
+        "deficitKcal": 502,
+        "expectedRatePerWeekKg": -0.46,
+        "proteinG": 145,
+        "fatG": 65,
+        "fiberG": 30,
+        "waterMl": 2500
+      },
+      "exercise": {
+        "kcal": 0,
+        "countedKcal": 0,
+        "activities": []
+      },
+      "remaining": {
+        "kcal": 907,
+        "proteinG": 97.4,
+        "fatG": 45.1,
+        "fiberG": 12,
+        "waterMl": 1500
+      },
+      "netKcal": 873,
+      "water": {
+        "totalMl": 1000,
+        "glassMl": 250,
+        "logs": [
+          {
+            "id": "wat_pwbpsqpzzv",
+            "date": "2026-11-23",
+            "ml": 1000,
+            "createdAt": "2026-12-13T06:52:25.350Z"
+          }
+        ],
+        "targetMl": 2500
+      },
+      "complete": null,
+      "budgetKcal": 1780
+    }
+  ]
+}

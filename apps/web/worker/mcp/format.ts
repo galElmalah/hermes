@@ -234,7 +234,19 @@ export function thresholdSnapshot(t: ActivityDetail['thresholdsUsed']) {
   });
 }
 
-export const eventOut = (e: Event) => clean({ ...e });
+/** An event with readable extras: status (absent = planned), goal/result clock times and the goal pace. */
+export function eventOut(e: Event) {
+  const speed = e.distanceM && e.goalTimeSec ? e.distanceM / e.goalTimeSec : undefined;
+  const sport = e.sport ?? 'run';
+  return clean({
+    ...e,
+    status: e.status ?? 'planned',
+    goalTime: e.goalTimeSec ? clock(e.goalTimeSec) : undefined,
+    goalPace: speed ? paceOf(speed, sport) : undefined,
+    goalSpeedKph: speed && !paceOf(speed, sport) ? round(speed * 3.6, 1) : undefined,
+    resultTime: e.resultTimeSec ? clock(e.resultTimeSec) : undefined,
+  });
+}
 
 export function fitnessDay(f: FitnessDay) {
   return clean({

@@ -3,7 +3,7 @@
  * Today page and the day / agenda / season / event pages. (Feature folders never import each other,
  * so `features/calendar/day/kit.tsx` is a verbatim copy of this file — edit here, then copy.)
  */
-import type { Activity, DayMarker, Event, LocalDate, Phase, PlannedWorkout, Sport, ThresholdSnapshot, WellnessDay } from '@cadence/core/domain';
+import type { Activity, DayMarker, Event, EventDetail, LocalDate, Phase, PlannedWorkout, Sport, ThresholdSnapshot, WellnessDay } from '@cadence/core/domain';
 import { estimateWorkout } from '@cadence/core/workout';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -67,6 +67,9 @@ export const useWeeklyTrend = (weeks: number, end: LocalDate | undefined) =>
   useQuery({ queryKey: qk.trends.of('weekly', { weeks, end }), queryFn: () => fetchWeekly(weeks, end!), enabled: !!end, staleTime: 60_000 });
 
 export const useEvents = () => useQuery({ queryKey: qk.furniture.events, queryFn: () => call(api.events.$get({ query: {} })) as Promise<Event[]>, staleTime: 60_000 });
+/** The event page's data: countdown, period, goal pace, fitness, result (invalidated with the events list). */
+export const useEventDetail = (id: string) =>
+  useQuery({ queryKey: [...qk.furniture.events, id, 'detail'], queryFn: () => call(api.events[':id'].detail.$get({ param: { id } })) as Promise<EventDetail>, staleTime: 30_000 });
 export const usePhases = () => useQuery({ queryKey: qk.furniture.phases, queryFn: () => call(api.phases.$get({ query: {} })) as Promise<Phase[]>, staleTime: 60_000 });
 
 const refreshFurniture = (qc: ReturnType<typeof useQueryClient>) =>
@@ -80,9 +83,11 @@ const refreshFurniture = (qc: ReturnType<typeof useQueryClient>) =>
 // ───────────────────────── furniture mutations ─────────────────────────
 
 export function useSaveDayNote() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ date, body }: { date: LocalDate; body: string }) => call(api['day-notes'][':date'].$put({ param: { date }, json: { body } })),
-    onSettled: () => invalidateTraining(),
+    // the Journal composer reads the note by its own key: refresh it too, or it would save stale text over this one
+    onSettled: (_d, _e, { date }) => Promise.all([invalidateTraining(qc), qc.invalidateQueries({ queryKey: qk.furniture.dayNote(date) })]),
   });
 }
 
@@ -159,7 +164,11 @@ export function useEventMutations() {
 export type PhaseInput = Omit<Phase, 'id'>;
 export function usePhaseMutations() {
   const qc = useQueryClient();
-  const create = useMutation({ mutationFn: (p: PhaseInput) => call(api.phases.$post({ json: p })) as Promise<Phase>, onSettled: () => refreshFurniture(qc) });
+  const create = useMutation({
+    mutationFn: (p: PhaseInput) => call(api.phases.$post({ json: p })) as Promise<Phase>,
+    onError: (e) => toast.error("Couldn't add the phase", { description: e instanceof Error ? e.message : undefined }),
+    onSettled: () => refreshFurniture(qc),
+  });
   const patch = useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: Record<string, unknown> }) => call(api.phases[':id'].$patch({ param: { id }, json: patch as never })) as Promise<Phase>,
     onMutate: async ({ id, patch }) => {
@@ -179,6 +188,10 @@ export function usePhaseMutations() {
       const prev = qc.getQueryData<Phase[]>(qk.furniture.phases);
       if (prev) qc.setQueryData<Phase[]>(qk.furniture.phases, prev.filter((p) => p.id !== id));
       return { prev };
+    },
+    onError: (e, _v, ctx) => {
+      if (ctx?.prev) qc.setQueryData(qk.furniture.phases, ctx.prev);
+      toast.error("Couldn't remove the phase", { description: e instanceof Error ? e.message : undefined });
     },
     onSettled: () => refreshFurniture(qc),
   });

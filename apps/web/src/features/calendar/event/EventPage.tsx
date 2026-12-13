@@ -1,17 +1,20 @@
 /**
- * Event / race page — /events/$id (product.md §2.2, §3.7). Edit everything in place (priority
- * segmented, date, sport, distance, goal, location), a countdown, Fitness / Form projected for race
- * day, the taper weeks leading in, and — once the day has passed — the linked result activity
- * (picked from that day's activities) with a race report. Delete is immediate with undo.
+ * Event / race page — /events/$id (product.md §2.2, §3.7). Edit everything in place (priority,
+ * status, date, start time, sport, distance, goal time + free-text goal, location, link), a
+ * countdown, the goal time's target pace, the training period it falls in, Fitness / Form projected
+ * for race day, the taper weeks leading in, the description and notes in Markdown, and — once the
+ * day has passed — the linked result activity with actual vs goal. Delete is immediate with undo.
  */
-import { SPORTS, SPORT_META, type Event, type LocalDate, type Sport } from '@cadence/core/domain';
+import { EVENT_STATUSES, SPORTS, SPORT_META, type Event, type EventDetail, type EventStatus, type LocalDate, type Sport } from '@cadence/core/domain';
 import { addDays, diffDays } from '@cadence/core/time';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
-import { Flag, RotateCw, Trash2, Trophy } from 'lucide-react';
+import { ExternalLink, Flag, RotateCw, Trash2, Trophy } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import { cn } from '@/lib/cn';
-import { formatDateLong, formatDuration, formatLoad, formatWeekRange, formatSigned } from '@/lib/format';
+import { formatClockTime, formatDateLong, formatDuration, formatLoad, formatWeekRange, formatSigned, speedOrPaceParts } from '@/lib/format';
+import { parseRaceTime } from '@/lib/raceTime';
+import { useUnits } from '@/lib/units';
 import { useCalendar } from '@/lib/queries/training';
 import { Odometer } from '@/motion/Ticker';
 import { PageItem } from '@/motion/PageTransition';
@@ -36,9 +39,11 @@ import {
   SportGlyph,
   Textarea,
   MarkdownNote,
+  PHASE_TYPE_LABEL,
+  phaseColor,
   toast,
 } from '@/ui';
-import { hm, SessionStats, useChangeAutosave, useEventMutations, useEvents, useFitnessTrend, useTodayData, useWeeklyTrend } from '../day/kit';
+import { hm, SessionStats, useChangeAutosave, useEventDetail, useEventMutations, useEvents, useFitnessTrend, useTodayData, useWeeklyTrend } from '../day/kit';
 
 const eventApi = getRouteApi('/_app/events/$id');
 
@@ -73,14 +78,19 @@ export function EventPage() {
 
 const SPORT_OPTS = SPORTS.map((s) => ({ value: s, label: SPORT_META[s].label, icon: <SportGlyph sport={s} size={14} /> }));
 
+const STATUS_LABEL: Record<EventStatus, string> = { planned: 'Planned', completed: 'Completed', dnf: 'DNF', dns: 'DNS' };
+const STATUS_OPTS = EVENT_STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }));
+
 function EventView({ ev }: { ev: Event }) {
   const { patch, remove, create } = useEventMutations();
   const navigate = useNavigate();
   const todayQ = useTodayData();
-  const today = todayQ.data?.date;
+  const detail = useEventDetail(ev.id).data;
+  const today = detail?.today ?? todayQ.data?.date;
   const days = today ? diffDays(today, ev.date) : null;
   const past = days != null && days < 0;
   const set = (p: Record<string, unknown>) => patch.mutate({ id: ev.id, patch: p });
+  const status = ev.status ?? 'planned';
 
   const del = () =>
     remove.mutate(ev.id, {
@@ -91,6 +101,10 @@ function EventView({ ev }: { ev: Event }) {
       },
     });
 
+  const eyebrow = [`${ev.priority} race`, formatDateLong(ev.date, true), ev.startTime ? formatClockTime(ev.startTime) : null, ev.location, status !== 'planned' ? STATUS_LABEL[status] : null]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <Page
       width="page"
@@ -98,14 +112,21 @@ function EventView({ ev }: { ev: Event }) {
         <PageHeader
           title={<InlineEdit aria-label="Event name" value={ev.name} variant="title" className="w-[min(calc(100vw-var(--rail-w)-7rem),56rem)]" onSave={(v) => patch.mutateAsync({ id: ev.id, patch: { name: v } })} />}
           titleText={ev.name}
-          eyebrow={`${ev.priority} race · ${formatDateLong(ev.date, true)}${ev.location ? ` · ${ev.location}` : ''}`}
+          eyebrow={eyebrow}
           glyph={<Flag className={cn('size-6', ev.priority === 'A' ? 'fill-fg-1 text-fg-1' : 'text-fg-3')} />}
           back={{ to: '/season' }}
           breadcrumb={[{ label: 'Season', link: links.season() }]}
           actions={
-            <Button size="sm" variant="danger" icon={<Trash2 />} onClick={del}>
-              Delete
-            </Button>
+            <>
+              {ev.url && (
+                <Button size="sm" variant="ghost" icon={<ExternalLink />} onClick={() => window.open(ev.url, '_blank', 'noopener,noreferrer')}>
+                  Website
+                </Button>
+              )}
+              <Button size="sm" variant="danger" icon={<Trash2 />} onClick={del}>
+                Delete
+              </Button>
+            </>
           }
         />
       }
@@ -113,7 +134,7 @@ function EventView({ ev }: { ev: Event }) {
       <PageItem className="grid items-start gap-12 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-16">
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-1">
-            <span className="text-label text-fg-3">{past ? 'Raced' : days === 0 ? 'Race day' : 'Countdown'}</span>
+            <span className="text-label text-fg-3">{past ? (status === 'dns' ? 'Did not start' : 'Raced') : days === 0 ? 'Race day' : 'Countdown'}</span>
             {days == null ? (
               <Skeleton className="h-14 w-40" />
             ) : (
@@ -127,19 +148,29 @@ function EventView({ ev }: { ev: Event }) {
             {!past && days != null && days > 6 && (
               <span className="text-body-sm text-fg-3 num">
                 {Math.floor(days / 7)} {Math.floor(days / 7) === 1 ? 'week' : 'weeks'}
-                {days % 7 ? ` ${days % 7} ${days % 7 === 1 ? 'day' : 'days'}` : ''}
+                {days % 7 ? ` ${days % 7} ${days % 7 === 1 ? 'day' : 'days'}` : ''} to go
               </span>
             )}
           </div>
-          {ev.goal && (
-            <div className="flex flex-col gap-0.5">
-              <span className="text-label text-fg-3">Goal</span>
-              <span className="text-title-2 text-fg-1">{ev.goal}</span>
+          <GoalBlock ev={ev} detail={detail} />
+          {detail?.phase && (
+            <div className="flex flex-col gap-1">
+              <span className="text-label text-fg-3">Training period</span>
+              <Link {...links.season()} className="flex items-center gap-2 self-start rounded-sm text-body text-fg-1 hover:underline">
+                <span className="h-3 w-1.5 rounded-full" style={{ background: phaseColor(detail.phase.type) }} aria-hidden />
+                {detail.phase.label}
+                <span className="text-fg-3">
+                  {PHASE_TYPE_LABEL[detail.phase.type]}
+                  {detail.phaseWeek ? ` · week ${detail.phaseWeek.index} of ${detail.phaseWeek.count}` : ''}
+                </span>
+              </Link>
             </div>
           )}
         </div>
         <RaceDayProjection ev={ev} today={today} />
       </PageItem>
+
+      {past && <Result ev={ev} detail={detail} />}
 
       <Section title="Details">
         <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
@@ -156,7 +187,15 @@ function EventView({ ev }: { ev: Event }) {
               ]}
             />
           </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-label text-fg-2">Status</span>
+            <Segmented aria-label="Status" value={status} onValueChange={(v) => set({ status: v === 'planned' ? null : v })} options={STATUS_OPTS} />
+          </label>
           <DatePicker label="Date" value={ev.date} onValueChange={(d) => set({ date: d })} />
+          <label className="flex flex-col gap-1.5">
+            <span className="text-label text-fg-2">Start time</span>
+            <Input type="time" aria-label="Start time" defaultValue={ev.startTime ?? ''} onBlur={(e) => { const v = e.currentTarget.value; if (v !== (ev.startTime ?? '')) set({ startTime: v || null }); }} />
+          </label>
           <Select<Sport> label="Sport" value={ev.sport ?? null} placeholder="Multisport / not set" options={SPORT_OPTS} onValueChange={(s) => set({ sport: s })} />
           <NumberField
             label="Distance"
@@ -167,15 +206,71 @@ function EventView({ ev }: { ev: Event }) {
             format={{ maximumFractionDigits: 2 }}
             onValueChange={(v) => set({ distanceM: v == null ? null : Math.round(v * 1000) })}
           />
+          <GoalTimeField ev={ev} />
           <AutoText label="Goal" value={ev.goal ?? ''} placeholder="Sub 1:30, even splits" onSave={(v) => patch.mutateAsync({ id: ev.id, patch: { goal: v || null } })} />
           <AutoText label="Location" value={ev.location ?? ''} placeholder="Where" onSave={(v) => patch.mutateAsync({ id: ev.id, patch: { location: v || null } })} />
+          <AutoText label="Website" value={ev.url ?? ''} placeholder="https://" onSave={(v) => patch.mutateAsync({ id: ev.id, patch: { url: v || null } })} />
         </div>
       </Section>
 
-      <TaperWeeks ev={ev} today={today} />
+      <NotesCard ev={ev} field="description" label="About the event" placeholder="Course, start waves, logistics, cut-offs…" />
 
-      {past ? <Result ev={ev} /> : <NotesCard ev={ev} label="Plan & notes" />}
+      {!past && <TaperWeeks ev={ev} today={today} />}
+
+      <NotesCard ev={ev} field="note" label={past ? 'Race report' : 'Plan & notes'} placeholder={past ? 'How it went, splits, what to change…' : 'Pacing plan, fuelling, kit list…'} />
     </Page>
+  );
+}
+
+/** The goal: the structured time large with its target pace, the free-text goal under it. */
+function GoalBlock({ ev, detail }: { ev: Event; detail?: EventDetail }) {
+  const units = useUnits();
+  if (!ev.goalTimeSec && !ev.goal) return null;
+  const speed = detail?.goalSpeedMps ?? (ev.distanceM && ev.goalTimeSec ? ev.distanceM / ev.goalTimeSec : null);
+  const pace = speed ? speedOrPaceParts(speed, ev.sport ?? 'run', units) : null;
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-label text-fg-3">Goal</span>
+      {ev.goalTimeSec ? (
+        <span className="flex flex-wrap items-baseline gap-x-3">
+          <span className="text-stat-md text-fg-1 num">{formatDuration(ev.goalTimeSec, 'hms')}</span>
+          {pace && (
+            <span className="text-body text-fg-2 num">
+              {pace.value} {pace.unit} target
+            </span>
+          )}
+        </span>
+      ) : null}
+      {ev.goal && <span className={cn(ev.goalTimeSec ? 'text-body text-fg-2' : 'text-title-2 text-fg-1')}>{ev.goal}</span>}
+    </div>
+  );
+}
+
+function GoalTimeField({ ev }: { ev: Event }) {
+  const { patch } = useEventMutations();
+  const [v, setV] = useState(ev.goalTimeSec ? formatDuration(ev.goalTimeSec, 'hms') : '');
+  const [bad, setBad] = useState(false);
+  const commit = () => {
+    const t = v.trim();
+    if (!t) {
+      setBad(false);
+      if (ev.goalTimeSec) patch.mutate({ id: ev.id, patch: { goalTimeSec: null } });
+      return;
+    }
+    const sec = parseRaceTime(t, ev.distanceM);
+    setBad(sec == null);
+    if (sec == null) return;
+    setV(formatDuration(sec, 'hms'));
+    if (sec !== ev.goalTimeSec) patch.mutate({ id: ev.id, patch: { goalTimeSec: sec } });
+  };
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="flex h-4 items-center justify-between text-label text-fg-2">
+        Goal time
+        {bad && <span className="text-fg-1">Use h:mm:ss</span>}
+      </span>
+      <Input value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} placeholder="e.g. 1:29:00" aria-invalid={bad || undefined} className="num" />
+    </label>
   );
 }
 
@@ -184,7 +279,8 @@ function AutoText({ label, value, placeholder, onSave }: { label: string; value:
   const status = useChangeAutosave(v, (x) => onSave(x.trim()), 700);
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="flex items-center justify-between text-label text-fg-2">
+      {/* fixed-height label row so the save indicator doesn't push this field below its neighbour */}
+      <span className="flex h-4 items-center justify-between text-label text-fg-2">
         {label}
         <SaveIndicator status={status} />
       </span>
@@ -193,14 +289,14 @@ function AutoText({ label, value, placeholder, onSave }: { label: string; value:
   );
 }
 
-function NotesCard({ ev, label }: { ev: Event; label: string }) {
+function NotesCard({ ev, field, label, placeholder }: { ev: Event; field: 'note' | 'description'; label: string; placeholder: string }) {
   const { patch } = useEventMutations();
-  const [v, setV] = useState(ev.note ?? '');
-  const status = useChangeAutosave(v, (x) => patch.mutateAsync({ id: ev.id, patch: { note: x.trim() ? x : null } }), 800);
+  const [v, setV] = useState(ev[field] ?? '');
+  const status = useChangeAutosave(v, (x) => patch.mutateAsync({ id: ev.id, patch: { [field]: x.trim() ? x : null } }), 800);
   return (
     <Section title={label} actions={<SaveIndicator status={status} />}>
       <MarkdownNote value={v} label={label}>
-        {() => <Textarea aria-label={label} value={v} onChange={(e) => setV(e.target.value)} minRows={5} maxRows={30} placeholder="Course, pacing plan, fuelling, kit list…" autoFocus={!!v} />}
+        {() => <Textarea aria-label={label} value={v} onChange={(e) => setV(e.target.value)} minRows={field === 'note' ? 5 : 3} maxRows={30} placeholder={placeholder} autoFocus={!!v} />}
       </MarkdownNote>
     </Section>
   );
@@ -302,7 +398,64 @@ function TaperWeeks({ ev, today }: { ev: Event; today?: LocalDate }) {
   );
 }
 
-function Result({ ev }: { ev: Event }) {
+/** Actual vs goal: the finish time (official, else the linked activity's), the delta and the pace. */
+function ResultSummary({ ev, detail }: { ev: Event; detail?: EventDetail }) {
+  const units = useUnits();
+  const t = detail?.resultTimeSec ?? ev.resultTimeSec ?? null;
+  if (t == null) return null;
+  const delta = detail?.goalDeltaSec ?? (ev.goalTimeSec ? Math.round(t - ev.goalTimeSec) : null);
+  const pace = ev.distanceM ? speedOrPaceParts(ev.distanceM / t, ev.sport ?? 'run', units) : null;
+  return (
+    <div className="mb-6 grid grid-cols-2 gap-6 sm:grid-cols-4">
+      <div className="flex flex-col gap-0.5">
+        <span className="text-label text-fg-3">{ev.resultTimeSec ? 'Official time' : 'Time'}</span>
+        <span className="text-stat-md text-fg-1 num">{formatDuration(t, 'hms')}</span>
+      </div>
+      {ev.goalTimeSec && (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-label text-fg-3">Goal</span>
+          <span className="text-stat-md text-fg-2 num">{formatDuration(ev.goalTimeSec, 'hms')}</span>
+        </div>
+      )}
+      {delta != null && (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-label text-fg-3">{delta <= 0 ? 'Under goal' : 'Over goal'}</span>
+          <span className={cn('text-stat-md num', delta <= 0 ? 'text-accent-ink' : 'text-fg-1')}>
+            {delta === 0 ? '0:00' : `${delta < 0 ? '−' : '+'}${formatDuration(Math.abs(delta), 'hms')}`}
+          </span>
+        </div>
+      )}
+      {pace && (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-label text-fg-3">Average</span>
+          <span className="text-stat-md text-fg-1 num">
+            {pace.value} <span className="text-body text-fg-3">{pace.unit}</span>
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OfficialTimeField({ ev }: { ev: Event }) {
+  const { patch } = useEventMutations();
+  const [v, setV] = useState(ev.resultTimeSec ? formatDuration(ev.resultTimeSec, 'hms') : '');
+  const commit = () => {
+    const t = v.trim();
+    const sec = t ? parseRaceTime(t, ev.distanceM) : null;
+    if (t && sec == null) return;
+    if (sec != null) setV(formatDuration(sec, 'hms'));
+    if ((sec ?? undefined) !== ev.resultTimeSec) patch.mutate({ id: ev.id, patch: { resultTimeSec: sec } });
+  };
+  return (
+    <label className="mt-4 flex max-w-60 flex-col gap-1.5">
+      <span className="text-label text-fg-2">Official time</span>
+      <Input value={v} onChange={(e) => setV(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} placeholder="From the results page" className="num" />
+    </label>
+  );
+}
+
+function Result({ ev, detail }: { ev: Event; detail?: EventDetail }) {
   const { patch } = useEventMutations();
   const cal = useCalendar(ev.date, ev.date);
   const acts = cal.data?.activities.filter((a) => a.localDate === ev.date) ?? [];
@@ -310,6 +463,7 @@ function Result({ ev }: { ev: Event }) {
   return (
     <>
       <Section title="Result" description={linked ? undefined : 'Pick the activity that was the race.'}>
+        <ResultSummary ev={ev} detail={detail} />
         {cal.isPending ? (
           <Skeleton className="h-24 rounded-lg" />
         ) : acts.length === 0 ? (
@@ -346,8 +500,8 @@ function Result({ ev }: { ev: Event }) {
             })}
           </div>
         )}
+        <OfficialTimeField ev={ev} />
       </Section>
-      <NotesCard ev={ev} label="Race report" />
     </>
   );
 }

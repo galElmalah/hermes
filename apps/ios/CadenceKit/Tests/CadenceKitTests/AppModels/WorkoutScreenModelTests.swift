@@ -63,7 +63,7 @@ final class WorkoutScreenModelTests: XCTestCase {
         let m = WorkoutScreenModel.build(w, units: .metric, today: "2026-11-21")
         XCTAssertEqual(m.steps.map(\.title), ["Back squat", "Plank"])
         XCTAssertEqual(m.steps.map(\.amountText), ["4 \u{00D7} 6", "3 \u{00D7} 45s"])
-        XCTAssertEqual(m.steps[0].note, "80.0\u{202F}kg \u{00B7} rest 2:30")
+        XCTAssertEqual(m.steps[0].note, "80\u{202F}kg \u{00B7} rest 2:30")
         XCTAssertNil(m.steps[0].rampIndex)
         XCTAssertTrue(m.profile.isEmpty, "no intensity profile for strength")
         XCTAssertEqual(m.stats.first?.label, "Duration")

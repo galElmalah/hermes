@@ -33,6 +33,9 @@ final class WeightModelsTests: XCTestCase {
         XCTAssertEqual(chart.readings.count, 3, "warm-up day before `from` is not drawn")
         XCTAssertEqual(chart.trend.count, 4)
         XCTAssertTrue(chart.yDomain.contains(72.2) && chart.yDomain.contains(73.1))
+        XCTAssertEqual(chart.yTicks.first?.value, chart.yDomain.lowerBound, "axis starts on a labelled tick")
+        XCTAssertEqual(chart.yTicks.last?.value, chart.yDomain.upperBound, "and ends on one")
+        XCTAssertGreaterThanOrEqual(chart.yTicks.count, 2)
         let x = Day("2026-11-16")!.chartX
         let label = chart.scrubLabel(at: x + 0.2)
         XCTAssertEqual(label?.items.map(\.label), ["Trend"], "no reading that day")

@@ -9,7 +9,7 @@ import { Flag, HeartPulse, Mountain, Moon, Palmtree, Plane, Plus, Thermometer, X
 import { AnimatePresence, motion } from 'motion/react';
 import { useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
-import { distanceParts, formatDayMonth } from '@/lib/format';
+import { distanceParts, formatDayMonth, formatDuration } from '@/lib/format';
 import { useUnits } from '@/lib/units';
 import { spring, tween } from '@/motion/tokens';
 import { links } from '@/shell/links';
@@ -46,7 +46,7 @@ export function EventBanner({ event, result, className }: { event: Event; result
           {dist ? ` · ${dist.value} ${dist.unit}` : ''}
         </span>
       </span>
-      {result ?? (event.goal && <span className="text-body-sm text-fg-2 max-sm:hidden">Goal: {event.goal}</span>)}
+      {result ?? ((event.goalTimeSec || event.goal) && <span className="text-body-sm text-fg-2 num max-sm:hidden">Goal: {event.goalTimeSec ? formatDuration(event.goalTimeSec, 'hms') : event.goal}</span>)}
     </Link>
   );
 }
@@ -78,8 +78,11 @@ export function MarkerEditor({ date, markers, extra }: { date: LocalDate; marker
     remove.mutate(m.id, {
       onSuccess: () => {
         const { id: _id, ...rest } = m;
-        toast.undo(<>Removed <b>{MARKER_META[m.type].label}</b> marker</>, () => create.mutate(rest));
+        toast.undo(<>Removed <b>{MARKER_META[m.type].label}</b> marker</>, () =>
+          create.mutate(rest, { onError: (e) => toast.error("Couldn't restore the marker", { description: e instanceof Error ? e.message : undefined }) }),
+        );
       },
+      onError: (e) => toast.error("Couldn't remove the marker", { description: e instanceof Error ? e.message : undefined }),
     });
 
   return (

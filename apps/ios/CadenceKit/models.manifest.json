@@ -749,6 +749,10 @@
     "onboarded": {
      "type": "Bool",
      "required": true
+    },
+    "goals": {
+     "type": "String?",
+     "required": false
     }
    },
    "ignore": [],
@@ -853,6 +857,10 @@
     "dayNotes": {
      "type": "[DayNote]",
      "required": true
+    },
+    "weekNotes": {
+     "type": "[WeekNote]?",
+     "required": false
     },
     "wellness": {
      "type": "[WellnessDay]",
@@ -982,6 +990,36 @@
    "flatten": null,
    "file": "Account.swift"
   },
+  "CustomFoods": {
+   "fields": {
+    "foods": {
+     "type": "[Food]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "DayExercise": {
+   "fields": {
+    "kcal": {
+     "type": "Double",
+     "required": true
+    },
+    "countedKcal": {
+     "type": "Double",
+     "required": true
+    },
+    "activities": {
+     "type": "[ExerciseActivity]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
   "DayLoad": {
    "fields": {
     "date": {
@@ -1054,6 +1092,28 @@
    "flatten": null,
    "file": "Furniture.swift"
   },
+  "DeletedFood": {
+   "fields": {
+    "deleted": {
+     "type": "Food",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "DeletedFoodEntries": {
+   "fields": {
+    "deleted": {
+     "type": "[FoodEntry]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
   "DeletedGear": {
    "fields": {
     "gear": {
@@ -1068,6 +1128,32 @@
    "ignore": [],
    "flatten": null,
    "file": "Gear.swift"
+  },
+  "DeletedSavedMeal": {
+   "fields": {
+    "deleted": {
+     "type": "SavedMeal",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "DeletedWaterLog": {
+   "fields": {
+    "deleted": {
+     "type": "WaterLog",
+     "required": true
+    },
+    "day": {
+     "type": "WaterDay",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
   },
   "DeletedWorkouts": {
    "fields": {
@@ -1143,6 +1229,115 @@
    "flatten": null,
    "file": "Common.swift"
   },
+  "EnergyBalance": {
+   "fields": {
+    "kcalPerKg": {
+     "type": "Double",
+     "required": true
+    },
+    "days": {
+     "type": "Int",
+     "required": true
+    },
+    "maintenanceKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "avgIntakeKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "avgBalanceKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "expectedChangeKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "actualChangeKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "startTrendKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "endTrendKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "weightRatePerWeekKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "observedTdeeKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "sufficiency": {
+     "type": "EnergyBalanceSufficiency",
+     "required": true
+    },
+    "notes": {
+     "type": "[String]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "NutritionTrend.swift"
+  },
+  "EnergyBalanceSufficiency": {
+   "fields": {
+    "countedDays": {
+     "type": "Int",
+     "required": true
+    },
+    "spanDays": {
+     "type": "Int",
+     "required": true
+    },
+    "weighIns": {
+     "type": "Int",
+     "required": true
+    },
+    "minDays": {
+     "type": "Int",
+     "required": true
+    },
+    "minCountedPct": {
+     "type": "Double",
+     "required": true
+    },
+    "ok": {
+     "type": "Bool",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "NutritionTrend.swift"
+  },
+  "EntryPosition": {
+   "fields": {
+    "id": {
+     "type": "String",
+     "required": true
+    },
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "meal": {
+     "type": "MealSlot",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
   "Event": {
    "fields": {
     "id": {
@@ -1173,7 +1368,19 @@
      "type": "String?",
      "required": false
     },
+    "goalTimeSec": {
+     "type": "Double?",
+     "required": false
+    },
     "location": {
+     "type": "String?",
+     "required": false
+    },
+    "startTime": {
+     "type": "String?",
+     "required": false
+    },
+    "description": {
      "type": "String?",
      "required": false
     },
@@ -1181,8 +1388,20 @@
      "type": "String?",
      "required": false
     },
+    "url": {
+     "type": "String?",
+     "required": false
+    },
+    "status": {
+     "type": "EventStatus?",
+     "required": false
+    },
     "resultActivityId": {
      "type": "String?",
+     "required": false
+    },
+    "resultTimeSec": {
+     "type": "Double?",
      "required": false
     }
    },
@@ -1204,6 +1423,92 @@
    "ignore": [],
    "flatten": null,
    "file": "Today.swift"
+  },
+  "EventDetail": {
+   "fields": {
+    "event": {
+     "type": "Event",
+     "required": true
+    },
+    "today": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "daysUntil": {
+     "type": "Int",
+     "required": true
+    },
+    "phase": {
+     "type": "Phase?",
+     "required": false
+    },
+    "phaseWeek": {
+     "type": "EventPhaseWeek?",
+     "required": false
+    },
+    "goalSpeedMps": {
+     "type": "Double?",
+     "required": false
+    },
+    "fitnessNow": {
+     "type": "EventFitness?",
+     "required": false
+    },
+    "eventDay": {
+     "type": "EventFitness?",
+     "required": false
+    },
+    "result": {
+     "type": "EventResultActivity?",
+     "required": false
+    },
+    "resultTimeSec": {
+     "type": "Double?",
+     "required": false
+    },
+    "goalDeltaSec": {
+     "type": "Double?",
+     "required": false
+    },
+    "candidates": {
+     "type": "[EventResultActivity]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Furniture.swift"
+  },
+  "EventFitness": {
+   "fields": {
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "fitness": {
+     "type": "Double",
+     "required": true
+    },
+    "fatigue": {
+     "type": "Double",
+     "required": true
+    },
+    "form": {
+     "type": "Double",
+     "required": true
+    },
+    "formZone": {
+     "type": "FormZone?",
+     "required": false
+    },
+    "projected": {
+     "type": "Bool",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Furniture.swift"
   },
   "EventInput": {
    "fields": {
@@ -1231,12 +1536,32 @@
      "type": "String?",
      "required": false
     },
+    "goalTimeSec": {
+     "type": "Double?",
+     "required": false
+    },
     "location": {
+     "type": "String?",
+     "required": false
+    },
+    "startTime": {
+     "type": "String?",
+     "required": false
+    },
+    "description": {
      "type": "String?",
      "required": false
     },
     "note": {
      "type": "String?",
+     "required": false
+    },
+    "url": {
+     "type": "String?",
+     "required": false
+    },
+    "status": {
+     "type": "EventStatus?",
      "required": false
     }
    },
@@ -1270,13 +1595,95 @@
      "type": "Nullable<String>?",
      "required": false
     },
+    "goalTimeSec": {
+     "type": "Nullable<Double>?",
+     "required": false
+    },
     "location": {
+     "type": "Nullable<String>?",
+     "required": false
+    },
+    "startTime": {
+     "type": "Nullable<String>?",
+     "required": false
+    },
+    "description": {
      "type": "Nullable<String>?",
      "required": false
     },
     "note": {
      "type": "Nullable<String>?",
      "required": false
+    },
+    "url": {
+     "type": "Nullable<String>?",
+     "required": false
+    },
+    "status": {
+     "type": "Nullable<EventStatus>?",
+     "required": false
+    },
+    "resultActivityId": {
+     "type": "Nullable<String>?",
+     "required": false
+    },
+    "resultTimeSec": {
+     "type": "Nullable<Double>?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Furniture.swift"
+  },
+  "EventPhaseWeek": {
+   "fields": {
+    "index": {
+     "type": "Int",
+     "required": true
+    },
+    "count": {
+     "type": "Int",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Furniture.swift"
+  },
+  "EventResultActivity": {
+   "fields": {
+    "id": {
+     "type": "String",
+     "required": true
+    },
+    "title": {
+     "type": "String",
+     "required": true
+    },
+    "sport": {
+     "type": "Sport",
+     "required": true
+    },
+    "startedAt": {
+     "type": "IsoInstant",
+     "required": true
+    },
+    "durationSec": {
+     "type": "Double",
+     "required": true
+    },
+    "movingSec": {
+     "type": "Double",
+     "required": true
+    },
+    "distanceM": {
+     "type": "Double?",
+     "required": false
+    },
+    "load": {
+     "type": "Double",
+     "required": true
     }
    },
    "ignore": [],
@@ -1641,6 +2048,29 @@
    "flatten": null,
    "file": "Execution.swift"
   },
+  "ExerciseActivity": {
+   "fields": {
+    "id": {
+     "type": "String",
+     "required": true
+    },
+    "title": {
+     "type": "String",
+     "required": true
+    },
+    "sport": {
+     "type": "Sport",
+     "required": true
+    },
+    "kcal": {
+     "type": "Double",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
   "FitnessDay": {
    "fields": {
     "date": {
@@ -1722,6 +2152,357 @@
    "ignore": [],
    "flatten": null,
    "file": "Trends.swift"
+  },
+  "Food": {
+   "fields": {
+    "id": {
+     "type": "String",
+     "required": true
+    },
+    "source": {
+     "type": "FoodSource",
+     "required": true
+    },
+    "sourceDetail": {
+     "type": "FoodSourceDetail",
+     "required": true
+    },
+    "verified": {
+     "type": "Bool",
+     "required": true
+    },
+    "sourceId": {
+     "type": "String?",
+     "required": false
+    },
+    "name": {
+     "type": "String",
+     "required": true
+    },
+    "brand": {
+     "type": "String?",
+     "required": false
+    },
+    "barcode": {
+     "type": "String?",
+     "required": false
+    },
+    "dataType": {
+     "type": "String?",
+     "required": false
+    },
+    "per100g": {
+     "type": "Nutrients",
+     "required": true
+    },
+    "servings": {
+     "type": "[FoodServing]",
+     "required": true
+    },
+    "servingOnly": {
+     "type": "Bool?",
+     "required": false
+    },
+    "densityGPerMl": {
+     "type": "Double?",
+     "required": false
+    },
+    "lastUsed": {
+     "type": "FoodLastUsed?",
+     "required": false
+    },
+    "createdAt": {
+     "type": "IsoInstant?",
+     "required": false
+    },
+    "updatedAt": {
+     "type": "IsoInstant?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "FoodEntriesResponse": {
+   "fields": {
+    "entries": {
+     "type": "[FoodEntry]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "FoodEntry": {
+   "fields": {
+    "id": {
+     "type": "String",
+     "required": true
+    },
+    "kind": {
+     "type": "FoodItemKind",
+     "required": true
+    },
+    "foodId": {
+     "type": "String?",
+     "required": false
+    },
+    "name": {
+     "type": "String",
+     "required": true
+    },
+    "brand": {
+     "type": "String?",
+     "required": false
+    },
+    "quantity": {
+     "type": "Double",
+     "required": true
+    },
+    "unit": {
+     "type": "String",
+     "required": true
+    },
+    "grams": {
+     "type": "Double?",
+     "required": false
+    },
+    "nutrients": {
+     "type": "Nutrients",
+     "required": true
+    },
+    "food": {
+     "type": "FoodSnapshot?",
+     "required": false
+    },
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "meal": {
+     "type": "MealSlot",
+     "required": true
+    },
+    "time": {
+     "type": "String?",
+     "required": false
+    },
+    "note": {
+     "type": "String?",
+     "required": false
+    },
+    "source": {
+     "type": "EntrySource",
+     "required": true
+    },
+    "sourceName": {
+     "type": "String?",
+     "required": false
+    },
+    "estimated": {
+     "type": "Bool",
+     "required": true
+    },
+    "description": {
+     "type": "String?",
+     "required": false
+    },
+    "reviewedAt": {
+     "type": "IsoInstant?",
+     "required": false
+    },
+    "savedMealId": {
+     "type": "String?",
+     "required": false
+    },
+    "createdAt": {
+     "type": "IsoInstant",
+     "required": true
+    },
+    "updatedAt": {
+     "type": "IsoInstant",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "FoodItem": {
+   "fields": {
+    "kind": {
+     "type": "FoodItemKind",
+     "required": true
+    },
+    "foodId": {
+     "type": "String?",
+     "required": false
+    },
+    "name": {
+     "type": "String",
+     "required": true
+    },
+    "brand": {
+     "type": "String?",
+     "required": false
+    },
+    "quantity": {
+     "type": "Double",
+     "required": true
+    },
+    "unit": {
+     "type": "String",
+     "required": true
+    },
+    "grams": {
+     "type": "Double?",
+     "required": false
+    },
+    "nutrients": {
+     "type": "Nutrients",
+     "required": true
+    },
+    "food": {
+     "type": "FoodSnapshot?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "FoodLastUsed": {
+   "fields": {
+    "quantity": {
+     "type": "Double",
+     "required": true
+    },
+    "unit": {
+     "type": "String",
+     "required": true
+    },
+    "meal": {
+     "type": "String",
+     "required": true
+    },
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "FoodSearchResponse": {
+   "fields": {
+    "query": {
+     "type": "String",
+     "required": true
+    },
+    "page": {
+     "type": "Int",
+     "required": true
+    },
+    "hasMore": {
+     "type": "Bool",
+     "required": true
+    },
+    "results": {
+     "type": "[Food]",
+     "required": true
+    },
+    "sources": {
+     "type": "[FoodSearchSourceStatus]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "FoodSearchSourceStatus": {
+   "fields": {
+    "source": {
+     "type": "String",
+     "required": true
+    },
+    "ok": {
+     "type": "Bool",
+     "required": true
+    },
+    "count": {
+     "type": "Int",
+     "required": true
+    },
+    "error": {
+     "type": "String?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "FoodServing": {
+   "fields": {
+    "label": {
+     "type": "String",
+     "required": true
+    },
+    "grams": {
+     "type": "Double",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "FoodSnapshot": {
+   "fields": {
+    "source": {
+     "type": "FoodSource",
+     "required": true
+    },
+    "sourceDetail": {
+     "type": "FoodSourceDetail",
+     "required": true
+    },
+    "sourceId": {
+     "type": "String?",
+     "required": false
+    },
+    "barcode": {
+     "type": "String?",
+     "required": false
+    },
+    "dataType": {
+     "type": "String?",
+     "required": false
+    },
+    "per100g": {
+     "type": "Nutrients",
+     "required": true
+    },
+    "servings": {
+     "type": "[FoodServing]",
+     "required": true
+    },
+    "servingOnly": {
+     "type": "Bool?",
+     "required": false
+    },
+    "densityGPerMl": {
+     "type": "Double?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
   },
   "FtpEstimate": {
    "fields": {
@@ -2509,6 +3290,48 @@
    "flatten": null,
    "file": "Activity.swift"
   },
+  "MacroPct": {
+   "fields": {
+    "proteinPct": {
+     "type": "Double",
+     "required": true
+    },
+    "carbsPct": {
+     "type": "Double",
+     "required": true
+    },
+    "fatPct": {
+     "type": "Double",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "MacroSplit": {
+   "fields": {
+    "proteinPct": {
+     "type": "Double",
+     "required": true
+    },
+    "carbsPct": {
+     "type": "Double",
+     "required": true
+    },
+    "fatPct": {
+     "type": "Double",
+     "required": true
+    },
+    "alcoholPct": {
+     "type": "Double",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
   "ManualActivityInput": {
    "fields": {
     "localDate": {
@@ -2567,6 +3390,25 @@
    "ignore": [],
    "flatten": null,
    "file": "Activity.swift"
+  },
+  "MealDay": {
+   "fields": {
+    "meal": {
+     "type": "MealSlot",
+     "required": true
+    },
+    "entries": {
+     "type": "[FoodEntry]",
+     "required": true
+    },
+    "totals": {
+     "type": "Nutrients",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
   },
   "MobileSnapshot": {
    "fields": {
@@ -2631,6 +3473,21 @@
    "flatten": null,
    "file": "Snapshot.swift"
   },
+  "MovedFoodEntries": {
+   "fields": {
+    "entries": {
+     "type": "[FoodEntry]",
+     "required": true
+    },
+    "previous": {
+     "type": "[EntryPosition]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
   "NewBest": {
    "fields": {
     "activityId": {
@@ -2688,6 +3545,724 @@
    "ignore": [],
    "flatten": null,
    "file": "Weeks.swift"
+  },
+  "NutrientGoal": {
+   "fields": {
+    "target": {
+     "type": "Nullable<Double>?",
+     "required": false
+    },
+    "max": {
+     "type": "Nullable<Double>?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "Nutrients": {
+   "fields": {
+    "kcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "proteinG": {
+     "type": "Double?",
+     "required": false
+    },
+    "carbsG": {
+     "type": "Double?",
+     "required": false
+    },
+    "fatG": {
+     "type": "Double?",
+     "required": false
+    },
+    "fiberG": {
+     "type": "Double?",
+     "required": false
+    },
+    "sugarG": {
+     "type": "Double?",
+     "required": false
+    },
+    "saturatedFatG": {
+     "type": "Double?",
+     "required": false
+    },
+    "transFatG": {
+     "type": "Double?",
+     "required": false
+    },
+    "monoFatG": {
+     "type": "Double?",
+     "required": false
+    },
+    "polyFatG": {
+     "type": "Double?",
+     "required": false
+    },
+    "cholesterolMg": {
+     "type": "Double?",
+     "required": false
+    },
+    "sodiumMg": {
+     "type": "Double?",
+     "required": false
+    },
+    "potassiumMg": {
+     "type": "Double?",
+     "required": false
+    },
+    "calciumMg": {
+     "type": "Double?",
+     "required": false
+    },
+    "ironMg": {
+     "type": "Double?",
+     "required": false
+    },
+    "magnesiumMg": {
+     "type": "Double?",
+     "required": false
+    },
+    "zincMg": {
+     "type": "Double?",
+     "required": false
+    },
+    "vitaminAUg": {
+     "type": "Double?",
+     "required": false
+    },
+    "vitaminCMg": {
+     "type": "Double?",
+     "required": false
+    },
+    "vitaminDUg": {
+     "type": "Double?",
+     "required": false
+    },
+    "vitaminEMg": {
+     "type": "Double?",
+     "required": false
+    },
+    "vitaminKUg": {
+     "type": "Double?",
+     "required": false
+    },
+    "vitaminB6Mg": {
+     "type": "Double?",
+     "required": false
+    },
+    "vitaminB12Ug": {
+     "type": "Double?",
+     "required": false
+    },
+    "folateUg": {
+     "type": "Double?",
+     "required": false
+    },
+    "caffeineMg": {
+     "type": "Double?",
+     "required": false
+    },
+    "alcoholG": {
+     "type": "Double?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "NutritionAdherence": {
+   "fields": {
+    "totalDays": {
+     "type": "Int",
+     "required": true
+    },
+    "loggedDays": {
+     "type": "Int",
+     "required": true
+    },
+    "countedDays": {
+     "type": "Int",
+     "required": true
+    },
+    "loggedPct": {
+     "type": "Double",
+     "required": true
+    },
+    "onTargetDays": {
+     "type": "Int",
+     "required": true
+    },
+    "underBudgetDays": {
+     "type": "Int",
+     "required": true
+    },
+    "overBudgetDays": {
+     "type": "Int",
+     "required": true
+    },
+    "proteinHitDays": {
+     "type": "Int?",
+     "required": false
+    },
+    "onTargetPct": {
+     "type": "Double?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "NutritionTrend.swift"
+  },
+  "NutritionAverages": {
+   "fields": {
+    "loggedDays": {
+     "type": "Int",
+     "required": true
+    },
+    "kcal": {
+     "type": "Double",
+     "required": true
+    },
+    "proteinG": {
+     "type": "Double",
+     "required": true
+    },
+    "carbsG": {
+     "type": "Double",
+     "required": true
+    },
+    "fatG": {
+     "type": "Double",
+     "required": true
+    },
+    "fiberG": {
+     "type": "Double",
+     "required": true
+    },
+    "sodiumMg": {
+     "type": "Double",
+     "required": true
+    },
+    "waterMl": {
+     "type": "Double",
+     "required": true
+    },
+    "exerciseKcal": {
+     "type": "Double",
+     "required": true
+    },
+    "netKcal": {
+     "type": "Double",
+     "required": true
+    },
+    "balanceKcal": {
+     "type": "Double?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "NutritionTrend.swift"
+  },
+  "NutritionDay": {
+   "fields": {
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "meals": {
+     "type": "[MealDay]",
+     "required": true
+    },
+    "totals": {
+     "type": "Nutrients",
+     "required": true
+    },
+    "entryCount": {
+     "type": "Int",
+     "required": true
+    },
+    "unreviewedCount": {
+     "type": "Int",
+     "required": true
+    },
+    "microsCoveragePct": {
+     "type": "Double",
+     "required": true
+    },
+    "macroSplit": {
+     "type": "MacroSplit?",
+     "required": false
+    },
+    "targets": {
+     "type": "ResolvedNutritionTargets?",
+     "required": false
+    },
+    "exercise": {
+     "type": "DayExercise",
+     "required": true
+    },
+    "budgetKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "remaining": {
+     "type": "TargetValues",
+     "required": true
+    },
+    "netKcal": {
+     "type": "Double",
+     "required": true
+    },
+    "water": {
+     "type": "NutritionWater",
+     "required": true
+    },
+    "complete": {
+     "type": "Bool?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "NutritionDiary": {
+   "fields": {
+    "from": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "to": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "days": {
+     "type": "[NutritionDay]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "NutritionMaintenance": {
+   "fields": {
+    "method": {
+     "type": "MaintenanceMethod",
+     "required": true
+    },
+    "tdeeKcal": {
+     "type": "Double",
+     "required": true
+    },
+    "bmrKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "weightKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "heightCm": {
+     "type": "Double?",
+     "required": false
+    },
+    "ageYears": {
+     "type": "Double?",
+     "required": false
+    },
+    "activityFactor": {
+     "type": "Double?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "NutritionSnapshot": {
+   "fields": {
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "entryCount": {
+     "type": "Int",
+     "required": true
+    },
+    "unreviewedCount": {
+     "type": "Int",
+     "required": true
+    },
+    "kcal": {
+     "type": "Double",
+     "required": true
+    },
+    "targetKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "budgetKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "remainingKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "proteinG": {
+     "type": "Double",
+     "required": true
+    },
+    "targetProteinG": {
+     "type": "Double?",
+     "required": false
+    },
+    "carbsG": {
+     "type": "Double",
+     "required": true
+    },
+    "fatG": {
+     "type": "Double",
+     "required": true
+    },
+    "exerciseKcal": {
+     "type": "Double",
+     "required": true
+    },
+    "waterMl": {
+     "type": "Double",
+     "required": true
+    },
+    "targetWaterMl": {
+     "type": "Double?",
+     "required": false
+    },
+    "last7": {
+     "type": "NutritionAverages?",
+     "required": false
+    },
+    "weightTrendKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "weightRatePerWeekKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "observedTdeeKcal": {
+     "type": "Double?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "NutritionTrend.swift"
+  },
+  "NutritionTargets": {
+   "fields": {
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "effectiveFrom": {
+     "type": "LocalDate?",
+     "required": false
+    },
+    "input": {
+     "type": "NutritionTargetsInput?",
+     "required": false
+    },
+    "resolved": {
+     "type": "ResolvedNutritionTargets?",
+     "required": false
+    },
+    "history": {
+     "type": "[NutritionTargetsHistoryItem]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "NutritionTargetsHistoryItem": {
+   "fields": {
+    "effectiveFrom": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "input": {
+     "type": "NutritionTargetsInput",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "NutritionTargetsInput": {
+   "fields": {
+    "mode": {
+     "type": "TargetsMode",
+     "required": true
+    },
+    "kcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "tdeeSource": {
+     "type": "TdeeSource?",
+     "required": false
+    },
+    "tdeeKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "deficitKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "ratePerWeekKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "heightCm": {
+     "type": "Double?",
+     "required": false
+    },
+    "activityFactor": {
+     "type": "Double?",
+     "required": false
+    },
+    "proteinG": {
+     "type": "Double?",
+     "required": false
+    },
+    "proteinPerKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "carbsG": {
+     "type": "Double?",
+     "required": false
+    },
+    "fatG": {
+     "type": "Double?",
+     "required": false
+    },
+    "macroPct": {
+     "type": "MacroPct?",
+     "required": false
+    },
+    "fiberG": {
+     "type": "Double?",
+     "required": false
+    },
+    "sugarG": {
+     "type": "Double?",
+     "required": false
+    },
+    "saturatedFatG": {
+     "type": "Double?",
+     "required": false
+    },
+    "sodiumMg": {
+     "type": "Double?",
+     "required": false
+    },
+    "waterMl": {
+     "type": "Double?",
+     "required": false
+    },
+    "glassMl": {
+     "type": "Double?",
+     "required": false
+    },
+    "exerciseAdjust": {
+     "type": "ExerciseAdjust?",
+     "required": false
+    },
+    "micros": {
+     "type": "[String: NutrientGoal]?",
+     "required": false
+    },
+    "effectiveFrom": {
+     "type": "LocalDate?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "NutritionTrend": {
+   "fields": {
+    "from": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "to": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "today": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "days": {
+     "type": "[NutritionTrendDay]",
+     "required": true
+    },
+    "targets": {
+     "type": "ResolvedNutritionTargets?",
+     "required": false
+    },
+    "average": {
+     "type": "NutritionAverages?",
+     "required": false
+    },
+    "last7": {
+     "type": "NutritionAverages?",
+     "required": false
+    },
+    "adherence": {
+     "type": "NutritionAdherence",
+     "required": true
+    },
+    "energyBalance": {
+     "type": "EnergyBalance",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "NutritionTrend.swift"
+  },
+  "NutritionTrendDay": {
+   "fields": {
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "logged": {
+     "type": "Bool",
+     "required": true
+    },
+    "complete": {
+     "type": "Bool?",
+     "required": false
+    },
+    "counted": {
+     "type": "Bool",
+     "required": true
+    },
+    "entryCount": {
+     "type": "Int",
+     "required": true
+    },
+    "kcal": {
+     "type": "Double",
+     "required": true
+    },
+    "proteinG": {
+     "type": "Double",
+     "required": true
+    },
+    "carbsG": {
+     "type": "Double",
+     "required": true
+    },
+    "fatG": {
+     "type": "Double",
+     "required": true
+    },
+    "fiberG": {
+     "type": "Double",
+     "required": true
+    },
+    "sugarG": {
+     "type": "Double",
+     "required": true
+    },
+    "sodiumMg": {
+     "type": "Double",
+     "required": true
+    },
+    "waterMl": {
+     "type": "Double",
+     "required": true
+    },
+    "exerciseKcal": {
+     "type": "Double",
+     "required": true
+    },
+    "netKcal": {
+     "type": "Double",
+     "required": true
+    },
+    "targetKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "budgetKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "balanceKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "avg7Kcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "weightKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "trendKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "predictedTrendKg": {
+     "type": "Double?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "NutritionTrend.swift"
+  },
+  "NutritionWater": {
+   "fields": {
+    "totalMl": {
+     "type": "Double",
+     "required": true
+    },
+    "targetMl": {
+     "type": "Double?",
+     "required": false
+    },
+    "glassMl": {
+     "type": "Double",
+     "required": true
+    },
+    "logs": {
+     "type": "[WaterLog]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
   },
   "PeakEstimate": {
    "fields": {
@@ -2813,6 +4388,33 @@
     },
     "weeklyLoadTarget": {
      "type": "Double?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Furniture.swift"
+  },
+  "PhaseInput": {
+   "fields": {
+    "type": {
+     "type": "PhaseType?",
+     "required": false
+    },
+    "label": {
+     "type": "String?",
+     "required": false
+    },
+    "startDate": {
+     "type": "LocalDate?",
+     "required": false
+    },
+    "endDate": {
+     "type": "LocalDate?",
+     "required": false
+    },
+    "weeklyLoadTarget": {
+     "type": "Nullable<Double>?",
      "required": false
     }
    },
@@ -2981,6 +4583,111 @@
    "flatten": null,
    "file": "Today.swift"
   },
+  "RecentFoods": {
+   "fields": {
+    "recent": {
+     "type": "[Food]",
+     "required": true
+    },
+    "frequent": {
+     "type": "[Food]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "ResolvedMicro": {
+   "fields": {
+    "target": {
+     "type": "Double?",
+     "required": false
+    },
+    "max": {
+     "type": "Double?",
+     "required": false
+    },
+    "custom": {
+     "type": "Bool",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "ResolvedNutritionTargets": {
+   "fields": {
+    "kcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "proteinG": {
+     "type": "Double?",
+     "required": false
+    },
+    "carbsG": {
+     "type": "Double?",
+     "required": false
+    },
+    "fatG": {
+     "type": "Double?",
+     "required": false
+    },
+    "fiberG": {
+     "type": "Double?",
+     "required": false
+    },
+    "sugarG": {
+     "type": "Double?",
+     "required": false
+    },
+    "saturatedFatG": {
+     "type": "Double?",
+     "required": false
+    },
+    "sodiumMg": {
+     "type": "Double?",
+     "required": false
+    },
+    "waterMl": {
+     "type": "Double?",
+     "required": false
+    },
+    "exerciseAdjust": {
+     "type": "ExerciseAdjust",
+     "required": true
+    },
+    "glassMl": {
+     "type": "Double",
+     "required": true
+    },
+    "micros": {
+     "type": "[String: ResolvedMicro]",
+     "required": true
+    },
+    "maintenance": {
+     "type": "NutritionMaintenance?",
+     "required": false
+    },
+    "deficitKcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "expectedRatePerWeekKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "warnings": {
+     "type": "[String]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
   "RestingHrSummary": {
    "fields": {
     "today": {
@@ -3034,6 +4741,21 @@
    "flatten": null,
    "file": "Workout.swift"
   },
+  "ReviewResult": {
+   "fields": {
+    "changed": {
+     "type": "Int",
+     "required": true
+    },
+    "reviewed": {
+     "type": "Bool",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
   "RowStepOptions": {
    "fields": {
     "strokeRateLow": {
@@ -3048,6 +4770,64 @@
    "ignore": [],
    "flatten": null,
    "file": "Workout.swift"
+  },
+  "SavedMeal": {
+   "fields": {
+    "id": {
+     "type": "String",
+     "required": true
+    },
+    "name": {
+     "type": "String",
+     "required": true
+    },
+    "note": {
+     "type": "String?",
+     "required": false
+    },
+    "defaultMeal": {
+     "type": "MealSlot?",
+     "required": false
+    },
+    "yields": {
+     "type": "Double",
+     "required": true
+    },
+    "items": {
+     "type": "[FoodItem]",
+     "required": true
+    },
+    "totals": {
+     "type": "Nutrients",
+     "required": true
+    },
+    "perPortion": {
+     "type": "Nutrients",
+     "required": true
+    },
+    "createdAt": {
+     "type": "IsoInstant",
+     "required": true
+    },
+    "updatedAt": {
+     "type": "IsoInstant",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "SavedMeals": {
+   "fields": {
+    "meals": {
+     "type": "[SavedMeal]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
   },
   "SearchGroup": {
    "fields": {
@@ -3146,6 +4926,18 @@
     },
     "garminAutoPushDays": {
      "type": "Int?",
+     "required": false
+    },
+    "sex": {
+     "type": "Sex?",
+     "required": false
+    },
+    "birthYear": {
+     "type": "Int?",
+     "required": false
+    },
+    "goals": {
+     "type": "String?",
      "required": false
     }
    },
@@ -3963,6 +5755,49 @@
    "flatten": null,
    "file": "Workout.swift"
   },
+  "TargetValues": {
+   "fields": {
+    "kcal": {
+     "type": "Double?",
+     "required": false
+    },
+    "proteinG": {
+     "type": "Double?",
+     "required": false
+    },
+    "carbsG": {
+     "type": "Double?",
+     "required": false
+    },
+    "fatG": {
+     "type": "Double?",
+     "required": false
+    },
+    "fiberG": {
+     "type": "Double?",
+     "required": false
+    },
+    "sugarG": {
+     "type": "Double?",
+     "required": false
+    },
+    "saturatedFatG": {
+     "type": "Double?",
+     "required": false
+    },
+    "sodiumMg": {
+     "type": "Double?",
+     "required": false
+    },
+    "waterMl": {
+     "type": "Double?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
   "TextIssue": {
    "fields": {
     "line": {
@@ -4015,6 +5850,33 @@
     "note": {
      "type": "String?",
      "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Account.swift"
+  },
+  "ThresholdInput": {
+   "fields": {
+    "kind": {
+     "type": "ThresholdKind",
+     "required": true
+    },
+    "sport": {
+     "type": "String",
+     "required": true
+    },
+    "value": {
+     "type": "Double",
+     "required": true
+    },
+    "effectiveFrom": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "source": {
+     "type": "ThresholdSource",
+     "required": true
     }
    },
    "ignore": [],
@@ -4136,6 +5998,10 @@
     "pendingLogs": {
      "type": "[Activity]",
      "required": true
+    },
+    "nutrition": {
+     "type": "NutritionSnapshot?",
+     "required": false
     }
    },
    "ignore": [],
@@ -4168,6 +6034,75 @@
    "ignore": [],
    "flatten": null,
    "file": "Today.swift"
+  },
+  "WaterDay": {
+   "fields": {
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "totalMl": {
+     "type": "Double",
+     "required": true
+    },
+    "targetMl": {
+     "type": "Double?",
+     "required": false
+    },
+    "glassMl": {
+     "type": "Double",
+     "required": true
+    },
+    "logs": {
+     "type": "[WaterLog]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "WaterLog": {
+   "fields": {
+    "id": {
+     "type": "String",
+     "required": true
+    },
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "time": {
+     "type": "String?",
+     "required": false
+    },
+    "ml": {
+     "type": "Double",
+     "required": true
+    },
+    "createdAt": {
+     "type": "IsoInstant",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
+  },
+  "WaterLogResult": {
+   "fields": {
+    "log": {
+     "type": "WaterLog",
+     "required": true
+    },
+    "day": {
+     "type": "WaterDay",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Nutrition.swift"
   },
   "WeekHighlights": {
    "fields": {
@@ -4473,6 +6408,58 @@
      "type": "Double?",
      "required": false
     },
+    "projectedDistanceM": {
+     "type": "Double?",
+     "required": false
+    },
+    "rampSec": {
+     "type": "Double?",
+     "required": false
+    },
+    "rampLoad": {
+     "type": "Double?",
+     "required": false
+    },
+    "rampDistanceM": {
+     "type": "Double?",
+     "required": false
+    },
+    "doneSessions": {
+     "type": "Int?",
+     "required": false
+    },
+    "remainingSessions": {
+     "type": "Int?",
+     "required": false
+    },
+    "projectedSessions": {
+     "type": "Int?",
+     "required": false
+    },
+    "projectedRuns": {
+     "type": "Int?",
+     "required": false
+    },
+    "prevProjectedSec": {
+     "type": "Double?",
+     "required": false
+    },
+    "prevProjectedLoad": {
+     "type": "Double?",
+     "required": false
+    },
+    "prevProjectedDistanceM": {
+     "type": "Double?",
+     "required": false
+    },
+    "prevSessions": {
+     "type": "Int?",
+     "required": false
+    },
+    "prevRuns": {
+     "type": "Int?",
+     "required": false
+    },
     "isProjected": {
      "type": "Bool",
      "required": true
@@ -4528,6 +6515,179 @@
    "ignore": [],
    "flatten": null,
    "file": "Weeks.swift"
+  },
+  "WeightGoalInput": {
+   "fields": {
+    "targetKg": {
+     "type": "Double",
+     "required": true
+    },
+    "targetDate": {
+     "type": "LocalDate?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Weight.swift"
+  },
+  "WeightGoalProgress": {
+   "fields": {
+    "targetKg": {
+     "type": "Double",
+     "required": true
+    },
+    "targetDate": {
+     "type": "LocalDate?",
+     "required": false
+    },
+    "startKg": {
+     "type": "Double",
+     "required": true
+    },
+    "startDate": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "remainingKg": {
+     "type": "Double",
+     "required": true
+    },
+    "progressPct": {
+     "type": "Double",
+     "required": true
+    },
+    "requiredRatePerWeekKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "projectedDate": {
+     "type": "LocalDate?",
+     "required": false
+    },
+    "status": {
+     "type": "WeightGoalStatus",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Weight.swift"
+  },
+  "WeightLogInput": {
+   "fields": {
+    "weightKg": {
+     "type": "Nullable<Double>",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Weight.swift"
+  },
+  "WeightLogResult": {
+   "fields": {
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "weightKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "thresholdUpdated": {
+     "type": "Bool",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Weight.swift"
+  },
+  "WeightPoint": {
+   "fields": {
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "weightKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "trendKg": {
+     "type": "Double",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Weight.swift"
+  },
+  "WeightReading": {
+   "fields": {
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "weightKg": {
+     "type": "Double",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Weight.swift"
+  },
+  "WeightSummary": {
+   "fields": {
+    "today": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "from": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "to": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "latest": {
+     "type": "WeightReading?",
+     "required": false
+    },
+    "trendKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "change7dKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "change28dKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "ratePerWeekKg": {
+     "type": "Double?",
+     "required": false
+    },
+    "entries": {
+     "type": "Int",
+     "required": true
+    },
+    "series": {
+     "type": "[WeightPoint]",
+     "required": true
+    },
+    "goal": {
+     "type": "WeightGoalProgress?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Weight.swift"
   },
   "WellnessCheckIn": {
    "fields": {
@@ -4874,6 +7034,59 @@
    "flatten": null,
    "file": "Workout.swift"
   },
+  "WorkoutTextFormat": {
+   "fields": {
+    "text": {
+     "type": "String",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Workout.swift"
+  },
+  "WorkoutTextMeta": {
+   "fields": {
+    "isKey": {
+     "type": "Bool?",
+     "required": false
+    },
+    "tags": {
+     "type": "[String]?",
+     "required": false
+    },
+    "intensity": {
+     "type": "IntensityClass?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Workout.swift"
+  },
+  "WorkoutTextParse": {
+   "fields": {
+    "structure": {
+     "type": "WorkoutStructure",
+     "required": true
+    },
+    "title": {
+     "type": "String?",
+     "required": false
+    },
+    "issues": {
+     "type": "[TextIssue]",
+     "required": true
+    },
+    "meta": {
+     "type": "WorkoutTextMeta?",
+     "required": false
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "Workout.swift"
+  },
   "ZoneSeconds": {
    "fields": {
     "zone": {
@@ -5021,6 +7234,18 @@
     "short"
    ]
   },
+  "EntrySource": {
+   "file": "Nutrition.swift",
+   "tolerant": true,
+   "values": [
+    "manual",
+    "agent",
+    "barcode",
+    "quick_add",
+    "copy",
+    "meal"
+   ]
+  },
   "EventPriority": {
    "file": "Common.swift",
    "tolerant": true,
@@ -5028,6 +7253,16 @@
     "A",
     "B",
     "C"
+   ]
+  },
+  "EventStatus": {
+   "file": "Common.swift",
+   "tolerant": true,
+   "values": [
+    "planned",
+    "completed",
+    "dnf",
+    "dns"
    ]
   },
   "ExecutionConfidence": {
@@ -5077,6 +7312,44 @@
     "under",
     "skipped",
     "extra"
+   ]
+  },
+  "ExerciseAdjust": {
+   "file": "Nutrition.swift",
+   "tolerant": true,
+   "values": [
+    "full",
+    "half",
+    "none"
+   ]
+  },
+  "FoodItemKind": {
+   "file": "Nutrition.swift",
+   "tolerant": true,
+   "values": [
+    "food",
+    "quick"
+   ]
+  },
+  "FoodSource": {
+   "file": "Nutrition.swift",
+   "tolerant": true,
+   "values": [
+    "usda",
+    "off",
+    "custom"
+   ]
+  },
+  "FoodSourceDetail": {
+   "file": "Nutrition.swift",
+   "tolerant": true,
+   "values": [
+    "usda_foundation",
+    "usda_sr",
+    "usda_survey",
+    "usda_branded",
+    "off",
+    "custom"
    ]
   },
   "FormZone": {
@@ -5197,6 +7470,25 @@
     "duration",
     "device",
     "manual"
+   ]
+  },
+  "MaintenanceMethod": {
+   "file": "Nutrition.swift",
+   "tolerant": true,
+   "values": [
+    "tdee_override",
+    "mifflin_st_jeor",
+    "observed"
+   ]
+  },
+  "MealSlot": {
+   "file": "Nutrition.swift",
+   "tolerant": true,
+   "values": [
+    "breakfast",
+    "lunch",
+    "dinner",
+    "snacks"
    ]
   },
   "MeasureType": {
@@ -5438,6 +7730,23 @@
     "ramp"
    ]
   },
+  "TargetsMode": {
+   "file": "Nutrition.swift",
+   "tolerant": true,
+   "values": [
+    "manual",
+    "tdee"
+   ]
+  },
+  "TdeeSource": {
+   "file": "Nutrition.swift",
+   "tolerant": true,
+   "values": [
+    "formula",
+    "observed",
+    "manual"
+   ]
+  },
   "ThemePreference": {
    "file": "Account.swift",
    "tolerant": true,
@@ -5484,6 +7793,17 @@
    "values": [
     "monday",
     "sunday"
+   ]
+  },
+  "WeightGoalStatus": {
+   "file": "Weight.swift",
+   "tolerant": true,
+   "values": [
+    "reached",
+    "on_track",
+    "behind",
+    "wrong_direction",
+    "no_data"
    ]
   },
   "WorkoutEnvironment": {

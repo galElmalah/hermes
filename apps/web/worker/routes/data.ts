@@ -10,7 +10,7 @@ import { getToday, validate } from '../services/context';
 import { MAX_IMPORT_BYTES, limitBody } from '../middleware/limits';
 
 /** Bump when the backup layout changes; import accepts versions ≤ this. */
-export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_SCHEMA_VERSION = 2; // 2: nutrition tables (v1 backups still import)
 export const BACKUP_FORMAT = 'cadence-backup';
 
 /**
@@ -32,11 +32,18 @@ const BACKUP_TABLES = [
   'workouts',
   'gear',
   'activity_gear', // after activities and gear (it references both)
+  // nutrition (docs/NUTRITION.md); JSON columns are exported as their stored text
+  'foods',
+  'food_entries',
+  'saved_meals',
+  'water_logs',
+  'nutrition_targets',
+  'nutrition_days',
 ] as const;
 type BackupTable = (typeof BACKUP_TABLES)[number];
 
 /** Tables that must be empty before an import (templates/settings are replaced instead). */
-const MUST_BE_EMPTY: BackupTable[] = ['thresholds', 'events', 'phases', 'day_markers', 'day_notes', 'week_notes', 'wellness_days', 'activities', 'workouts', 'gear', 'activity_gear'];
+const MUST_BE_EMPTY: BackupTable[] = ['thresholds', 'events', 'phases', 'day_markers', 'day_notes', 'week_notes', 'wellness_days', 'activities', 'workouts', 'gear', 'activity_gear', 'foods', 'food_entries', 'saved_meals', 'water_logs', 'nutrition_targets', 'nutrition_days'];
 
 const ORDER_BY: Record<BackupTable, string> = {
   settings: 'id',
@@ -52,6 +59,12 @@ const ORDER_BY: Record<BackupTable, string> = {
   workouts: 'date, id',
   gear: 'id',
   activity_gear: 'activity_id, gear_id',
+  foods: 'id',
+  food_entries: 'date, created_at, rowid',
+  saved_meals: 'id',
+  water_logs: 'date, created_at, id',
+  nutrition_targets: 'effective_from',
+  nutrition_days: 'date',
 };
 
 const Backup = z.object({

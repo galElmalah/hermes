@@ -67,6 +67,21 @@ final class TodayScreenModelTests: XCTestCase {
         XCTAssertEqual(LogScales.label(checked.feelLabels, checked.feel), "Fresh")
     }
 
+    func testCheckInRatingCanBeCleared() throws {
+        // a tap on the selected dot sends `.some(nil)`: the rating clears locally and goes out as JSON null
+        let rated = today.checkingIn(feel: 4, soreness: 2)
+        let cleared = rated.checkingIn(feel: .some(nil))
+        XCTAssertNil(cleared.wellness.today?.feel)
+        XCTAssertEqual(cleared.wellness.today?.soreness, 2)
+
+        let input = try XCTUnwrap(WellnessCheckIn.ratings(feel: .some(nil)))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(input)) as? [String: Any])
+        XCTAssertTrue(json["feel"] is NSNull)
+        XCTAssertNil(json["soreness"])
+        XCTAssertEqual((try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(WellnessCheckIn.ratings(soreness: 3)!)) as? [String: Any]))["soreness"] as? Int, 3)
+        XCTAssertNil(WellnessCheckIn.ratings())
+    }
+
     func testWeekStrip() {
         let w = TodayScreenModel.build(today, units: .metric).week
         XCTAssertEqual(w.weekLabel, "W47")

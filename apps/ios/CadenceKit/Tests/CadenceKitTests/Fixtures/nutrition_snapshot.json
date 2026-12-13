@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-23",
+  "entryCount": 5,
+  "unreviewedCount": 0,
+  "kcal": 873,
+  "proteinG": 47.6,
+  "carbsG": 123.7,
+  "fatG": 19.9,
+  "exerciseKcal": 0,
+  "waterMl": 1000,
+  "last7": {
+    "loggedDays": 5,
+    "kcal": 1766,
+    "proteinG": 102.2,
+    "carbsG": 193.4,
+    "fatG": 61.6,
+    "fiberG": 23.1,
+    "sodiumMg": 1634,
+    "waterMl": 2250,
+    "exerciseKcal": 912,
+    "netKcal": 854,
+    "balanceKcal": -1429
+  },
+  "targetKcal": 1780,
+  "budgetKcal": 1780,
+  "remainingKcal": 907,
+  "targetProteinG": 145,
+  "targetWaterMl": 2500,
+  "weightTrendKg": 72.44,
+  "weightRatePerWeekKg": 0.13,
+  "observedTdeeKcal": 1611
+}

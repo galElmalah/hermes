@@ -7,12 +7,15 @@ declare global {
     interface Env {
       SESSION_SECRET: string;
       ENCRYPTION_KEY: string;
+      /** Optional USDA FoodData Central key (docs/NUTRITION.md); DEMO_KEY when unset. */
+      FDC_API_KEY?: string;
     }
   }
   // Newer `wrangler types` output declares a standalone global `Env` as well; augment it too.
   interface Env {
     SESSION_SECRET: string;
     ENCRYPTION_KEY: string;
+    FDC_API_KEY?: string;
   }
 }
 

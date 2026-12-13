@@ -1,0 +1,1753 @@
+{
+  "from": "2026-12-11",
+  "to": "2026-12-12",
+  "days": [
+    {
+      "date": "2026-12-11",
+      "meals": [
+        {
+          "meal": "breakfast",
+          "entries": [
+            {
+              "id": "fe_1wmhebvka6",
+              "date": "2026-12-11",
+              "meal": "breakfast",
+              "kind": "food",
+              "foodId": "usda:170894",
+              "name": "Yogurt, Greek, plain, nonfat",
+              "quantity": 200,
+              "unit": "g",
+              "grams": 200,
+              "nutrients": {
+                "kcal": 118,
+                "proteinG": 20.4,
+                "carbsG": 7.2,
+                "fatG": 0.8,
+                "fiberG": 0,
+                "sugarG": 6.5,
+                "saturatedFatG": 0.2,
+                "sodiumMg": 72,
+                "potassiumMg": 282,
+                "calciumMg": 220,
+                "ironMg": 0.1,
+                "vitaminCMg": 0,
+                "vitaminB12Ug": 1.5
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 59,
+                  "proteinG": 10.19,
+                  "carbsG": 3.6,
+                  "fatG": 0.39,
+                  "fiberG": 0,
+                  "sugarG": 3.24,
+                  "saturatedFatG": 0.12,
+                  "sodiumMg": 36,
+                  "potassiumMg": 141,
+                  "calciumMg": 110,
+                  "ironMg": 0.07,
+                  "vitaminCMg": 0,
+                  "vitaminB12Ug": 0.75
+                },
+                "servings": [
+                  {
+                    "label": "1 container (6 oz)",
+                    "grams": 170
+                  },
+                  {
+                    "label": "1 cup",
+                    "grams": 245
+                  }
+                ],
+                "sourceId": "170894",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.658Z",
+              "updatedAt": "2026-12-13T06:58:08.658Z",
+              "reviewedAt": "2026-12-13T06:58:08.658Z"
+            },
+            {
+              "id": "fe_iio3zu7x3l",
+              "date": "2026-12-11",
+              "meal": "breakfast",
+              "kind": "food",
+              "foodId": "usda:173944",
+              "name": "Bananas, raw",
+              "quantity": 1,
+              "unit": "1 medium (7\" to 7-7/8\" long)",
+              "grams": 118,
+              "nutrients": {
+                "kcal": 105,
+                "proteinG": 1.3,
+                "carbsG": 27,
+                "fatG": 0.4,
+                "fiberG": 3.1,
+                "sugarG": 14.4,
+                "saturatedFatG": 0.1,
+                "sodiumMg": 1.2,
+                "potassiumMg": 422.4,
+                "calciumMg": 5.9,
+                "ironMg": 0.3,
+                "vitaminCMg": 10.3,
+                "vitaminB6Mg": 0.4
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 89,
+                  "proteinG": 1.09,
+                  "carbsG": 22.84,
+                  "fatG": 0.33,
+                  "fiberG": 2.6,
+                  "sugarG": 12.23,
+                  "saturatedFatG": 0.11,
+                  "sodiumMg": 1,
+                  "potassiumMg": 358,
+                  "calciumMg": 5,
+                  "ironMg": 0.26,
+                  "vitaminCMg": 8.7,
+                  "vitaminB6Mg": 0.37
+                },
+                "servings": [
+                  {
+                    "label": "1 medium (7\" to 7-7/8\" long)",
+                    "grams": 118
+                  },
+                  {
+                    "label": "1 large",
+                    "grams": 136
+                  },
+                  {
+                    "label": "1 cup, sliced",
+                    "grams": 150
+                  }
+                ],
+                "sourceId": "173944",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.685Z",
+              "updatedAt": "2026-12-13T06:58:08.685Z",
+              "reviewedAt": "2026-12-13T06:58:08.685Z"
+            },
+            {
+              "id": "fe_gtv7mgwlax",
+              "date": "2026-12-11",
+              "meal": "breakfast",
+              "kind": "food",
+              "foodId": "usda:173904",
+              "name": "Cereals, oats, regular and quick, not fortified, dry",
+              "quantity": 40,
+              "unit": "g",
+              "grams": 40,
+              "nutrients": {
+                "kcal": 152,
+                "proteinG": 5.3,
+                "carbsG": 27.1,
+                "fatG": 2.6,
+                "fiberG": 4,
+                "sugarG": 0.4,
+                "saturatedFatG": 0.4,
+                "sodiumMg": 2.4,
+                "potassiumMg": 144.8,
+                "calciumMg": 20.8,
+                "ironMg": 1.7,
+                "magnesiumMg": 55.2,
+                "vitaminCMg": 0
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 379,
+                  "proteinG": 13.15,
+                  "carbsG": 67.7,
+                  "fatG": 6.52,
+                  "fiberG": 10.1,
+                  "sugarG": 0.99,
+                  "saturatedFatG": 1.11,
+                  "sodiumMg": 6,
+                  "potassiumMg": 362,
+                  "calciumMg": 52,
+                  "ironMg": 4.25,
+                  "vitaminCMg": 0,
+                  "magnesiumMg": 138
+                },
+                "servings": [
+                  {
+                    "label": "1/2 cup",
+                    "grams": 40
+                  },
+                  {
+                    "label": "1 cup",
+                    "grams": 81
+                  }
+                ],
+                "sourceId": "173904",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.696Z",
+              "updatedAt": "2026-12-13T06:58:08.696Z",
+              "reviewedAt": "2026-12-13T06:58:08.696Z"
+            }
+          ],
+          "totals": {
+            "kcal": 375,
+            "proteinG": 27,
+            "carbsG": 61.3,
+            "fatG": 3.8,
+            "fiberG": 7.1,
+            "sugarG": 21.3,
+            "saturatedFatG": 0.7,
+            "sodiumMg": 75.6,
+            "potassiumMg": 849.2,
+            "calciumMg": 246.7,
+            "ironMg": 2.1,
+            "magnesiumMg": 55.2,
+            "vitaminCMg": 10.3,
+            "vitaminB6Mg": 0.4,
+            "vitaminB12Ug": 1.5
+          }
+        },
+        {
+          "meal": "lunch",
+          "entries": [
+            {
+              "id": "fe_glt7im2ba6",
+              "date": "2026-12-11",
+              "meal": "lunch",
+              "kind": "food",
+              "foodId": "usda:171477",
+              "name": "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+              "quantity": 150,
+              "unit": "g",
+              "grams": 150,
+              "nutrients": {
+                "kcal": 248,
+                "proteinG": 46.5,
+                "carbsG": 0,
+                "fatG": 5.4,
+                "fiberG": 0,
+                "sugarG": 0,
+                "saturatedFatG": 1.5,
+                "sodiumMg": 111,
+                "potassiumMg": 384,
+                "calciumMg": 22.5,
+                "ironMg": 1.6,
+                "vitaminCMg": 0,
+                "vitaminB6Mg": 0.9
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 165,
+                  "proteinG": 31.02,
+                  "carbsG": 0,
+                  "fatG": 3.57,
+                  "fiberG": 0,
+                  "sugarG": 0,
+                  "saturatedFatG": 1.01,
+                  "sodiumMg": 74,
+                  "potassiumMg": 256,
+                  "calciumMg": 15,
+                  "ironMg": 1.04,
+                  "vitaminCMg": 0,
+                  "vitaminB6Mg": 0.6
+                },
+                "servings": [
+                  {
+                    "label": "1/2 breast",
+                    "grams": 86
+                  },
+                  {
+                    "label": "3 oz",
+                    "grams": 85
+                  }
+                ],
+                "sourceId": "171477",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.710Z",
+              "updatedAt": "2026-12-13T06:58:08.710Z",
+              "reviewedAt": "2026-12-13T06:58:08.710Z"
+            },
+            {
+              "id": "fe_job6fwkrcb",
+              "date": "2026-12-11",
+              "meal": "lunch",
+              "kind": "food",
+              "foodId": "usda:168878",
+              "name": "Rice, white, long-grain, regular, enriched, cooked",
+              "quantity": 180,
+              "unit": "g",
+              "grams": 180,
+              "nutrients": {
+                "kcal": 234,
+                "proteinG": 4.8,
+                "carbsG": 50.7,
+                "fatG": 0.5,
+                "fiberG": 0.7,
+                "sugarG": 0.1,
+                "saturatedFatG": 0.1,
+                "sodiumMg": 1.8,
+                "potassiumMg": 63,
+                "calciumMg": 18,
+                "ironMg": 2.2,
+                "vitaminCMg": 0
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 130,
+                  "proteinG": 2.69,
+                  "carbsG": 28.17,
+                  "fatG": 0.28,
+                  "fiberG": 0.4,
+                  "sugarG": 0.05,
+                  "saturatedFatG": 0.08,
+                  "sodiumMg": 1,
+                  "potassiumMg": 35,
+                  "calciumMg": 10,
+                  "ironMg": 1.2,
+                  "vitaminCMg": 0
+                },
+                "servings": [
+                  {
+                    "label": "1 cup",
+                    "grams": 158
+                  }
+                ],
+                "sourceId": "168878",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.746Z",
+              "updatedAt": "2026-12-13T06:58:08.746Z",
+              "reviewedAt": "2026-12-13T06:58:08.746Z"
+            },
+            {
+              "id": "fe_ek8ivspv47",
+              "date": "2026-12-11",
+              "meal": "lunch",
+              "kind": "food",
+              "foodId": "usda:170379",
+              "name": "Broccoli, raw",
+              "quantity": 100,
+              "unit": "g",
+              "grams": 100,
+              "nutrients": {
+                "kcal": 34,
+                "proteinG": 2.8,
+                "carbsG": 6.6,
+                "fatG": 0.4,
+                "fiberG": 2.6,
+                "sugarG": 1.7,
+                "saturatedFatG": 0,
+                "sodiumMg": 33,
+                "potassiumMg": 316,
+                "calciumMg": 47,
+                "ironMg": 0.7,
+                "vitaminCMg": 89.2,
+                "vitaminKUg": 101.6
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 34,
+                  "proteinG": 2.82,
+                  "carbsG": 6.64,
+                  "fatG": 0.37,
+                  "fiberG": 2.6,
+                  "sugarG": 1.7,
+                  "saturatedFatG": 0.04,
+                  "sodiumMg": 33,
+                  "potassiumMg": 316,
+                  "calciumMg": 47,
+                  "ironMg": 0.73,
+                  "vitaminCMg": 89.2,
+                  "vitaminKUg": 101.6
+                },
+                "servings": [
+                  {
+                    "label": "1 cup, chopped",
+                    "grams": 91
+                  }
+                ],
+                "sourceId": "170379",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.776Z",
+              "updatedAt": "2026-12-13T06:58:08.776Z",
+              "reviewedAt": "2026-12-13T06:58:08.776Z"
+            }
+          ],
+          "totals": {
+            "kcal": 516,
+            "proteinG": 54.1,
+            "carbsG": 57.3,
+            "fatG": 6.3,
+            "fiberG": 3.3,
+            "sugarG": 1.8,
+            "saturatedFatG": 1.6,
+            "sodiumMg": 145.8,
+            "potassiumMg": 763,
+            "calciumMg": 87.5,
+            "ironMg": 4.5,
+            "vitaminCMg": 89.2,
+            "vitaminKUg": 101.6,
+            "vitaminB6Mg": 0.9
+          }
+        },
+        {
+          "meal": "dinner",
+          "entries": [
+            {
+              "id": "fe_5k5vcgjyua",
+              "date": "2026-12-11",
+              "meal": "dinner",
+              "kind": "food",
+              "foodId": "usda:175167",
+              "name": "Fish, salmon, Atlantic, farmed, cooked, dry heat",
+              "quantity": 140,
+              "unit": "g",
+              "grams": 140,
+              "nutrients": {
+                "kcal": 288,
+                "proteinG": 30.9,
+                "carbsG": 0,
+                "fatG": 17.3,
+                "fiberG": 0,
+                "sugarG": 0,
+                "saturatedFatG": 3.5,
+                "sodiumMg": 85.4,
+                "potassiumMg": 537.6,
+                "calciumMg": 21,
+                "ironMg": 0.5,
+                "vitaminCMg": 5.2,
+                "vitaminDUg": 18.3,
+                "vitaminB12Ug": 3.9
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 206,
+                  "proteinG": 22.1,
+                  "carbsG": 0,
+                  "fatG": 12.35,
+                  "fiberG": 0,
+                  "sugarG": 0,
+                  "saturatedFatG": 2.5,
+                  "sodiumMg": 61,
+                  "potassiumMg": 384,
+                  "calciumMg": 15,
+                  "ironMg": 0.34,
+                  "vitaminCMg": 3.7,
+                  "vitaminDUg": 13.1,
+                  "vitaminB12Ug": 2.8
+                },
+                "servings": [
+                  {
+                    "label": "1 fillet",
+                    "grams": 178
+                  },
+                  {
+                    "label": "3 oz",
+                    "grams": 85
+                  }
+                ],
+                "sourceId": "175167",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.805Z",
+              "updatedAt": "2026-12-13T06:58:08.805Z",
+              "reviewedAt": "2026-12-13T06:58:08.805Z"
+            },
+            {
+              "id": "fe_zceertom88",
+              "date": "2026-12-11",
+              "meal": "dinner",
+              "kind": "food",
+              "foodId": "usda:168928",
+              "name": "Pasta, cooked, enriched, without added salt",
+              "quantity": 150,
+              "unit": "g",
+              "grams": 150,
+              "nutrients": {
+                "kcal": 237,
+                "proteinG": 8.7,
+                "carbsG": 46.3,
+                "fatG": 1.4,
+                "fiberG": 2.7,
+                "sugarG": 0.8,
+                "saturatedFatG": 0.3,
+                "sodiumMg": 1.5,
+                "potassiumMg": 66,
+                "calciumMg": 10.5,
+                "ironMg": 1.9,
+                "vitaminCMg": 0
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 158,
+                  "proteinG": 5.8,
+                  "carbsG": 30.86,
+                  "fatG": 0.93,
+                  "fiberG": 1.8,
+                  "sugarG": 0.56,
+                  "saturatedFatG": 0.18,
+                  "sodiumMg": 1,
+                  "potassiumMg": 44,
+                  "calciumMg": 7,
+                  "ironMg": 1.28,
+                  "vitaminCMg": 0
+                },
+                "servings": [
+                  {
+                    "label": "1 cup",
+                    "grams": 140
+                  }
+                ],
+                "sourceId": "168928",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.836Z",
+              "updatedAt": "2026-12-13T06:58:08.836Z",
+              "reviewedAt": "2026-12-13T06:58:08.836Z"
+            },
+            {
+              "id": "fe_19sjb01mz6",
+              "date": "2026-12-11",
+              "meal": "dinner",
+              "kind": "food",
+              "foodId": "usda:171413",
+              "name": "Oil, olive, salad or cooking",
+              "quantity": 10,
+              "unit": "g",
+              "grams": 10,
+              "nutrients": {
+                "kcal": 88,
+                "proteinG": 0,
+                "carbsG": 0,
+                "fatG": 10,
+                "fiberG": 0,
+                "sugarG": 0,
+                "saturatedFatG": 1.4,
+                "sodiumMg": 0.2,
+                "potassiumMg": 0.1,
+                "calciumMg": 0.1,
+                "ironMg": 0.1,
+                "vitaminCMg": 0
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 884,
+                  "proteinG": 0,
+                  "carbsG": 0,
+                  "fatG": 100,
+                  "fiberG": 0,
+                  "sugarG": 0,
+                  "saturatedFatG": 13.81,
+                  "sodiumMg": 2,
+                  "potassiumMg": 1,
+                  "calciumMg": 1,
+                  "ironMg": 0.56,
+                  "vitaminCMg": 0
+                },
+                "servings": [
+                  {
+                    "label": "1 tbsp",
+                    "grams": 13.5
+                  },
+                  {
+                    "label": "1 tsp",
+                    "grams": 4.5
+                  }
+                ],
+                "sourceId": "171413",
+                "dataType": "SR Legacy",
+                "densityGPerMl": 0.92
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.849Z",
+              "updatedAt": "2026-12-13T06:58:08.849Z",
+              "reviewedAt": "2026-12-13T06:58:08.849Z"
+            }
+          ],
+          "totals": {
+            "kcal": 613,
+            "proteinG": 39.6,
+            "carbsG": 46.3,
+            "fatG": 28.7,
+            "fiberG": 2.7,
+            "sugarG": 0.8,
+            "saturatedFatG": 5.2,
+            "sodiumMg": 87.1,
+            "potassiumMg": 603.7,
+            "calciumMg": 31.6,
+            "ironMg": 2.5,
+            "vitaminCMg": 5.2,
+            "vitaminDUg": 18.3,
+            "vitaminB12Ug": 3.9
+          }
+        },
+        {
+          "meal": "snacks",
+          "entries": [
+            {
+              "id": "fe_li4nflzuiz",
+              "date": "2026-12-11",
+              "meal": "snacks",
+              "kind": "food",
+              "foodId": "usda:171688",
+              "name": "Apples, raw, with skin",
+              "quantity": 1,
+              "unit": "1 medium",
+              "grams": 182,
+              "nutrients": {
+                "kcal": 95,
+                "proteinG": 0.5,
+                "carbsG": 25.1,
+                "fatG": 0.3,
+                "fiberG": 4.4,
+                "sugarG": 18.9,
+                "saturatedFatG": 0.1,
+                "sodiumMg": 1.8,
+                "potassiumMg": 194.7,
+                "calciumMg": 10.9,
+                "ironMg": 0.2,
+                "vitaminCMg": 8.4
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 52,
+                  "proteinG": 0.26,
+                  "carbsG": 13.81,
+                  "fatG": 0.17,
+                  "fiberG": 2.4,
+                  "sugarG": 10.39,
+                  "saturatedFatG": 0.03,
+                  "sodiumMg": 1,
+                  "potassiumMg": 107,
+                  "calciumMg": 6,
+                  "ironMg": 0.12,
+                  "vitaminCMg": 4.6
+                },
+                "servings": [
+                  {
+                    "label": "1 medium",
+                    "grams": 182
+                  },
+                  {
+                    "label": "1 cup, sliced",
+                    "grams": 109
+                  }
+                ],
+                "sourceId": "171688",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.874Z",
+              "updatedAt": "2026-12-13T06:58:08.874Z",
+              "reviewedAt": "2026-12-13T06:58:08.874Z"
+            }
+          ],
+          "totals": {
+            "kcal": 95,
+            "proteinG": 0.5,
+            "carbsG": 25.1,
+            "fatG": 0.3,
+            "fiberG": 4.4,
+            "sugarG": 18.9,
+            "saturatedFatG": 0.1,
+            "sodiumMg": 1.8,
+            "potassiumMg": 194.7,
+            "calciumMg": 10.9,
+            "ironMg": 0.2,
+            "vitaminCMg": 8.4
+          }
+        }
+      ],
+      "totals": {
+        "kcal": 1599,
+        "proteinG": 121.2,
+        "carbsG": 190,
+        "fatG": 39.1,
+        "fiberG": 17.5,
+        "sugarG": 42.8,
+        "saturatedFatG": 7.6,
+        "sodiumMg": 310.3,
+        "potassiumMg": 2410.6,
+        "calciumMg": 376.7,
+        "ironMg": 9.3,
+        "magnesiumMg": 55.2,
+        "vitaminCMg": 113.1,
+        "vitaminDUg": 18.3,
+        "vitaminKUg": 101.6,
+        "vitaminB6Mg": 1.3,
+        "vitaminB12Ug": 5.4
+      },
+      "entryCount": 10,
+      "unreviewedCount": 0,
+      "microsCoveragePct": 100,
+      "macroSplit": {
+        "proteinPct": 30,
+        "carbsPct": 48,
+        "fatPct": 22,
+        "alcoholPct": 0
+      },
+      "targets": {
+        "exerciseAdjust": "full",
+        "glassMl": 250,
+        "micros": {
+          "proteinG": {
+            "custom": false,
+            "target": 50
+          },
+          "carbsG": {
+            "custom": false,
+            "target": 275
+          },
+          "fatG": {
+            "custom": false,
+            "target": 78
+          },
+          "fiberG": {
+            "custom": false,
+            "target": 28
+          },
+          "saturatedFatG": {
+            "custom": false,
+            "max": 20
+          },
+          "cholesterolMg": {
+            "custom": false,
+            "max": 300
+          },
+          "sodiumMg": {
+            "custom": false,
+            "max": 2300
+          },
+          "potassiumMg": {
+            "custom": false,
+            "target": 4700
+          },
+          "calciumMg": {
+            "custom": false,
+            "target": 1300,
+            "max": 2500
+          },
+          "ironMg": {
+            "custom": false,
+            "target": 18,
+            "max": 45
+          },
+          "magnesiumMg": {
+            "custom": false,
+            "target": 420
+          },
+          "zincMg": {
+            "custom": false,
+            "target": 11,
+            "max": 40
+          },
+          "vitaminAUg": {
+            "custom": false,
+            "target": 900,
+            "max": 3000
+          },
+          "vitaminCMg": {
+            "custom": false,
+            "target": 90,
+            "max": 2000
+          },
+          "vitaminDUg": {
+            "custom": false,
+            "target": 20,
+            "max": 100
+          },
+          "vitaminEMg": {
+            "custom": false,
+            "target": 15,
+            "max": 1000
+          },
+          "vitaminKUg": {
+            "custom": false,
+            "target": 120
+          },
+          "vitaminB6Mg": {
+            "custom": false,
+            "target": 1.7,
+            "max": 100
+          },
+          "vitaminB12Ug": {
+            "custom": false,
+            "target": 2.4
+          },
+          "folateUg": {
+            "custom": false,
+            "target": 400
+          },
+          "caffeineMg": {
+            "custom": false,
+            "max": 400
+          }
+        },
+        "warnings": [
+          "Macro targets add up to 2026 kcal, not the 1770 kcal target."
+        ],
+        "kcal": 1770,
+        "maintenance": {
+          "method": "mifflin_st_jeor",
+          "tdeeKcal": 2322,
+          "bmrKcal": 1689,
+          "weightKg": 73.9,
+          "heightCm": 180,
+          "ageYears": 36,
+          "activityFactor": 1.375
+        },
+        "deficitKcal": 552,
+        "expectedRatePerWeekKg": -0.5,
+        "proteinG": 148,
+        "carbsG": 210,
+        "fatG": 66,
+        "fiberG": 30,
+        "waterMl": 2500
+      },
+      "exercise": {
+        "kcal": 285,
+        "countedKcal": 285,
+        "activities": [
+          {
+            "id": "act_8hgvqjys1z",
+            "title": "Strength B — single leg & core",
+            "sport": "strength",
+            "kcal": 285
+          }
+        ]
+      },
+      "remaining": {
+        "kcal": 456,
+        "proteinG": 26.8,
+        "carbsG": 20,
+        "fatG": 26.9,
+        "fiberG": 12.5,
+        "waterMl": 2500
+      },
+      "netKcal": 1314,
+      "water": {
+        "totalMl": 0,
+        "glassMl": 250,
+        "logs": [],
+        "targetMl": 2500
+      },
+      "complete": null,
+      "budgetKcal": 2055
+    },
+    {
+      "date": "2026-12-12",
+      "meals": [
+        {
+          "meal": "breakfast",
+          "entries": [
+            {
+              "id": "fe_hnp9y5j0rz",
+              "date": "2026-12-12",
+              "meal": "breakfast",
+              "kind": "food",
+              "foodId": "usda:170894",
+              "name": "Yogurt, Greek, plain, nonfat",
+              "quantity": 200,
+              "unit": "g",
+              "grams": 200,
+              "nutrients": {
+                "kcal": 118,
+                "proteinG": 20.4,
+                "carbsG": 7.2,
+                "fatG": 0.8,
+                "fiberG": 0,
+                "sugarG": 6.5,
+                "saturatedFatG": 0.2,
+                "sodiumMg": 72,
+                "potassiumMg": 282,
+                "calciumMg": 220,
+                "ironMg": 0.1,
+                "vitaminCMg": 0,
+                "vitaminB12Ug": 1.5
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 59,
+                  "proteinG": 10.19,
+                  "carbsG": 3.6,
+                  "fatG": 0.39,
+                  "fiberG": 0,
+                  "sugarG": 3.24,
+                  "saturatedFatG": 0.12,
+                  "sodiumMg": 36,
+                  "potassiumMg": 141,
+                  "calciumMg": 110,
+                  "ironMg": 0.07,
+                  "vitaminCMg": 0,
+                  "vitaminB12Ug": 0.75
+                },
+                "servings": [
+                  {
+                    "label": "1 container (6 oz)",
+                    "grams": 170
+                  },
+                  {
+                    "label": "1 cup",
+                    "grams": 245
+                  }
+                ],
+                "sourceId": "170894",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.455Z",
+              "updatedAt": "2026-12-13T06:58:08.455Z",
+              "reviewedAt": "2026-12-13T06:58:08.455Z"
+            },
+            {
+              "id": "fe_vndl066l7e",
+              "date": "2026-12-12",
+              "meal": "breakfast",
+              "kind": "food",
+              "foodId": "usda:173944",
+              "name": "Bananas, raw",
+              "quantity": 1,
+              "unit": "1 medium (7\" to 7-7/8\" long)",
+              "grams": 118,
+              "nutrients": {
+                "kcal": 105,
+                "proteinG": 1.3,
+                "carbsG": 27,
+                "fatG": 0.4,
+                "fiberG": 3.1,
+                "sugarG": 14.4,
+                "saturatedFatG": 0.1,
+                "sodiumMg": 1.2,
+                "potassiumMg": 422.4,
+                "calciumMg": 5.9,
+                "ironMg": 0.3,
+                "vitaminCMg": 10.3,
+                "vitaminB6Mg": 0.4
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 89,
+                  "proteinG": 1.09,
+                  "carbsG": 22.84,
+                  "fatG": 0.33,
+                  "fiberG": 2.6,
+                  "sugarG": 12.23,
+                  "saturatedFatG": 0.11,
+                  "sodiumMg": 1,
+                  "potassiumMg": 358,
+                  "calciumMg": 5,
+                  "ironMg": 0.26,
+                  "vitaminCMg": 8.7,
+                  "vitaminB6Mg": 0.37
+                },
+                "servings": [
+                  {
+                    "label": "1 medium (7\" to 7-7/8\" long)",
+                    "grams": 118
+                  },
+                  {
+                    "label": "1 large",
+                    "grams": 136
+                  },
+                  {
+                    "label": "1 cup, sliced",
+                    "grams": 150
+                  }
+                ],
+                "sourceId": "173944",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.484Z",
+              "updatedAt": "2026-12-13T06:58:08.484Z",
+              "reviewedAt": "2026-12-13T06:58:08.484Z"
+            },
+            {
+              "id": "fe_o0zctgaqj7",
+              "date": "2026-12-12",
+              "meal": "breakfast",
+              "kind": "food",
+              "foodId": "usda:173904",
+              "name": "Cereals, oats, regular and quick, not fortified, dry",
+              "quantity": 40,
+              "unit": "g",
+              "grams": 40,
+              "nutrients": {
+                "kcal": 152,
+                "proteinG": 5.3,
+                "carbsG": 27.1,
+                "fatG": 2.6,
+                "fiberG": 4,
+                "sugarG": 0.4,
+                "saturatedFatG": 0.4,
+                "sodiumMg": 2.4,
+                "potassiumMg": 144.8,
+                "calciumMg": 20.8,
+                "ironMg": 1.7,
+                "magnesiumMg": 55.2,
+                "vitaminCMg": 0
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 379,
+                  "proteinG": 13.15,
+                  "carbsG": 67.7,
+                  "fatG": 6.52,
+                  "fiberG": 10.1,
+                  "sugarG": 0.99,
+                  "saturatedFatG": 1.11,
+                  "sodiumMg": 6,
+                  "potassiumMg": 362,
+                  "calciumMg": 52,
+                  "ironMg": 4.25,
+                  "vitaminCMg": 0,
+                  "magnesiumMg": 138
+                },
+                "servings": [
+                  {
+                    "label": "1/2 cup",
+                    "grams": 40
+                  },
+                  {
+                    "label": "1 cup",
+                    "grams": 81
+                  }
+                ],
+                "sourceId": "173904",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.502Z",
+              "updatedAt": "2026-12-13T06:58:08.502Z",
+              "reviewedAt": "2026-12-13T06:58:08.502Z"
+            }
+          ],
+          "totals": {
+            "kcal": 375,
+            "proteinG": 27,
+            "carbsG": 61.3,
+            "fatG": 3.8,
+            "fiberG": 7.1,
+            "sugarG": 21.3,
+            "saturatedFatG": 0.7,
+            "sodiumMg": 75.6,
+            "potassiumMg": 849.2,
+            "calciumMg": 246.7,
+            "ironMg": 2.1,
+            "magnesiumMg": 55.2,
+            "vitaminCMg": 10.3,
+            "vitaminB6Mg": 0.4,
+            "vitaminB12Ug": 1.5
+          }
+        },
+        {
+          "meal": "lunch",
+          "entries": [
+            {
+              "id": "fe_ftb0pfc2aw",
+              "date": "2026-12-12",
+              "meal": "lunch",
+              "kind": "food",
+              "foodId": "usda:171477",
+              "name": "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+              "quantity": 150,
+              "unit": "g",
+              "grams": 150,
+              "nutrients": {
+                "kcal": 248,
+                "proteinG": 46.5,
+                "carbsG": 0,
+                "fatG": 5.4,
+                "fiberG": 0,
+                "sugarG": 0,
+                "saturatedFatG": 1.5,
+                "sodiumMg": 111,
+                "potassiumMg": 384,
+                "calciumMg": 22.5,
+                "ironMg": 1.6,
+                "vitaminCMg": 0,
+                "vitaminB6Mg": 0.9
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 165,
+                  "proteinG": 31.02,
+                  "carbsG": 0,
+                  "fatG": 3.57,
+                  "fiberG": 0,
+                  "sugarG": 0,
+                  "saturatedFatG": 1.01,
+                  "sodiumMg": 74,
+                  "potassiumMg": 256,
+                  "calciumMg": 15,
+                  "ironMg": 1.04,
+                  "vitaminCMg": 0,
+                  "vitaminB6Mg": 0.6
+                },
+                "servings": [
+                  {
+                    "label": "1/2 breast",
+                    "grams": 86
+                  },
+                  {
+                    "label": "3 oz",
+                    "grams": 85
+                  }
+                ],
+                "sourceId": "171477",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.535Z",
+              "updatedAt": "2026-12-13T06:58:08.535Z",
+              "reviewedAt": "2026-12-13T06:58:08.535Z"
+            },
+            {
+              "id": "fe_yfrh9txnu0",
+              "date": "2026-12-12",
+              "meal": "lunch",
+              "kind": "food",
+              "foodId": "usda:168878",
+              "name": "Rice, white, long-grain, regular, enriched, cooked",
+              "quantity": 180,
+              "unit": "g",
+              "grams": 180,
+              "nutrients": {
+                "kcal": 234,
+                "proteinG": 4.8,
+                "carbsG": 50.7,
+                "fatG": 0.5,
+                "fiberG": 0.7,
+                "sugarG": 0.1,
+                "saturatedFatG": 0.1,
+                "sodiumMg": 1.8,
+                "potassiumMg": 63,
+                "calciumMg": 18,
+                "ironMg": 2.2,
+                "vitaminCMg": 0
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 130,
+                  "proteinG": 2.69,
+                  "carbsG": 28.17,
+                  "fatG": 0.28,
+                  "fiberG": 0.4,
+                  "sugarG": 0.05,
+                  "saturatedFatG": 0.08,
+                  "sodiumMg": 1,
+                  "potassiumMg": 35,
+                  "calciumMg": 10,
+                  "ironMg": 1.2,
+                  "vitaminCMg": 0
+                },
+                "servings": [
+                  {
+                    "label": "1 cup",
+                    "grams": 158
+                  }
+                ],
+                "sourceId": "168878",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.560Z",
+              "updatedAt": "2026-12-13T06:58:08.560Z",
+              "reviewedAt": "2026-12-13T06:58:08.560Z"
+            },
+            {
+              "id": "fe_xtyhphzl10",
+              "date": "2026-12-12",
+              "meal": "lunch",
+              "kind": "food",
+              "foodId": "usda:170379",
+              "name": "Broccoli, raw",
+              "quantity": 100,
+              "unit": "g",
+              "grams": 100,
+              "nutrients": {
+                "kcal": 34,
+                "proteinG": 2.8,
+                "carbsG": 6.6,
+                "fatG": 0.4,
+                "fiberG": 2.6,
+                "sugarG": 1.7,
+                "saturatedFatG": 0,
+                "sodiumMg": 33,
+                "potassiumMg": 316,
+                "calciumMg": 47,
+                "ironMg": 0.7,
+                "vitaminCMg": 89.2,
+                "vitaminKUg": 101.6
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 34,
+                  "proteinG": 2.82,
+                  "carbsG": 6.64,
+                  "fatG": 0.37,
+                  "fiberG": 2.6,
+                  "sugarG": 1.7,
+                  "saturatedFatG": 0.04,
+                  "sodiumMg": 33,
+                  "potassiumMg": 316,
+                  "calciumMg": 47,
+                  "ironMg": 0.73,
+                  "vitaminCMg": 89.2,
+                  "vitaminKUg": 101.6
+                },
+                "servings": [
+                  {
+                    "label": "1 cup, chopped",
+                    "grams": 91
+                  }
+                ],
+                "sourceId": "170379",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.586Z",
+              "updatedAt": "2026-12-13T06:58:08.586Z",
+              "reviewedAt": "2026-12-13T06:58:08.586Z"
+            }
+          ],
+          "totals": {
+            "kcal": 516,
+            "proteinG": 54.1,
+            "carbsG": 57.3,
+            "fatG": 6.3,
+            "fiberG": 3.3,
+            "sugarG": 1.8,
+            "saturatedFatG": 1.6,
+            "sodiumMg": 145.8,
+            "potassiumMg": 763,
+            "calciumMg": 87.5,
+            "ironMg": 4.5,
+            "vitaminCMg": 89.2,
+            "vitaminKUg": 101.6,
+            "vitaminB6Mg": 0.9
+          }
+        },
+        {
+          "meal": "dinner",
+          "entries": [
+            {
+              "id": "fe_dnr75x0dzg",
+              "date": "2026-12-12",
+              "meal": "dinner",
+              "kind": "food",
+              "foodId": "usda:175167",
+              "name": "Fish, salmon, Atlantic, farmed, cooked, dry heat",
+              "quantity": 140,
+              "unit": "g",
+              "grams": 140,
+              "nutrients": {
+                "kcal": 288,
+                "proteinG": 30.9,
+                "carbsG": 0,
+                "fatG": 17.3,
+                "fiberG": 0,
+                "sugarG": 0,
+                "saturatedFatG": 3.5,
+                "sodiumMg": 85.4,
+                "potassiumMg": 537.6,
+                "calciumMg": 21,
+                "ironMg": 0.5,
+                "vitaminCMg": 5.2,
+                "vitaminDUg": 18.3,
+                "vitaminB12Ug": 3.9
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 206,
+                  "proteinG": 22.1,
+                  "carbsG": 0,
+                  "fatG": 12.35,
+                  "fiberG": 0,
+                  "sugarG": 0,
+                  "saturatedFatG": 2.5,
+                  "sodiumMg": 61,
+                  "potassiumMg": 384,
+                  "calciumMg": 15,
+                  "ironMg": 0.34,
+                  "vitaminCMg": 3.7,
+                  "vitaminDUg": 13.1,
+                  "vitaminB12Ug": 2.8
+                },
+                "servings": [
+                  {
+                    "label": "1 fillet",
+                    "grams": 178
+                  },
+                  {
+                    "label": "3 oz",
+                    "grams": 85
+                  }
+                ],
+                "sourceId": "175167",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.606Z",
+              "updatedAt": "2026-12-13T06:58:08.606Z",
+              "reviewedAt": "2026-12-13T06:58:08.606Z"
+            },
+            {
+              "id": "fe_w0pcw7vugp",
+              "date": "2026-12-12",
+              "meal": "dinner",
+              "kind": "food",
+              "foodId": "usda:168928",
+              "name": "Pasta, cooked, enriched, without added salt",
+              "quantity": 150,
+              "unit": "g",
+              "grams": 150,
+              "nutrients": {
+                "kcal": 237,
+                "proteinG": 8.7,
+                "carbsG": 46.3,
+                "fatG": 1.4,
+                "fiberG": 2.7,
+                "sugarG": 0.8,
+                "saturatedFatG": 0.3,
+                "sodiumMg": 1.5,
+                "potassiumMg": 66,
+                "calciumMg": 10.5,
+                "ironMg": 1.9,
+                "vitaminCMg": 0
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 158,
+                  "proteinG": 5.8,
+                  "carbsG": 30.86,
+                  "fatG": 0.93,
+                  "fiberG": 1.8,
+                  "sugarG": 0.56,
+                  "saturatedFatG": 0.18,
+                  "sodiumMg": 1,
+                  "potassiumMg": 44,
+                  "calciumMg": 7,
+                  "ironMg": 1.28,
+                  "vitaminCMg": 0
+                },
+                "servings": [
+                  {
+                    "label": "1 cup",
+                    "grams": 140
+                  }
+                ],
+                "sourceId": "168928",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.621Z",
+              "updatedAt": "2026-12-13T06:58:08.621Z",
+              "reviewedAt": "2026-12-13T06:58:08.621Z"
+            },
+            {
+              "id": "fe_7n1qyagrrr",
+              "date": "2026-12-12",
+              "meal": "dinner",
+              "kind": "food",
+              "foodId": "usda:171413",
+              "name": "Oil, olive, salad or cooking",
+              "quantity": 10,
+              "unit": "g",
+              "grams": 10,
+              "nutrients": {
+                "kcal": 88,
+                "proteinG": 0,
+                "carbsG": 0,
+                "fatG": 10,
+                "fiberG": 0,
+                "sugarG": 0,
+                "saturatedFatG": 1.4,
+                "sodiumMg": 0.2,
+                "potassiumMg": 0.1,
+                "calciumMg": 0.1,
+                "ironMg": 0.1,
+                "vitaminCMg": 0
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 884,
+                  "proteinG": 0,
+                  "carbsG": 0,
+                  "fatG": 100,
+                  "fiberG": 0,
+                  "sugarG": 0,
+                  "saturatedFatG": 13.81,
+                  "sodiumMg": 2,
+                  "potassiumMg": 1,
+                  "calciumMg": 1,
+                  "ironMg": 0.56,
+                  "vitaminCMg": 0
+                },
+                "servings": [
+                  {
+                    "label": "1 tbsp",
+                    "grams": 13.5
+                  },
+                  {
+                    "label": "1 tsp",
+                    "grams": 4.5
+                  }
+                ],
+                "sourceId": "171413",
+                "dataType": "SR Legacy",
+                "densityGPerMl": 0.92
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.633Z",
+              "updatedAt": "2026-12-13T06:58:08.633Z",
+              "reviewedAt": "2026-12-13T06:58:08.633Z"
+            }
+          ],
+          "totals": {
+            "kcal": 613,
+            "proteinG": 39.6,
+            "carbsG": 46.3,
+            "fatG": 28.7,
+            "fiberG": 2.7,
+            "sugarG": 0.8,
+            "saturatedFatG": 5.2,
+            "sodiumMg": 87.1,
+            "potassiumMg": 603.7,
+            "calciumMg": 31.6,
+            "ironMg": 2.5,
+            "vitaminCMg": 5.2,
+            "vitaminDUg": 18.3,
+            "vitaminB12Ug": 3.9
+          }
+        },
+        {
+          "meal": "snacks",
+          "entries": [
+            {
+              "id": "fe_lv9iwv46p4",
+              "date": "2026-12-12",
+              "meal": "snacks",
+              "kind": "food",
+              "foodId": "usda:171688",
+              "name": "Apples, raw, with skin",
+              "quantity": 1,
+              "unit": "1 medium",
+              "grams": 182,
+              "nutrients": {
+                "kcal": 95,
+                "proteinG": 0.5,
+                "carbsG": 25.1,
+                "fatG": 0.3,
+                "fiberG": 4.4,
+                "sugarG": 18.9,
+                "saturatedFatG": 0.1,
+                "sodiumMg": 1.8,
+                "potassiumMg": 194.7,
+                "calciumMg": 10.9,
+                "ironMg": 0.2,
+                "vitaminCMg": 8.4
+              },
+              "food": {
+                "source": "usda",
+                "sourceDetail": "usda_sr",
+                "per100g": {
+                  "kcal": 52,
+                  "proteinG": 0.26,
+                  "carbsG": 13.81,
+                  "fatG": 0.17,
+                  "fiberG": 2.4,
+                  "sugarG": 10.39,
+                  "saturatedFatG": 0.03,
+                  "sodiumMg": 1,
+                  "potassiumMg": 107,
+                  "calciumMg": 6,
+                  "ironMg": 0.12,
+                  "vitaminCMg": 4.6
+                },
+                "servings": [
+                  {
+                    "label": "1 medium",
+                    "grams": 182
+                  },
+                  {
+                    "label": "1 cup, sliced",
+                    "grams": 109
+                  }
+                ],
+                "sourceId": "171688",
+                "dataType": "SR Legacy"
+              },
+              "source": "manual",
+              "estimated": false,
+              "createdAt": "2026-12-13T06:58:08.646Z",
+              "updatedAt": "2026-12-13T06:58:08.646Z",
+              "reviewedAt": "2026-12-13T06:58:08.646Z"
+            }
+          ],
+          "totals": {
+            "kcal": 95,
+            "proteinG": 0.5,
+            "carbsG": 25.1,
+            "fatG": 0.3,
+            "fiberG": 4.4,
+            "sugarG": 18.9,
+            "saturatedFatG": 0.1,
+            "sodiumMg": 1.8,
+            "potassiumMg": 194.7,
+            "calciumMg": 10.9,
+            "ironMg": 0.2,
+            "vitaminCMg": 8.4
+          }
+        }
+      ],
+      "totals": {
+        "kcal": 1599,
+        "proteinG": 121.2,
+        "carbsG": 190,
+        "fatG": 39.1,
+        "fiberG": 17.5,
+        "sugarG": 42.8,
+        "saturatedFatG": 7.6,
+        "sodiumMg": 310.3,
+        "potassiumMg": 2410.6,
+        "calciumMg": 376.7,
+        "ironMg": 9.3,
+        "magnesiumMg": 55.2,
+        "vitaminCMg": 113.1,
+        "vitaminDUg": 18.3,
+        "vitaminKUg": 101.6,
+        "vitaminB6Mg": 1.3,
+        "vitaminB12Ug": 5.4
+      },
+      "entryCount": 10,
+      "unreviewedCount": 0,
+      "microsCoveragePct": 100,
+      "macroSplit": {
+        "proteinPct": 30,
+        "carbsPct": 48,
+        "fatPct": 22,
+        "alcoholPct": 0
+      },
+      "targets": {
+        "exerciseAdjust": "full",
+        "glassMl": 250,
+        "micros": {
+          "proteinG": {
+            "custom": false,
+            "target": 50
+          },
+          "carbsG": {
+            "custom": false,
+            "target": 275
+          },
+          "fatG": {
+            "custom": false,
+            "target": 78
+          },
+          "fiberG": {
+            "custom": false,
+            "target": 28
+          },
+          "saturatedFatG": {
+            "custom": false,
+            "max": 20
+          },
+          "cholesterolMg": {
+            "custom": false,
+            "max": 300
+          },
+          "sodiumMg": {
+            "custom": false,
+            "max": 2300
+          },
+          "potassiumMg": {
+            "custom": false,
+            "target": 4700
+          },
+          "calciumMg": {
+            "custom": false,
+            "target": 1300,
+            "max": 2500
+          },
+          "ironMg": {
+            "custom": false,
+            "target": 18,
+            "max": 45
+          },
+          "magnesiumMg": {
+            "custom": false,
+            "target": 420
+          },
+          "zincMg": {
+            "custom": false,
+            "target": 11,
+            "max": 40
+          },
+          "vitaminAUg": {
+            "custom": false,
+            "target": 900,
+            "max": 3000
+          },
+          "vitaminCMg": {
+            "custom": false,
+            "target": 90,
+            "max": 2000
+          },
+          "vitaminDUg": {
+            "custom": false,
+            "target": 20,
+            "max": 100
+          },
+          "vitaminEMg": {
+            "custom": false,
+            "target": 15,
+            "max": 1000
+          },
+          "vitaminKUg": {
+            "custom": false,
+            "target": 120
+          },
+          "vitaminB6Mg": {
+            "custom": false,
+            "target": 1.7,
+            "max": 100
+          },
+          "vitaminB12Ug": {
+            "custom": false,
+            "target": 2.4
+          },
+          "folateUg": {
+            "custom": false,
+            "target": 400
+          },
+          "caffeineMg": {
+            "custom": false,
+            "max": 400
+          }
+        },
+        "warnings": [
+          "Macro targets add up to 2022 kcal, not the 1770 kcal target."
+        ],
+        "kcal": 1770,
+        "maintenance": {
+          "method": "mifflin_st_jeor",
+          "tdeeKcal": 2319,
+          "bmrKcal": 1687,
+          "weightKg": 73.7,
+          "heightCm": 180,
+          "ageYears": 36,
+          "activityFactor": 1.375
+        },
+        "deficitKcal": 549,
+        "expectedRatePerWeekKg": -0.5,
+        "proteinG": 147,
+        "carbsG": 210,
+        "fatG": 66,
+        "fiberG": 30,
+        "waterMl": 2500
+      },
+      "exercise": {
+        "kcal": 1275,
+        "countedKcal": 1275,
+        "activities": [
+          {
+            "id": "act_38lwac37ij",
+            "title": "Long ride 2h — Gavarres loop",
+            "sport": "bike",
+            "kcal": 1275
+          }
+        ]
+      },
+      "remaining": {
+        "kcal": 1446,
+        "proteinG": 25.8,
+        "carbsG": 20,
+        "fatG": 26.9,
+        "fiberG": 12.5,
+        "waterMl": 250
+      },
+      "netKcal": 324,
+      "water": {
+        "totalMl": 2250,
+        "glassMl": 250,
+        "logs": [
+          {
+            "id": "wat_2xjtgpdjv3",
+            "date": "2026-12-12",
+            "ml": 2250,
+            "createdAt": "2026-12-13T06:58:09.022Z"
+          }
+        ],
+        "targetMl": 2500
+      },
+      "complete": null,
+      "budgetKcal": 3045
+    }
+  ]
+}

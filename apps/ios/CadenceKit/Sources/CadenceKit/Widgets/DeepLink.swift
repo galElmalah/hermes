@@ -18,6 +18,14 @@ public enum DeepLink: Hashable, Sendable {
     case trends
     /// the Athlete screen, optionally on one sport (hermes://athlete/run)
     case athlete(sport: Sport?)
+    /// the food diary (hermes://nutrition, hermes://nutrition/2026-12-13)
+    case nutrition(date: LocalDate?)
+    /// the add-food sheet on today's diary (hermes://nutrition/add?meal=lunch)
+    case nutritionAdd(meal: String?)
+    /// straight to the barcode scanner (hermes://nutrition/scan)
+    case nutritionScan
+    /// body weight (hermes://weight)
+    case weight
 
     public static let scheme = "hermes"
 
@@ -42,6 +50,13 @@ public enum DeepLink: Hashable, Sendable {
         case .newWorkout(let date): return make("new", date)
         case .trends: return make("trends")
         case .athlete(let sport): return make("athlete", sport?.rawValue)
+        case .nutrition(let date): return make("nutrition", date)
+        case .nutritionAdd(let meal):
+            var c = URLComponents(url: make("nutrition", "add"), resolvingAgainstBaseURL: false)
+            if let meal { c?.queryItems = [URLQueryItem(name: "meal", value: meal)] }
+            return c?.url ?? make("nutrition", "add")
+        case .nutritionScan: return make("nutrition", "scan")
+        case .weight: return make("weight")
         }
     }
 
@@ -61,6 +76,15 @@ public enum DeepLink: Hashable, Sendable {
         case "new": self = .newWorkout(date: arg)
         case "trends": self = .trends
         case "athlete": self = .athlete(sport: arg.flatMap { Sport(rawValue: $0) })
+        case "nutrition":
+            switch arg {
+            case "add":
+                let meal = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "meal" }?.value
+                self = .nutritionAdd(meal: meal)
+            case "scan": self = .nutritionScan
+            default: self = .nutrition(date: arg)
+            }
+        case "weight": self = .weight
         default: return nil
         }
     }
@@ -82,7 +106,11 @@ public enum DeepLink: Hashable, Sendable {
         case ("activities", 2): self = .activity(id: parts[1])
         case ("events", 2): self = .event(id: parts[1])
         case ("library", 2): self = .template(id: parts[1])
+        case ("trends", 2) where parts[1] == "weight": self = .weight
         case ("trends", _): self = .trends
+        case ("nutrition", 2) where parts[1] == "weight": self = .weight
+        case ("nutrition", 3) where parts[1] == "day": self = .nutrition(date: parts[2])
+        case ("nutrition", _): self = .nutrition(date: nil)
         case ("calendar", 3) where parts[1] == "day": self = .calendar(date: parts[2])
         case ("calendar", 3) where parts[1] == "week": self = .week(parts[2])
         case ("calendar", 3) where parts[1] == "month": self = .month(parts[2])

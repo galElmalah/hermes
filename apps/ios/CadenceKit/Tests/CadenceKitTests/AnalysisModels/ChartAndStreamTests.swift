@@ -2,6 +2,19 @@ import XCTest
 @testable import CadenceKit
 
 final class ChartMathTests: XCTestCase {
+    func testLabelledAxisEndsOnTicks() {
+        // 69.6–72.7 kg: the old axis stopped labelling at 72 with the line above it
+        let a = ChartMath.labelledAxis(lo: 69.6, hi: 72.7, pad: 0.25, minStep: 0.5, maxCount: 4)
+        XCTAssertEqual(a.ticks.first, a.domain.lowerBound)
+        XCTAssertEqual(a.ticks.last, a.domain.upperBound)
+        XCTAssertLessThanOrEqual(a.ticks.count, 4)
+        XCTAssertTrue(a.domain.contains(69.6 - 0.25) && a.domain.contains(72.7 + 0.25))
+        // a flat series still gets two labelled lines
+        let flat = ChartMath.labelledAxis(lo: 72, hi: 72, pad: 0.2, minStep: 0.5)
+        XCTAssertGreaterThanOrEqual(flat.ticks.count, 2)
+        XCTAssertTrue(flat.domain.contains(72))
+    }
+
     func testNiceTicksAtMostThree() {
         XCTAssertEqual(ChartMath.niceTicks(lo: 0, hi: 100, maxCount: 3), [0, 50, 100])
         XCTAssertEqual(ChartMath.niceTicks(lo: 0, hi: 704, maxCount: 3), [0, 500])

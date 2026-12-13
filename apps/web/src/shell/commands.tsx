@@ -9,6 +9,7 @@ import { SPORT_META, type Sport } from '@cadence/core';
 import type { AnyRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import {
+  Apple,
   Backpack,
   BookCopy,
   CalendarCheck,
@@ -38,6 +39,8 @@ import { setMotionPref, isReducedMotion } from '@/motion/prefs';
 import { SportGlyph } from '@/ui/domain/SportGlyph';
 import { registerPaletteSource, type PaletteCommand } from '@/ui/palette/registry';
 import { toggleTheme } from './theme';
+import { mealNow } from '@/features/nutrition/model';
+import { nutritionToday } from '@/features/nutrition/today';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -108,13 +111,18 @@ export function installDefaultCommands(router: AnyRouter, opts: { toggleRail: ()
     { id: 'nav.calendar', group: 'Navigate', title: 'Calendar', icon: <CalendarDays />, kbd: 'g c', perform: go('/calendar') },
     { id: 'nav.agenda', group: 'Navigate', title: 'Agenda', icon: <CalendarRange />, perform: go('/calendar/agenda') },
     { id: 'nav.thisweek', group: 'Navigate', title: 'This week', subtitle: 'Weekly review', icon: <CalendarRange />, keywords: ['review', 'week'], perform: () => void router.navigate({ to: '/week/$isoWeek', params: { isoWeek: isoWeekOf(localToday(), getWeekStartPref()) } } as never) },
+    { id: 'nav.nutrition', group: 'Navigate', title: 'Nutrition', icon: <Apple />, kbd: 'g n', keywords: ['food', 'diary', 'calories', 'macros', 'kcal', 'eat', 'log'], perform: go('/nutrition') },
+    { id: 'nav.nutrition.targets', group: 'Navigate', title: 'Nutrition targets', subtitle: 'Nutrition', icon: <Apple />, keywords: ['calories', 'macros', 'protein', 'tdee', 'deficit', 'goal'], perform: go('/nutrition/targets') },
+    { id: 'nav.nutrition.foods', group: 'Navigate', title: 'My foods', subtitle: 'Nutrition', icon: <Apple />, keywords: ['custom food', 'saved meals', 'recipes'], perform: go('/nutrition/foods') },
     { id: 'nav.trends', group: 'Navigate', title: 'Trends', icon: <ChartSpline />, kbd: 'g r', perform: go('/trends') },
     { id: 'nav.fitness', group: 'Navigate', title: 'Fitness, Fatigue & Form', subtitle: 'Trends', icon: <Gauge />, keywords: ['pmc', 'ctl', 'form'], perform: go('/trends/fitness') },
     { id: 'nav.volume', group: 'Navigate', title: 'Volume & load', subtitle: 'Trends', icon: <ChartSpline />, perform: go('/trends/volume') },
     { id: 'nav.intensity', group: 'Navigate', title: 'Intensity distribution', subtitle: 'Trends', icon: <ChartSpline />, perform: go('/trends/intensity') },
     { id: 'nav.peaks', group: 'Navigate', title: 'Peaks & bests', subtitle: 'Trends', icon: <ChartSpline />, keywords: ['power curve', 'records', 'pr'], perform: go('/trends/peaks') },
     { id: 'nav.wellness', group: 'Navigate', title: 'Wellness', subtitle: 'Trends', icon: <ChartSpline />, keywords: ['hrv', 'sleep'], perform: go('/trends/wellness') },
-    { id: 'nav.weight', group: 'Navigate', title: 'Weight', subtitle: 'Trends', icon: <Scale />, keywords: ['weight', 'body', 'kg', 'goal', 'scale'], perform: go('/trends/weight') },
+    { id: 'nav.weight', group: 'Navigate', title: 'Weight', subtitle: 'Nutrition', icon: <Scale />, keywords: ['weight', 'body', 'kg', 'goal', 'scale'], perform: go('/nutrition/weight') },
+    { id: 'nav.nutrition.trends', group: 'Navigate', title: 'Nutrition trends', subtitle: 'Nutrition', icon: <Apple />, keywords: ['intake', 'calories', 'deficit', 'energy balance', 'macros', 'maintenance', 'tdee', 'adherence'], perform: go('/nutrition/trends') },
+    { id: 'nav.nutrition.nutrients', group: 'Navigate', title: 'Nutrients', subtitle: 'Nutrition', icon: <Apple />, keywords: ['vitamins', 'minerals', 'micronutrients', 'iron', 'fiber', 'sodium', 'rda'], perform: go('/nutrition/nutrients') },
     { id: 'nav.activities', group: 'Navigate', title: 'Activities', icon: <History />, kbd: 'g a', perform: go('/activities') },
     { id: 'nav.athlete', group: 'Navigate', title: 'Athlete', icon: <CircleUserRound />, kbd: 'g p', keywords: ['profile', 'me', 'gear', 'shoes', 'bike', 'records', 'thresholds'], perform: go('/athlete') },
     { id: 'nav.library', group: 'Navigate', title: 'Library', icon: <BookCopy />, kbd: 'g l', keywords: ['templates'], perform: go('/library') },
@@ -132,6 +140,22 @@ export function installDefaultCommands(router: AnyRouter, opts: { toggleRail: ()
   const sports: Sport[] = ['run', 'bike', 'swim', 'row', 'strength'];
   const create: PaletteCommand[] = [
     { id: 'create.workout', group: 'Create', title: 'New workout', icon: <Plus />, kbd: 'n', perform: go('/workouts/new') },
+    {
+      id: 'nutrition.add',
+      group: 'Create',
+      title: 'Add food',
+      icon: <Apple />,
+      keywords: ['log', 'food', 'meal', 'eat', 'quick add', 'calories'],
+      perform: () => void router.navigate({ to: '/nutrition/day/$date', params: { date: nutritionToday() }, search: { add: mealNow() } } as never),
+    },
+    {
+      id: 'nutrition.quick',
+      group: 'Create',
+      title: 'Quick add calories',
+      icon: <Apple />,
+      keywords: ['log', 'kcal', 'snack'],
+      perform: () => void router.navigate({ to: '/nutrition/day/$date', params: { date: nutritionToday() }, search: { add: mealNow(), panel: 'quick' } } as never),
+    },
     ...sports.map<PaletteCommand>((sp) => ({
       id: `create.${sp}`,
       group: 'Create',

@@ -1,0 +1,52 @@
+{
+ "event": {
+  "id": "evt_demo_3",
+  "date": "2027-01-03",
+  "name": "Riu Ter Half Marathon",
+  "priority": "B",
+  "sport": "run",
+  "distanceM": 21097,
+  "goal": "Even pace, strong last 5 km",
+  "goalTimeSec": 5400,
+  "location": "Girona",
+  "startTime": "09:00",
+  "description": "Flat **two-lap** river course along the Ter.\n\n- Start/finish: Parc de la Devesa\n- Aid stations every 5 km (water, isotonic at 10 and 15 km)\n- Bag drop closes 08:30",
+  "note": "Flat river course. Short build off the back of the tri season.",
+  "url": "https://example.com/riu-ter-half"
+ },
+ "today": "2026-11-23",
+ "daysUntil": 41,
+ "phase": {
+  "id": "ph_demo_18",
+  "type": "taper",
+  "label": "HM taper",
+  "startDate": "2026-12-28",
+  "endDate": "2027-01-03",
+  "weeklyLoadTarget": 290
+ },
+ "phaseWeek": {
+  "index": 1,
+  "count": 1
+ },
+ "goalSpeedMps": 3.906851851851852,
+ "fitnessNow": {
+  "date": "2026-11-23",
+  "fitness": 65.6,
+  "fatigue": 68.8,
+  "form": 2.9,
+  "formZone": "neutral",
+  "projected": false
+ },
+ "eventDay": {
+  "date": "2027-01-03",
+  "fitness": 72.9,
+  "fatigue": 64,
+  "form": 18.8,
+  "formZone": "transition",
+  "projected": true
+ },
+ "result": null,
+ "resultTimeSec": null,
+ "goalDeltaSec": null,
+ "candidates": []
+}

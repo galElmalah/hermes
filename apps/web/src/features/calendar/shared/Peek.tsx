@@ -12,7 +12,9 @@ import { useEffect, useRef, useSyncExternalStore, type FocusEvent, type PointerE
 import { createPortal } from 'react-dom';
 import { Check, RefreshCw, TriangleAlert } from 'lucide-react';
 import { INTENSITY_META, type Sport } from '@cadence/core/domain';
-import { isoWeekStart } from '@cadence/core/time';
+import { addDays, isoWeekStart } from '@cadence/core/time';
+import type { LocalDate } from '@cadence/core/domain';
+import { DayIntakeLine, WeekIntake } from '@/features/nutrition/trends/integrations';
 import { cn } from '@/lib/cn';
 import {
   distanceParts,
@@ -125,7 +127,8 @@ export function PeekLayer({ model }: { model: CalendarModel }) {
   }, [peek]);
   useEffect(() => () => void hidePeek(), []);
 
-  const card = peek?.kind === 'card' ? (model.findCard(peek.key)?.card ?? null) : null;
+  const found = peek?.kind === 'card' ? model.findCard(peek.key) : null;
+  const card = found?.card ?? null;
   const week = peek?.kind === 'week' ? model.getWeek(isoWeekStart(peek.key, model.weekStart)) : null;
   const open = !!peek && !dragging && (!!card || !!week?.summary);
   const pos = peek ? place(peek.rect, ref.current?.offsetHeight ?? 260) : { left: 0, top: 0 };
@@ -144,7 +147,7 @@ export function PeekLayer({ model }: { model: CalendarModel }) {
           className="pointer-events-none fixed z-(--z-popover) flex flex-col gap-3 rounded-lg bg-surface-3 p-4 text-fg-1"
           style={{ left: pos.left, top: pos.top, width: W }}
         >
-          {card ? <CardPeek card={card} /> : week ? <WeekPeek week={week} /> : null}
+          {card ? <CardPeek card={card} date={found!.date} today={model.today ?? undefined} /> : week ? <WeekPeek week={week} today={model.today ?? undefined} /> : null}
         </motion.div>
       )}
     </AnimatePresence>,
@@ -169,7 +172,7 @@ function Figure({ value, unit }: { value: string; unit?: string }) {
   );
 }
 
-function CardPeek({ card }: { card: CalendarCard }) {
+function CardPeek({ card, date, today }: { card: CalendarCard; date: LocalDate; today?: LocalDate }) {
   const units = useUnits();
   const m = card.model;
   const w = card.workout;
@@ -241,6 +244,7 @@ function CardPeek({ card }: { card: CalendarCard }) {
           {garmin.text}
         </span>
       )}
+      <DayIntakeLine date={date} today={today} />
     </>
   );
 }
@@ -248,7 +252,7 @@ function CardPeek({ card }: { card: CalendarCard }) {
 const pct = (n: number, t: number) => (t > 0 ? Math.round((n / t) * 100) : 0);
 const DIST = new Set(['bike', 'run', 'swim', 'row', 'walk', 'hike', 'ski']);
 
-function WeekPeek({ week }: { week: WeekData }) {
+function WeekPeek({ week, today }: { week: WeekData; today?: LocalDate }) {
   const units = useUnits();
   const s = week.summary!;
   const sports = s.bySport
@@ -298,6 +302,7 @@ function WeekPeek({ week }: { week: WeekData }) {
               <span className="text-fg-1">{s.keyDone}</span> of {Math.max(s.keyPlanned, s.keyDone)}
             </>,
           )}
+        <WeekIntake variant="row" from={week.start} to={addDays(week.start, 6)} today={today} />
         {itT > 0 && row('Easy · moderate · hard', `${pct(it.easy, itT)} · ${pct(it.moderate, itT)} · ${pct(it.hard, itT)}%`)}
         {itT > 0 && (
           <ShareBar

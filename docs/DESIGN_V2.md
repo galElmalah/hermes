@@ -120,7 +120,7 @@ with `tabular-nums`.
   `label fg-3` sans, direct labels instead of legends where possible, one accent series; comparison
   series neutral (`fg-3`/`fg-4`). No uppercase annotations. Generous inner padding. Tooltips on hover carry
   the precise numbers.
-- **Rail:** wordmark, search, New workout (neutral), six nav items, sync status, settings. Active item =
+- **Rail:** wordmark, search, New workout (neutral), eight nav items, sync status, settings. Active item =
   `surface-2` pill + `fg-1`; inactive = `fg-3`. No borders.
 - **Empty/quiet areas are fine.** Do not fill space because it is available.
 
@@ -165,6 +165,8 @@ sessions"), this section wins.
    caution), `serious`, `critical` (missed, error). Always with an icon or word; small marks only.
 4. **Chart series** — `series-1` blue = Fitness, `series-2` orange = Fatigue, `series-3` aqua = Form;
    other multi-series charts take these three in order. Comparison/ghost series stay neutral.
+5. **Macros** — `macro-protein` blue, `macro-carbs` yellow, `macro-fat` violet (fiber stays neutral
+   `fg-2`). Only the bar fill and the small legend dot carry the colour; values and labels stay `fg-*`.
 
 Rules that still hold: text is never coloured with a data colour (values and labels stay `fg-*`; the
 coloured mark sits beside them); no coloured edge stripes (rule 5); no large saturated areas — fills

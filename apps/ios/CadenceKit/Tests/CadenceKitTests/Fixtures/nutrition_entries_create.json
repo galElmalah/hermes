@@ -1,0 +1,85 @@
+{
+  "entries": [
+    {
+      "kind": "food",
+      "foodId": "usda:171287",
+      "name": "Egg, whole, raw, fresh",
+      "quantity": 2,
+      "unit": "1 large",
+      "nutrients": {
+        "kcal": 143,
+        "proteinG": 12.6,
+        "carbsG": 0.7,
+        "fatG": 9.5,
+        "fiberG": 0,
+        "sugarG": 0.4,
+        "saturatedFatG": 3.1,
+        "sodiumMg": 142,
+        "potassiumMg": 138,
+        "calciumMg": 56,
+        "ironMg": 1.8,
+        "vitaminCMg": 0,
+        "vitaminDUg": 2,
+        "vitaminB12Ug": 0.9
+      },
+      "food": {
+        "source": "usda",
+        "sourceDetail": "usda_sr",
+        "per100g": {
+          "kcal": 143,
+          "proteinG": 12.6,
+          "carbsG": 0.72,
+          "fatG": 9.51,
+          "fiberG": 0,
+          "sugarG": 0.37,
+          "saturatedFatG": 3.13,
+          "sodiumMg": 142,
+          "potassiumMg": 138,
+          "calciumMg": 56,
+          "ironMg": 1.75,
+          "vitaminCMg": 0,
+          "vitaminB12Ug": 0.89,
+          "vitaminDUg": 2
+        },
+        "servings": [
+          {
+            "label": "1 large",
+            "grams": 50
+          },
+          {
+            "label": "1 medium",
+            "grams": 44
+          }
+        ],
+        "sourceId": "171287",
+        "dataType": "SR Legacy"
+      },
+      "grams": 100,
+      "id": "fe_f0xkuguyz8",
+      "date": "2026-12-14",
+      "meal": "breakfast",
+      "source": "manual",
+      "estimated": false,
+      "reviewedAt": "2026-12-13T06:58:22.336Z",
+      "createdAt": "2026-12-13T06:58:22.336Z",
+      "updatedAt": "2026-12-13T06:58:22.336Z"
+    },
+    {
+      "kind": "quick",
+      "name": "Office cake",
+      "quantity": 1,
+      "unit": "serving",
+      "nutrients": {
+        "kcal": 350
+      },
+      "id": "fe_7rahpq5vzq",
+      "date": "2026-12-14",
+      "meal": "snacks",
+      "source": "quick_add",
+      "estimated": false,
+      "reviewedAt": "2026-12-13T06:58:22.336Z",
+      "createdAt": "2026-12-13T06:58:22.336Z",
+      "updatedAt": "2026-12-13T06:58:22.336Z"
+    }
+  ]
+}

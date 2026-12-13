@@ -1,10 +1,13 @@
-/** /trends/weight — body-weight trend, quick log, goal and history. */
+/**
+ * Body-weight trend, quick log, goal and history. Lives at /nutrition/weight (rendered in the
+ * Nutrition frame via `frame`); /trends/weight redirects there.
+ */
 import type { LocalDate, WeightGoalProgress } from '@cadence/core';
 import { addDays } from '@cadence/core/time';
 import { Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { WeightChart, createHoverSync, type HoverSync } from '@/charts';
-import { formatDateMedium, formatNumber, formatWeight } from '@/lib/format';
+import { formatDateMedium, formatNumber, formatWeight, formatWeightDelta } from '@/lib/format';
 import { useClearWeightGoal, useLogWeight, useSetWeightGoal, useWeight } from '@/lib/queries/weight';
 import { KG_PER_LB, useUnits } from '@/lib/units';
 import { Button, DatePicker, IconButton, NumberField, Segmented, StatRow, StatTile, toast } from '@/ui';
@@ -36,11 +39,14 @@ function useWeightUnits() {
     toDisplay: (kg: number) => (imperial ? kg / KG_PER_LB : kg),
     toKg: (v: number) => (imperial ? v * KG_PER_LB : v),
     fmt: (kg: number) => formatWeight(kg, units),
-    fmtDelta: (kg: number) => `${kg > 0 ? '+' : kg < 0 ? '−' : '±'}${formatWeight(Math.abs(kg), units)}`,
+    fmtDelta: (kg: number) => formatWeightDelta(kg, units),
   };
 }
 
-export function TrendsWeightPage() {
+/** The page chrome WeightPage renders in (TrendsFrame by default; the Nutrition section passes its own). */
+export type WeightFrameProps = { title: string; back?: boolean; eyebrow?: ReactNode; toolbar?: ReactNode; children: ReactNode };
+
+export function TrendsWeightPage({ frame: Frame = TrendsFrame, belowChart, goalExtra }: { frame?: ComponentType<WeightFrameProps>; belowChart?: (days: number) => ReactNode; goalExtra?: ReactNode } = {}) {
   const { search, set } = useTrendsSearch();
   const range = W_RANGES.some((r) => r.value === search.range) ? search.range! : '3m';
   const days = W_RANGES.find((r) => r.value === range)!.days;
@@ -52,7 +58,7 @@ export function TrendsWeightPage() {
   const goal = s?.goal;
 
   return (
-    <TrendsFrame
+    <Frame
       title="Weight"
       back
       eyebrow={s?.latest ? `Last reading ${w.fmt(s.latest.weightKg)} · ${formatDateMedium(s.latest.date)}` : 'Log a reading to start your trend'}
@@ -60,6 +66,7 @@ export function TrendsWeightPage() {
     >
       <ChartCard title="Trend" question="Dots are your scale readings; the line is a smoothed trend that ignores day-to-day water swings. Judge progress by the line.">
         {q.isError ? <InlineError onRetry={() => q.refetch()} /> : <WeightChart series={s?.series ?? []} goalKg={goal?.targetKg} loading={!s} sync={sync as HoverSync<LocalDate>} format={w.fmt} />}
+        {belowChart?.(days)}
       </ChartCard>
 
       <StatRow columns={4}>
@@ -76,11 +83,11 @@ export function TrendsWeightPage() {
 
       <div className="grid gap-8 md:grid-cols-2">
         {today && <LogCard today={today} latestKg={s?.latest?.weightKg} />}
-        {today && <GoalCard today={today} goal={goal} trendKg={s?.trendKg} />}
+        {today && <GoalCard today={today} goal={goal} trendKg={s?.trendKg} extra={goalExtra} />}
       </div>
 
       {s && <History series={s.series} />}
-    </TrendsFrame>
+    </Frame>
   );
 }
 
@@ -112,7 +119,7 @@ function LogCard({ today, latestKg }: { today: LocalDate; latestKg?: number }) {
   );
 }
 
-function GoalCard({ today, goal, trendKg }: { today: LocalDate; goal?: WeightGoalProgress; trendKg?: number }) {
+function GoalCard({ today, goal, trendKg, extra }: { today: LocalDate; goal?: WeightGoalProgress; trendKg?: number; extra?: ReactNode }) {
   const w = useWeightUnits();
   const save = useSetWeightGoal();
   const clear = useClearWeightGoal();
@@ -143,16 +150,19 @@ function GoalCard({ today, goal, trendKg }: { today: LocalDate; goal?: WeightGoa
       }
       actions={
         goal && (
-          <Button size="sm" variant="ghost" loading={clear.isPending} onClick={() => clear.mutate(undefined, { onError: (e) => toast.error(e.message) })}>
-            Clear goal
-          </Button>
+          <>
+            {goal.targetDate && extra}
+            <Button size="sm" variant="ghost" loading={clear.isPending} onClick={() => clear.mutate(undefined, { onError: (e) => toast.error(e.message) })}>
+              Clear goal
+            </Button>
+          </>
         )
       }
     >
       <div className="flex flex-wrap items-end gap-3">
         <NumberField label="Target" value={target} unit={w.unit} min={w.toDisplay(25)} max={w.toDisplay(300)} step={0.5} format={{ maximumFractionDigits: 1 }} onValueChange={setTarget} />
         <DatePicker label="By (optional)" value={date} min={addDays(today, 1)} onValueChange={(d) => setDate(d as LocalDate)} />
-        <Button variant="primary" onClick={submit} loading={save.isPending} disabled={target == null}>
+        <Button variant="secondary" onClick={submit} loading={save.isPending} disabled={target == null}>
           {goal ? 'Update' : 'Set goal'}
         </Button>
       </div>
@@ -176,8 +186,8 @@ function History({ series }: { series: { date: LocalDate; weightKg?: number; tre
         {rows.map((p) => (
           <li key={p.date} className="flex items-center justify-between gap-4 px-4 py-2 text-body-sm">
             <span className="text-fg-2">{formatDateMedium(p.date, true)}</span>
-            <span className="ml-auto font-mono text-fg-1">{w.fmt(p.weightKg!)}</span>
-            <span className="w-28 text-right text-fg-3">trend {formatNumber(w.toDisplay(p.trendKg), 1)}</span>
+            <span className="num ml-auto text-fg-1">{w.fmt(p.weightKg!)}</span>
+            <span className="num w-28 text-right text-fg-3">trend {formatNumber(w.toDisplay(p.trendKg), 1)}</span>
             <IconButton
               label={`Delete reading for ${formatDateMedium(p.date)}`}
               size="sm"

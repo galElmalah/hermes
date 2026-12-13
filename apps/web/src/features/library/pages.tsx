@@ -43,7 +43,7 @@ import { useDeleteWorkouts } from '@/lib/queries/training';
 import { links } from '@/shell/links';
 import { spring } from '@/motion/tokens';
 import { Builder } from '@/features/workouts/builder/Builder';
-import { SPORT_ORDER, useDebouncedSave, useThresholdsOn } from '@/features/workouts/model';
+import { DEFAULT_SPORT, SPORT_ORDER, useDebouncedSave, useThresholdsOn } from '@/features/workouts/model';
 import { TemplateMini, TotalsTiles } from '@/features/workouts/parts';
 import {
   useCreateTemplate,
@@ -69,7 +69,7 @@ export function LibraryPage() {
   const search = libApi.useSearch();
   const navigate = libApi.useNavigate();
   const q = useTemplates();
-  const { thresholds, today } = useThresholdsOn('bike');
+  const { today } = useThresholdsOn(DEFAULT_SPORT);
   const [text, setText] = useState(search.q ?? '');
   const deferred = useDeferredValue(text);
   const [sort, setSort] = useState<Sort>('recent');
@@ -103,7 +103,7 @@ export function LibraryPage() {
   const create = useCreateTemplate();
   const nav = useNavigate();
   const newTemplate = async () => {
-    const sport = search.sport ?? 'bike';
+    const sport = search.sport ?? DEFAULT_SPORT;
     try {
       const t = await create.mutateAsync({ sport, title: `New ${SPORT_META[sport].label.toLowerCase()} template`, intensity: 'endurance', tags: [] });
       nav(links.template(t.id));
@@ -198,7 +198,7 @@ export function LibraryPage() {
             <motion.div layout className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <AnimatePresence mode="popLayout" initial={false}>
                 {list.map((t) => (
-                  <TemplateCard key={t.id} t={t} thresholds={thresholds} today={today} />
+                  <TemplateCard key={t.id} t={t} today={today} />
                 ))}
               </AnimatePresence>
             </motion.div>
@@ -233,7 +233,9 @@ function FilterRow({ id, value, onChange, options }: { id: string; value: string
   );
 }
 
-function TemplateCard({ t, thresholds, today }: { t: Template; thresholds: Parameters<typeof TemplateMini>[0]['thresholds']; today?: LocalDate }) {
+function TemplateCard({ t, today }: { t: Template; today?: LocalDate }) {
+  // each card estimates with its own sport's thresholds (pace for runs, power for rides)
+  const { thresholds } = useThresholdsOn(t.sport);
   const schedule = useScheduleTemplate();
   const del = useDeleteTemplate();
   const restore = useRestoreTemplates();

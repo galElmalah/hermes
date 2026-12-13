@@ -15,12 +15,14 @@ import { Sparkline, StatBar } from '@/charts';
 import { formatDateLong, formatIsoWeek, formatIsoWeekLabel, formatLoad, formatWeekRange, formatRelativeDay, formatSigned, formatWeight } from '@/lib/format';
 import { dayCards, useCalendar } from '@/lib/queries/training';
 import { useWeekStart } from '@/lib/queries/shared';
-import { useUnits } from '@/lib/units';
+import { useLogWeight } from '@/lib/queries/weight';
+import { KG_PER_LB, useUnits } from '@/lib/units';
 import { vtName } from '@/motion/morph';
 import { PageItem } from '@/motion/PageTransition';
 import { links } from '@/shell/links';
 import { useShortcut } from '@/shell/shortcuts';
 import { Banner, Button, ButtonLink, FORM_ZONE_META, IconButton, NumberField, Page, PageHeader, SaveIndicator, Section, Skeleton, Tooltip } from '@/ui';
+import { DayNutrition, useHasPlannedFood } from '@/features/nutrition/trends/integrations';
 import { EventBanner, MarkerEditor, NewEventForm } from './furniture';
 import { CHECKIN_FEEL, DayNoteEditor, DotScale, hm, QuickAdd, SessionCard, SessionCardSkeleton, SORENESS, useChangeAutosave, useFitnessTrend, useSaveWellness } from './kit';
 
@@ -72,6 +74,17 @@ export function CalendarDayPage() {
         <DayBody date={date} />
       )}
     </Page>
+  );
+}
+
+/** Nutrition (UX spec §10.2): today and past days, and future days with planned food. */
+function DayNutritionSection({ date, future }: { date: LocalDate; future: boolean }) {
+  const planned = useHasPlannedFood(date, future);
+  if (future && !planned) return null;
+  return (
+    <Section stagger={false} title="Nutrition">
+      <DayNutrition date={date} />
+    </Section>
   );
 }
 
@@ -154,6 +167,8 @@ function DayBody({ date }: { date: LocalDate }) {
             {data ? <WellnessPanel key={date} date={date} day={data.wellness.find((w) => w.date === date)} editable={!future} /> : <Skeleton className="h-28 w-full rounded-lg" />}
           </Section>
         )}
+
+        <DayNutritionSection date={date} future={future} />
       </div>
 
       <aside
@@ -238,9 +253,18 @@ function WellnessPanel({ date, day, editable }: { date: LocalDate; day?: import(
   const save = useSaveWellness();
   const [feel, setFeel] = useState<number | null>(day?.feel ?? null);
   const [sore, setSore] = useState<number | null>(day?.soreness ?? null);
-  const [weight, setWeight] = useState<number | null>(day?.weightKg ?? null);
+  // Weight goes through PUT /weight/:date (the same path as Today and Trends) so the dated weight
+  // threshold used for W/kg stays in sync. The box shows the athlete's unit; the API takes kg.
+  const logWeight = useLogWeight();
+  const imperial = units.system === 'imperial';
+  const toDisplay = (kg: number) => Math.round((imperial ? kg / KG_PER_LB : kg) * 10) / 10;
+  const [weight, setWeight] = useState<number | null>(day?.weightKg != null ? toDisplay(day.weightKg) : null);
   const put = (input: Parameters<typeof save.mutate>[0]['input']) => save.mutate({ date, input });
-  const weightStatus = useChangeAutosave(weight, (v) => save.mutateAsync({ date, input: { weightKg: v } }), 900);
+  const weightStatus = useChangeAutosave(
+    weight,
+    (v) => logWeight.mutateAsync({ date, weightKg: v == null ? null : Math.round((imperial ? v * KG_PER_LB : v) * 100) / 100 }),
+    900,
+  );
   const metrics = [
     { label: 'HRV', value: day?.hrvMs != null ? `${Math.round(day.hrvMs)}` : null, unit: 'ms' },
     { label: 'Resting HR', value: day?.restingHr != null ? `${day.restingHr}` : null, unit: 'bpm' },
@@ -270,7 +294,7 @@ function WellnessPanel({ date, day, editable }: { date: LocalDate; day?: import(
             <DotScale label="Soreness" labels={SORENESS} value={sore} size="sm" onChange={(v) => (setSore(v), put({ soreness: v }))} />
           </div>
           <div className="flex w-40 flex-col gap-1">
-            <NumberField label="Weight" value={weight} unit="kg" min={30} max={250} step={0.1} format={{ maximumFractionDigits: 1 }} onValueChange={(v) => setWeight(v)} />
+            <NumberField label="Weight" value={weight} unit={imperial ? 'lb' : 'kg'} min={toDisplay(30)} max={toDisplay(250)} step={0.1} format={{ maximumFractionDigits: 1 }} onValueChange={(v) => setWeight(v)} />
             <SaveIndicator status={weightStatus} />
           </div>
         </div>

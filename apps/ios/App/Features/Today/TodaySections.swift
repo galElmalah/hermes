@@ -387,6 +387,12 @@ struct DayNoteEditor: View {
         .onAppear { syncFromServer() }
         .onChange(of: initial) { _, _ in syncFromServer() }
         .task(id: draft) { await autosave() }
+        .onDisappear {
+            // leaving right after typing: save the pending text now instead of losing it with the debounce
+            guard let saved, draft != saved else { return }
+            let text = draft
+            Task { await save(text) }
+        }
     }
 
     private var stateText: String {
@@ -407,14 +413,19 @@ struct DayNoteEditor: View {
     }
 
     private func autosave() async {
-        guard let saved, draft != saved, let client = model.client else { return }
+        guard let saved, draft != saved else { return }
         try? await Task.sleep(for: .milliseconds(900))
         guard !Task.isCancelled else { return }
+        await save(draft)
+    }
+
+    private func save(_ text: String) async {
+        guard let client = model.client else { return }
         state = .saving
-        let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             _ = try await client.setDayNote(date: date, body: body)
-            self.saved = draft
+            self.saved = text
             state = .saved
             onSaved?(body)
             await model.didWriteQuietly()

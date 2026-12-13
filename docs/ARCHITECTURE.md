@@ -133,10 +133,11 @@ Module ownership and cross-module function signatures: `apps/web/worker/CONTRACT
 | trends | `GET trends/fitness?from&to` → `FitnessDay[]` (+ per-sport variants via `&sport`) · `GET trends/weekly?weeks&end` → `WeekSummary[]` · `GET trends/peaks?sport&ranges` → power curve / best efforts per range · `GET trends/intensity?weeks` · `GET trends/wellness?from&to` (days + HRV baseline band) · `GET trends/consistency?days` (per-day load/duration heatmap) · `GET trends/thresholds` (history) |
 | execution | `GET activities/:id` and `GET workouts/:id` embed `execution` (plan vs actual, step by step) when paired; list endpoints carry `compliance.score`/`state` from a fingerprinted cache (`workout_execution`). Shape and semantics: `docs/MOBILE_API.md` §4 |
 | week | `GET weeks/:isoWeek` → summary, items, key sessions, compliance, notes, next-week preview |
-| today | `GET today` → today's planned/done, readiness, form, week strip, next event |
+| today | `GET today` → today's planned/done, readiness, form, week strip, next event, `nutrition` (NutritionSnapshot or null) |
 | journal | `GET journal?cursor&type&q` → unified feed of day notes, workout notes, week reflections |
 | search | `GET search?q` → workouts, activities, templates, dates (command palette) |
 | gear | `GET/POST gear` → `GearSummary[]` / `GearSummary` (totals: distance incl. start distance, moving time, activity count, last used; `wear: ok\|soon\|due` vs `retireAtM`) · `GET/PATCH/DELETE gear/:id` (`GearPatch`; `retired: true` stamps `retiredOn`; DELETE → `{ gear, activityIds }`) · `POST gear/restore {gear,activityIds}` (undo) · `POST gear/:id/backfill {from?}` → `{ linked, gear }` · `GET activities/:id/gear` · `POST/DELETE activities/:id/gear/:gearId`. New activities get their sport's default gear on ingest (one pair of shoes / one bike per sport, other kit stacks) |
+| nutrition | `GET nutrition/day/:date` · `GET nutrition/diary?from&to` · `PUT nutrition/day/:date/complete` · `POST nutrition/entries` · `PATCH/DELETE nutrition/entries/:id` · `POST nutrition/entries/{delete,restore,move,copy,review}` · `GET nutrition/foods/search` · `GET nutrition/foods/recent` · `GET nutrition/foods/barcode/:code` · `GET/POST nutrition/foods` · `GET/PATCH/DELETE nutrition/foods/:id` · `GET/POST nutrition/meals` · `POST nutrition/meals/from-entries` · `GET/PATCH/DELETE nutrition/meals/:id` · `POST nutrition/meals/:id/log` · `GET/PUT/PATCH/DELETE nutrition/targets` · `GET nutrition/water/:date` · `POST nutrition/water` · `PUT nutrition/water/:date` · `DELETE nutrition/water/:id` · `GET nutrition/trend?from&to` · `GET nutrition/snapshot` — contract in `docs/NUTRITION.md` (USDA FoodData Central with optional `FDC_API_KEY` secret, Open Food Facts) |
 | settings | `GET/PATCH settings` · `GET/POST thresholds` · `DELETE thresholds/:id` · `GET zones?date` (computed zone tables per sport) |
 | garmin | `GET garmin/status` · `POST garmin/connect {apiKey?, tokensJson?}` · `DELETE garmin/connect` · `POST garmin/sync` · `POST garmin/backfill {months}` · `POST/DELETE garmin/push/:workoutId` · `GET sync/log` |
 | data | `GET export/json` · `GET activities/:id/export.csv` · `GET activities/:id/export.gpx` (GPX 1.1, Garmin TrackPointExtension v2 + power; 404 `no_route` without GPS) |
@@ -172,7 +173,7 @@ Module ownership and cross-module function signatures: `apps/web/worker/CONTRACT
 
 - TypeScript strict everywhere. No `any` in exported signatures.
 - Dates are `LocalDate` strings; never serialize `Date`. "Today" comes from the user's timezone setting.
-- IDs: prefixed random (`wk_`, `act_`, `tpl_`, `evt_`, `ph_`, `mk_`, `thr_`, `log_`, `gear_`) generated server-side.
+- IDs: prefixed random (`wk_`, `act_`, `tpl_`, `evt_`, `ph_`, `mk_`, `thr_`, `log_`, `gear_`, `food_`, `fe_`, `meal_`, `wat_`) generated server-side.
 - Optimistic UI with TanStack Query; every destructive mutation offers undo.
 - Tests: pure logic in `packages/*` with vitest (node); Worker routes and sync in Miniflare via
   `@cloudflare/vitest-pool-workers`; journeys with Playwright against the dev server in demo mode.

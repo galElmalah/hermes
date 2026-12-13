@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { env } from 'cloudflare:workers';
 import { api, json } from './helpers';
 
-const WIPE = ['thresholds', 'templates', 'events', 'phases', 'day_markers', 'day_notes', 'week_notes', 'wellness_days', 'activities', 'workouts', 'settings'];
+const WIPE = ['thresholds', 'templates', 'events', 'phases', 'day_markers', 'day_notes', 'week_notes', 'wellness_days', 'activities', 'workouts', 'settings', 'foods', 'food_entries', 'saved_meals', 'water_logs', 'nutrition_targets', 'nutrition_days'];
 
 describe('data export / import', () => {
   it('round-trips a full backup into an empty database', async () => {
@@ -26,6 +26,17 @@ describe('data export / import', () => {
     await json('/week-notes/2026-W49', { method: 'PUT', body: { body: 'week', targetLoad: 500 } });
     await json('/wellness/2026-12-01', { method: 'PUT', body: { feel: 3 } });
     await json('/templates'); // seeds the starter library
+    // nutrition (all offline: custom food, quick add, saved meal, water, targets, day mark)
+    const food = await json('/nutrition/foods', { method: 'POST', body: { name: 'Backup oats', nutrients: { kcal: 150, proteinG: 5 }, serving: { label: '1 cup', grams: 40 } } });
+    await json('/nutrition/entries', {
+      method: 'POST',
+      body: { entries: [{ date: '2026-12-01', meal: 'breakfast', foodId: food.id, quantity: 2, unit: '1 cup' }, { date: '2026-12-01', meal: 'snacks', quick: { name: 'Gel', nutrients: { kcal: 100 } } }] },
+    });
+    await json('/nutrition/meals', { method: 'POST', body: { name: 'Oat bowl', items: [{ foodId: food.id, unit: '1 cup' }] } });
+    await json('/nutrition/water', { method: 'POST', body: { date: '2026-12-01', ml: 500 } });
+    await json('/nutrition/targets', { method: 'PUT', body: { mode: 'manual', kcal: 2500, effectiveFrom: '2026-11-01' } });
+    await json('/nutrition/day/2026-12-01/complete', { method: 'PUT', body: { complete: true } });
+    const dayBefore = await json('/nutrition/day/2026-12-01');
     const now = new Date().toISOString();
     await env.DB.prepare(
       `INSERT INTO activities (id, source, started_at, local_date, sport, title, duration_sec, moving_sec, has_streams, laps, created_at, updated_at)
@@ -38,7 +49,8 @@ describe('data export / import', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-disposition')).toMatch(/attachment; filename="hermes-backup-\d{4}-\d{2}-\d{2}\.json"/);
     const backup = await res.json<any>();
-    expect(backup).toMatchObject({ format: 'cadence-backup', schemaVersion: 1 });
+    expect(backup).toMatchObject({ format: 'cadence-backup', schemaVersion: 2 });
+    expect(backup.counts).toMatchObject({ foods: 1, food_entries: 2, saved_meals: 1, water_logs: 1, nutrition_targets: 1, nutrition_days: 1 });
     expect(backup.tables.auth).toBeUndefined();
     expect(backup.tables.garmin_auth).toBeUndefined();
     expect(backup.tables.activity_streams).toBeUndefined();
@@ -67,12 +79,19 @@ describe('data export / import', () => {
     const back = await json(`/workouts/${w.id}`);
     expect(back).toMatchObject({ title: 'Over-unders, "hard"', tags: ['key', 'vo2'], plannedLoad: w.plannedLoad });
     expect((await json('/settings')).name).toBe('Backup Tester');
+    expect(await json('/nutrition/day/2026-12-01')).toEqual(dayBefore);
+    expect((await json('/nutrition/meals')).meals[0]).toMatchObject({ name: 'Oat bowl', totals: { kcal: 150 } });
+    expect((await json(`/nutrition/foods/${food.id}`)).per100g).toEqual(food.per100g);
   });
 
   it('validates the backup shape', async () => {
     expect((await api('/import/json', { method: 'POST', body: { format: 'other', schemaVersion: 1, tables: {} } })).status).toBe(400);
     expect((await api('/import/json', { method: 'POST', body: { format: 'cadence-backup', schemaVersion: 99, tables: {} } })).status).toBe(400);
     for (const t of WIPE) await env.DB.prepare(`DELETE FROM ${t}`).run();
+    // a version-1 backup (before nutrition) still imports
+    const v1 = await json('/import/json', { method: 'POST', body: { format: 'cadence-backup', schemaVersion: 1, tables: { day_notes: [{ date: '2026-01-02', body: 'old', updated_at: '2026-01-02T00:00:00Z' }] } } });
+    expect(v1.imported).toEqual({ day_notes: 1 });
+    await env.DB.prepare('DELETE FROM day_notes').run();
     const bad = await api('/import/json', { method: 'POST', body: { format: 'cadence-backup', schemaVersion: 1, tables: { auth: [{ id: 1 }] } } });
     expect(bad.status).toBe(400);
     const col = await api('/import/json', {

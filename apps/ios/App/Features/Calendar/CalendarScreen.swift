@@ -2,8 +2,10 @@ import SwiftUI
 import CadenceKit
 
 /// Calendar — "what is my week / month?" A compact month grid (or a one-week strip), swipe between
-/// months/weeks, the selected week's summary (links to the week review) and the selected day's
-/// sessions below. Long-press a session for move / copy / skip / delete; drag it onto another day.
+/// months/weeks, the selected day's races and sessions, and the selected week's summary (links to
+/// the week review). Week mode puts the selected day first — right under the strip — and the week
+/// summary, comparison, period and note after it. Long-press a session for move / copy / skip /
+/// delete; drag it onto another day. Races open their own page.
 @MainActor
 struct CalendarScreen: View {
     enum Mode: String, Hashable { case month, week }
@@ -37,9 +39,8 @@ struct CalendarScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 header(c)
-                if mode == .week { weekCards }
                 VStack(spacing: Theme.Space.xs) {
-                    if mode == .month { weekdayRow(c) }
+                    weekdayRow(c, band: mode == .month)
                     calendarBody(c, units: units)
                         .id(mode == .month ? month.string + model.weekStart.rawValue : (Day(selected)?.weekStart(model.weekStart).string ?? selected))
                         .transition(.push(from: swipeEdge))
@@ -52,9 +53,14 @@ struct CalendarScreen: View {
                     OfflineNotice(storedAt: remote.storedAt)
                 }
 
-                if mode == .month { weekCards }
-
-                selectedDay(c, units: units)
+                if mode == .month {
+                    weekCards
+                    selectedDay(c, units: units)
+                } else {
+                    // week mode: the chosen day's races and sessions first, then the week
+                    selectedDay(c, units: units)
+                    weekCards
+                }
             }
             .padding(.horizontal, Theme.Space.gutter)
             .padding(.bottom, Theme.Space.xxl)
@@ -142,9 +148,9 @@ struct CalendarScreen: View {
         }
     }
 
-    private func weekdayRow(_ c: ThemeColors) -> some View {
+    private func weekdayRow(_ c: ThemeColors, band: Bool) -> some View {
         HStack(spacing: 0) {
-            Color.clear.frame(width: PhaseBand.width + 2)
+            if band { Color.clear.frame(width: PhaseBand.width + 2) }
             ForEach(Array(CalendarModels.weekdayInitials(model.weekStart).enumerated()), id: \.offset) { _, d in
                 Text(d)
                     .font(Theme.Typography.label)
@@ -168,53 +174,16 @@ struct CalendarScreen: View {
                         PhaseBand(phase: week.phase)
                         ForEach(week.cells) { cell in dayCell(cell, compact: true, c) }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
             }
         case .week:
             if let row = CalendarModels.week(containing: selected, calendar: remote.value, today: today, units: units, weekStart: model.weekStart) {
-                VStack(spacing: Theme.Space.xxs) {
-                    ForEach(row.cells) { cell in agendaDay(cell, c, units: units) }
+                // cells as tall as the busiest day, no taller (the selection pill hugs the chips)
+                HStack(spacing: 2) {
+                    ForEach(row.cells) { cell in dayCell(cell, compact: false, c) }
                 }
-            }
-        }
-    }
-
-    /// Week mode: one row per day with every session spelled out (title, time, duration, distance).
-    private func agendaDay(_ cell: MonthCell, _ c: ThemeColors, units: UnitSystem) -> some View {
-        let cards = remote.value.map { DayCards.build($0, date: cell.date, units: units) } ?? []
-        let events = remote.value?.events(on: cell.date) ?? []
-        let isSelected = cell.date == selected
-        return AgendaDayRow(cell: cell, isSelected: isSelected, selection: selection) {
-            if isSelected {
-                model.push(.day(cell.date))
-            } else {
-                withAnimation(Theme.Motion.snappy) { selected = cell.date }
-            }
-        } onDrop: { id in
-            drop(workoutId: id, on: cell.date)
-        } content: {
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                ForEach(events, id: \.id) { e in
-                    Label(e.name, systemImage: "flag.fill")
-                        .font(Theme.Typography.bodySmall.weight(.semibold))
-                        .foregroundStyle(c.fg1)
-                        .lineLimit(1)
-                }
-                if cards.isEmpty && events.isEmpty {
-                    Text(cell.date < today ? "Nothing logged" : "Rest")
-                        .font(Theme.Typography.bodySmall)
-                        .foregroundStyle(c.fg3)
-                        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-                }
-                ForEach(cards) { card in sessionRow(card) }
-                if let note = remote.value?.dayNote(on: cell.date)?.body, let line = SectionSummary.firstLine(note, limit: 80) {
-                    Label(line, systemImage: "note.text")
-                        .font(Theme.Typography.bodySmall)
-                        .foregroundStyle(c.fg2)
-                        .lineLimit(2)
-                        .padding(.horizontal, Theme.Space.s)
-                        .accessibilityLabel("Day note: \(line)")
-                }
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -246,6 +215,7 @@ struct CalendarScreen: View {
     @ViewBuilder
     private func selectedDay(_ c: ThemeColors, units: UnitSystem) -> some View {
         let cards = remote.value.map { DayCards.build($0, date: selected, units: units) } ?? []
+        let events = remote.value?.events(on: selected) ?? []
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -271,20 +241,43 @@ struct CalendarScreen: View {
             }
             if remote.value == nil && remote.isLoading {
                 LoadingBlock()
-            } else if mode == .week {
-                EmptyView()
-            } else if cards.isEmpty {
-                Text("Nothing planned.")
-                    .font(Theme.Typography.bodySmall)
-                    .foregroundStyle(c.fg3)
-                    .padding(.vertical, Theme.Space.xs)
             } else {
-                VStack(spacing: Theme.Space.xxs) {
-                    ForEach(cards) { card in
-                        sessionRow(card)
+                if !events.isEmpty {
+                    VStack(spacing: Theme.Space.xxs) {
+                        ForEach(events) { e in
+                            NavigationLink(value: Route.event(id: e.id)) { EventListRow(event: e, today: today) }
+                                .buttonStyle(.plain)
+                                .zoomSource(.event(id: e.id))
+                        }
                     }
                 }
-                .animation(Theme.Motion.smooth, value: cards)
+                if cards.isEmpty {
+                    if events.isEmpty {
+                        Text(selected < today ? "Nothing logged." : "Nothing planned.")
+                            .font(Theme.Typography.bodySmall)
+                            .foregroundStyle(c.fg3)
+                            .padding(.vertical, Theme.Space.xs)
+                    }
+                } else {
+                    VStack(spacing: Theme.Space.xxs) {
+                        ForEach(cards) { card in
+                            sessionRow(card)
+                        }
+                    }
+                    .animation(Theme.Motion.smooth, value: cards)
+                }
+                if let note = remote.value?.dayNote(on: selected)?.body, let line = SectionSummary.firstLine(note, limit: 80) {
+                    NavigationLink(value: Route.day(selected)) {
+                        Label(line, systemImage: "note.text")
+                            .font(Theme.Typography.bodySmall)
+                            .foregroundStyle(c.fg2)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Theme.Space.s)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Day note: \(line)")
+                }
             }
             QuickAddField(date: selected, local: { apply($0) })
                 .padding(.top, Theme.Space.xs)
@@ -419,7 +412,8 @@ private struct DayCellView: View {
             }
             .padding(.top, 4)
             .padding(.horizontal, 2)
-            .frame(maxWidth: .infinity, minHeight: compact ? 66 : 80, alignment: .top)
+            .padding(.bottom, compact ? 0 : 6)
+            .frame(maxWidth: .infinity, minHeight: compact ? 66 : 56, maxHeight: .infinity, alignment: .top)
             .background {
                 if isSelected {
                     RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
@@ -441,64 +435,7 @@ private struct DayCellView: View {
         .accessibilityLabel(cell.accessibilityLabel)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityHint(isSelected ? "Opens the day" : "Selects the day")
-    }
-}
-
-/// A day in the week agenda: weekday + number on the left, that day's sessions on the right.
-@MainActor
-private struct AgendaDayRow<Content: View>: View {
-    let cell: MonthCell
-    let isSelected: Bool
-    let selection: Namespace.ID
-    let onTap: () -> Void
-    let onDrop: (String) -> Bool
-    @ViewBuilder let content: () -> Content
-    @Environment(\.hermesAccent) private var accent
-    @State private var targeted = false
-
-    var body: some View {
-        let c = Theme.colors(accent)
-        HStack(alignment: .top, spacing: Theme.Space.s) {
-            Button(action: onTap) {
-                VStack(spacing: 0) {
-                    Text(Format.weekdayShort(cell.date))
-                        .font(Theme.Typography.label)
-                        .foregroundStyle(cell.isToday ? c.accentInk : c.fg3)
-                    Text(cell.dayNumber)
-                        .font(Theme.Typography.title3.weight(cell.isToday ? .bold : .regular))
-                        .monospacedDigit()
-                        .foregroundStyle(cell.isToday ? c.accentInk : c.fg1)
-                }
-                .frame(width: 44)
-                .padding(.vertical, Theme.Space.xs)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(cell.accessibilityLabel)
-            .accessibilityHint(isSelected ? "Opens the day" : "Selects the day")
-            content()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 2)
-        }
-        .padding(.horizontal, Theme.Space.xxs)
-        .padding(.vertical, Theme.Space.xxs)
-        .background {
-            if isSelected {
-                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .fill(c.surface2)
-                    .matchedGeometryEffect(id: "selected-day", in: selection)
-            } else if targeted {
-                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .fill(c.surfaceActive)
-            }
-        }
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(c.fg4.opacity(0.25)).frame(height: 0.5).padding(.leading, 52)
-        }
-        .dropDestination(for: String.self) { items, _ in
-            guard let id = items.first else { return false }
-            return onDrop(id)
-        } isTargeted: { targeted = $0 }
+        .accessibilityIdentifier("day-" + cell.date)
     }
 }
 

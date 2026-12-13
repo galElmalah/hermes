@@ -5,7 +5,7 @@
  *   import { useSearch } from '@tanstack/react-router';
  *   const { date } = useSearch({ from: '/app/calendar' });
  */
-import { IntensityClass, LocalDate, Sport } from '@cadence/core';
+import { IntensityClass, LocalDate, MealSlot, Sport } from '@cadence/core';
 import { z } from 'zod';
 
 const opt = <T extends z.ZodType>(t: T) => t.optional().catch(undefined);
@@ -77,4 +77,32 @@ export const syncLogSearch = z.object({
 
 export const loginSearch = z.object({
   redirect: opt(z.string()),
+});
+
+/** /nutrition and /nutrition/day/$date: `add` opens the add-food sheet for that meal (Back closes it). */
+export const nutritionDaySearch = z.object({
+  add: opt(MealSlot),
+  /** Which panel the add sheet opens on. */
+  panel: opt(z.enum(['search', 'quick'])),
+});
+export type NutritionDaySearch = z.infer<typeof nutritionDaySearch>;
+
+/** /nutrition/nutrients(/$key): averaging range ending at `date` (default today). */
+export const nutrientsSearch = z.object({
+  range: opt(z.enum(['1d', '7d', '6w', '3m'])),
+  date: opt(LocalDate),
+});
+export type NutrientsSearch = z.infer<typeof nutrientsSearch>;
+
+/** /nutrition/foods: library tab and filter. */
+export const nutritionFoodsSearch = z.object({
+  tab: opt(z.enum(['foods', 'meals'])),
+  q: opt(z.string()),
+});
+export type NutritionFoodsSearch = z.infer<typeof nutritionFoodsSearch>;
+
+/** /nutrition/foods/new: prefills (from the add flow or a barcode). */
+export const nutritionFoodNewSearch = z.object({
+  barcode: opt(z.string().regex(/^\d{6,14}$/)),
+  name: opt(z.string()),
 });

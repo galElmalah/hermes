@@ -27,6 +27,7 @@ import {
   putWellnessManual,
 } from '../db/furniture';
 import { getWeekStart, validate } from '../services/context';
+import { eventDetail } from '../services/events';
 
 const OptRange = z.object({ from: LocalDate.optional(), to: LocalDate.optional() });
 const FAR_PAST = '0000-01-01';
@@ -62,9 +63,15 @@ const EventPatch = Event.omit({ id: true })
     sport: Event.shape.sport.unwrap().nullable().optional(),
     distanceM: z.number().nullable().optional(),
     goal: z.string().nullable().optional(),
+    goalTimeSec: Event.shape.goalTimeSec.unwrap().nullable().optional(),
     location: z.string().nullable().optional(),
+    startTime: Event.shape.startTime.unwrap().nullable().optional(),
+    description: z.string().nullable().optional(),
     note: z.string().nullable().optional(),
+    url: Event.shape.url.unwrap().nullable().optional(),
+    status: Event.shape.status.unwrap().nullable().optional(),
     resultActivityId: z.string().nullable().optional(),
+    resultTimeSec: Event.shape.resultTimeSec.unwrap().nullable().optional(),
   });
 const PhaseInput = Phase.omit({ id: true });
 const PhasePatch = PhaseInput.partial().extend({ weeklyLoadTarget: z.number().nullable().optional() });
@@ -102,6 +109,11 @@ export const furnitureRoutes = new Hono<AppEnv>()
     const e = await getEvent(c.env.DB, c.req.param('id'));
     if (!e) throw notFound('Event');
     return c.json(e);
+  })
+  .get('/events/:id/detail', async (c) => {
+    const e = await getEvent(c.env.DB, c.req.param('id'));
+    if (!e) throw notFound('Event');
+    return c.json(await eventDetail(c.env, e));
   })
   .patch('/events/:id', validate('json', EventPatch), async (c) => {
     const cur = await getEvent(c.env.DB, c.req.param('id'));

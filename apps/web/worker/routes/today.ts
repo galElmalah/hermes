@@ -5,13 +5,21 @@ import { addDays, diffDays, eachDay } from '@cadence/core/time';
 import type { AppEnv } from '../env';
 import { getToday } from '../services/context';
 import { computeWeeks, loadWindow } from '../services/analytics';
+import { buildSnapshot } from '../services/nutrition';
 
 const r = (v: number | null, dp = 1) => (v === null || !Number.isFinite(v) ? null : Math.round(v * 10 ** dp) / 10 ** dp);
 
 /** Mounted at /api — define full paths here (see docs/ARCHITECTURE.md → API surface). */
 export const todayRoutes = new Hono<AppEnv>().get('/today', async (c) => {
   const today = await getToday(c.env);
-  const data = await loadWindow(c.env, today, today, { wellnessFrom: addDays(today, -59), eventsTo: addDays(today, 366) });
+  // Nutrition is a side panel: a failure there must never break Today.
+  const [data, nutrition] = await Promise.all([
+    loadWindow(c.env, today, today, { wellnessFrom: addDays(today, -59), eventsTo: addDays(today, 366) }),
+    buildSnapshot(c.env).catch((e) => {
+      console.error('today: nutrition snapshot failed', e);
+      return null;
+    }),
+  ]);
   const { weeks, fitness } = computeWeeks(data);
   const week = weeks[weeks.length - 1];
 
@@ -75,5 +83,6 @@ export const todayRoutes = new Hono<AppEnv>().get('/today', async (c) => {
     dayNote: data.dayNotes.find((n) => n.date === today) ?? null,
     markers: data.markers.filter((m) => m.date <= today && (m.endDate ?? m.date) >= today),
     pendingLogs,
+    nutrition,
   });
 });

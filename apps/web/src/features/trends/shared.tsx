@@ -36,7 +36,6 @@ const NAV = [
   { to: '/trends/intensity', label: 'Intensity' },
   { to: '/trends/peaks', label: 'Peaks' },
   { to: '/trends/wellness', label: 'Wellness' },
-  { to: '/trends/weight', label: 'Weight' },
 ] as const;
 
 /** Last pill rect, so the next trends route's pill slides from where the old one was. */

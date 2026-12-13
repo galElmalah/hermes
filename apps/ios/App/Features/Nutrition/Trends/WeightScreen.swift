@@ -4,7 +4,9 @@ import CadenceKit
 
 /// Weight (web /trends/weight): scale readings and the smoothed trend over a range, the trend /
 /// 7-day change / weekly rate / distance to goal, a quick log, the goal and the readings (remove
-/// one with Undo). Reached from the Athlete page, Trends and Edit profile.
+/// one with Undo). Part of Nutrition (UX spec §6.6: the one nutrition number here is the average
+/// intake over the range, linking to Nutrition trends); also reached from the Athlete page, Trends,
+/// More, Today and Edit profile.
 @MainActor
 struct WeightScreen: View {
     @Environment(AppModel.self) private var model
@@ -31,6 +33,7 @@ struct WeightScreen: View {
                 }
                 if let s = remote.value {
                     WeightTrendSection(summary: s, range: range)
+                    WeightIntakeLine(range: range, today: s.today)
                     TileGrid(tiles: WeightText.tiles(s, units: units), columns: 2)
                     WeightLogSection(today: s.today, latestKg: s.latest?.weightKg) { await load() }
                     WeightGoalSection(summary: s) { await load() }
@@ -76,6 +79,44 @@ struct WeightScreen: View {
 @MainActor
 func hideKeyboard() {
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
+
+// MARK: - Intake over the range
+
+/// "Avg intake 1,980 kcal over this range ›" → Nutrition trends. Hidden when nothing is logged.
+@MainActor
+private struct WeightIntakeLine: View {
+    let range: WeightRange
+    let today: LocalDate
+    @Environment(AppModel.self) private var model
+    @Environment(\.hermesAccent) private var accent
+    @State private var remote = Remote<NutritionTrend>()
+
+    var body: some View {
+        let c = Theme.colors(accent)
+        VStack(alignment: .leading, spacing: 0) {
+            if let avg = remote.value?.average, avg.loggedDays > 0 {
+                NavigationLink(value: Route.nutritionTrends) {
+                    HStack(spacing: 2) {
+                        Text("Avg intake \(NutritionFormat.kcal(avg.kcal)) kcal over this range")
+                            .monospacedDigit()
+                        Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                    }
+                    .font(Theme.Typography.bodySmall)
+                    .foregroundStyle(c.fg3)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("weight-avg-intake")
+                .padding(.top, -Theme.Space.l)
+            }
+        }
+        .task(id: "\(range.rawValue)|\(model.dataVersion)") {
+            guard let client = model.client else { return }
+            let from = range.from(today: today)
+            await remote.load(cached: { client.cached(Endpoints.nutritionTrend(from: from, to: today)) },
+                              fetch: { try await client.nutritionTrend(from: from, to: today) })
+        }
+    }
 }
 
 // MARK: - Chart
@@ -247,7 +288,9 @@ private struct WeightLogSection: View {
             date = nil
             model.showToast("Logged \(w.text(kg)) for \(Format.dateMedium(day))")
             await reload()
-            await model.didWriteQuietly()
+            // a full write, not a quiet one: the Athlete header, Trends card and Profile show this weight
+            // (and the dated weight threshold may have moved), so visible screens must reload
+            await model.didWrite()
         } catch {
             model.showError(error, doing: "log your weight")
         }
@@ -429,9 +472,15 @@ private struct WeightReadingsSection: View {
         do {
             _ = try await client.logWeight(date: p.date, kg: nil)
             await reload()
+            await model.didWrite()
             model.showToast("Reading removed") {
-                _ = try? await client.logWeight(date: p.date, kg: kg)
-                await reload()
+                do {
+                    _ = try await client.logWeight(date: p.date, kg: kg)
+                    await reload()
+                    await model.didWrite()
+                } catch {
+                    model.showError(error, doing: "restore the reading")
+                }
             }
         } catch {
             model.showError(error, doing: "remove the reading")

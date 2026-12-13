@@ -205,6 +205,12 @@ export function weightParts(kg: number | null | undefined, units: UnitPrefs = ME
   return { value: formatNumber(units.system === 'imperial' ? kg / KG_PER_LB : kg, 1), unit };
 }
 export const formatWeight = (kg: number | null | undefined, units: UnitPrefs = METRIC) => join(weightParts(kg, units));
+/** Signed weight change at the displayed precision: `+0.4 kg`, `−1.2 lb`, `±0.0 kg` (never `−0.0`). */
+export function formatWeightDelta(kg: number | null | undefined, units: UnitPrefs = METRIC): string {
+  if (kg == null || !Number.isFinite(kg)) return join(weightParts(kg, units));
+  const shown = Math.round((units.system === 'imperial' ? kg / KG_PER_LB : kg) * 10) / 10;
+  return `${shown > 0 ? '+' : shown < 0 ? MINUS : '±'}${formatWeight(Math.abs(kg), units)}`;
+}
 
 export const powerParts = (w: number | null | undefined): Parts => ({ value: formatNumber(w, 0), unit: 'W' });
 export const formatPower = (w: number | null | undefined) => join(powerParts(w));

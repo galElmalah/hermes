@@ -6,7 +6,8 @@
  */
 import type { IsoWeek, LocalDate, Sport } from '@cadence/core';
 import { linkOptions } from '@tanstack/react-router';
-import type { ActivitiesSearch, LibrarySearch, NewWorkoutSearch, TrendsSearch, JournalSearch } from './search';
+import type { ActivitiesSearch, LibrarySearch, NewWorkoutSearch, TrendsSearch, JournalSearch, NutritionFoodsSearch } from './search';
+import type { MealSlot } from '@cadence/core';
 
 export const links = {
   home: () => linkOptions({ to: '/' }),
@@ -39,8 +40,23 @@ export const links = {
   trendsIntensity: (search: TrendsSearch = {}) => linkOptions({ to: '/trends/intensity', search }),
   trendsPeaks: (search: TrendsSearch = {}) => linkOptions({ to: '/trends/peaks', search }),
   trendsWellness: (search: TrendsSearch = {}) => linkOptions({ to: '/trends/wellness', search }),
-  trendsWeight: (search: TrendsSearch = {}) => linkOptions({ to: '/trends/weight', search }),
+  /** Alias kept for old callers: Weight lives under Nutrition now. */
+  trendsWeight: (search: TrendsSearch = {}) => linkOptions({ to: '/nutrition/weight', search }),
   trendsSport: (sport: Sport) => linkOptions({ to: '/trends/sport/$sport', params: { sport } }),
+
+  nutrition: () => linkOptions({ to: '/nutrition' }),
+  nutritionDay: (date: LocalDate) => linkOptions({ to: '/nutrition/day/$date', params: { date } }),
+  /** The diary for `date` with the add-food sheet open on `meal`. */
+  nutritionAdd: (date: LocalDate, meal: MealSlot, panel?: 'search' | 'quick') =>
+    linkOptions({ to: '/nutrition/day/$date', params: { date }, search: { add: meal, ...(panel ? { panel } : {}) } }),
+  nutritionFoods: (search: NutritionFoodsSearch = {}) => linkOptions({ to: '/nutrition/foods', search }),
+  nutritionFood: (id: string) => linkOptions({ to: '/nutrition/foods/$id', params: { id } }),
+  nutritionNewFood: (search: { barcode?: string; name?: string } = {}) => linkOptions({ to: '/nutrition/foods/new', search }),
+  nutritionMeal: (id: string) => linkOptions({ to: '/nutrition/meals/$id', params: { id } }),
+  nutritionTargets: () => linkOptions({ to: '/nutrition/targets' }),
+  nutritionTrends: (search: TrendsSearch = {}) => linkOptions({ to: '/nutrition/trends', search }),
+  nutritionNutrients: () => linkOptions({ to: '/nutrition/nutrients' }),
+  nutritionWeight: (search: TrendsSearch = {}) => linkOptions({ to: '/nutrition/weight', search }),
 
   week: (isoWeek: IsoWeek) => linkOptions({ to: '/week/$isoWeek', params: { isoWeek } }),
   journal: (search: JournalSearch = {}) => linkOptions({ to: '/journal', search }),

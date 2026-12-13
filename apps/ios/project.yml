@@ -65,6 +65,8 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: Debug builds of Hermes can connect to a development server on your local network.
+        # Nutrition → Add food → scan a barcode (App/Features/Nutrition/BarcodeScanner.swift)
+        NSCameraUsageDescription: Hermes uses the camera to scan food barcodes.
         ITSAppUsesNonExemptEncryption: false
         # Background app refresh keeps the widget snapshot fresh (App/Core/BackgroundRefresh.swift).
         UIBackgroundModes:

@@ -472,6 +472,7 @@ extension APIClient {
         try await send(Endpoints.events(from: from, to: to))
     }
 
+    public func eventDetail(id: String) async throws -> EventDetail { try await send(Endpoints.eventDetail(id: id)) }
     public func createEvent(_ input: EventInput) async throws -> Event { try await send(Endpoints.createEvent(input)) }
     public func patchEvent(id: String, _ patch: EventPatch) async throws -> Event { try await send(Endpoints.patchEvent(id: id, patch)) }
     public func deleteEvent(id: String) async throws -> Event { try await send(Endpoints.deleteEvent(id: id)) }

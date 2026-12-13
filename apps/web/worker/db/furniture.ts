@@ -17,9 +17,15 @@ export const eventFromRow = (r: Row): Event =>
     sport: opt<Event['sport']>(r.sport),
     distanceM: opt<number>(r.distance_m),
     goal: opt<string>(r.goal),
+    goalTimeSec: opt<number>(r.goal_time_sec),
     location: opt<string>(r.location),
+    startTime: opt<string>(r.start_time),
+    description: opt<string>(r.description),
     note: opt<string>(r.note),
+    url: opt<string>(r.url),
+    status: opt<Event['status']>(r.status),
     resultActivityId: opt<string>(r.result_activity_id),
+    resultTimeSec: opt<number>(r.result_time_sec),
   }) as Event;
 
 export const phaseFromRow = (r: Row): Phase =>
@@ -163,8 +169,10 @@ export async function insertEvents(db: D1Database, events: Event[]): Promise<voi
   await insertRows(
     db,
     'events',
-    ['id', 'date', 'name', 'priority', 'sport', 'distance_m', 'goal', 'location', 'note', 'result_activity_id'],
-    events.map((e) => [e.id, e.date, e.name, e.priority, e.sport, e.distanceM, e.goal, e.location, e.note, e.resultActivityId]),
+    // prettier-ignore
+    ['id', 'date', 'name', 'priority', 'sport', 'distance_m', 'goal', 'goal_time_sec', 'location', 'start_time', 'description', 'note', 'url', 'status', 'result_activity_id', 'result_time_sec'],
+    // prettier-ignore
+    events.map((e) => [e.id, e.date, e.name, e.priority, e.sport, e.distanceM, e.goal, e.goalTimeSec, e.location, e.startTime, e.description, e.note, e.url, e.status, e.resultActivityId, e.resultTimeSec]),
   );
 }
 

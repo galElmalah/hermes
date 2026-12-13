@@ -174,10 +174,10 @@ export function SelectionBar({ model, actions }: { model: CalendarModel; actions
   const selection = useCal((s) => s.selection);
   const cards = [...selection].map((k) => model.findCard(k)).filter((x): x is { card: CalendarCard; date: string } => !!x);
   const clear = () => calStore.set({ selection: new Set() });
-  const shift = (n: number) => {
-    for (const { card, date } of cards) actions.move(card, addDays(date, n), { silent: true });
-    toast(`Moved ${cards.filter((c) => c.card.draggable).length} workouts ${n > 0 ? 'later' : 'earlier'} by a day`);
-  };
+  const shift = (n: number) => actions.shiftMany(cards.map((c) => c.card), n);
+  // Key marks the selection; when every selected card is already key it unmarks them instead
+  const allKey = cards.length > 0 && cards.every((c) => c.card.model.isKey);
+  const toggleKeys = () => cards.forEach((c) => c.card.model.isKey === allKey && actions.toggleKey(c.card));
   return (
     <AnimatePresence>
       {selection.size > 0 && (
@@ -199,8 +199,8 @@ export function SelectionBar({ model, actions }: { model: CalendarModel; actions
           <Button size="sm" variant="ghost" iconRight={<ArrowRight />} onClick={() => shift(1)}>
             Day
           </Button>
-          <Button size="sm" variant="ghost" icon={<Star />} onClick={() => cards.forEach((c) => !c.card.model.isKey && actions.toggleKey(c.card))}>
-            Key
+          <Button size="sm" variant="ghost" icon={<Star />} onClick={toggleKeys} aria-pressed={allKey}>
+            {allKey ? 'Clear key' : 'Key'}
           </Button>
           <Button
             size="sm"

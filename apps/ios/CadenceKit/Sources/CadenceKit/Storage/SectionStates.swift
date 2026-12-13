@@ -24,12 +24,18 @@ public enum DetailSection: String, CaseIterable, Hashable, Sendable {
     case workoutSteps = "workout.steps"
     case workoutAbout = "workout.about"
     case workoutNotes = "workout.notes"
+    // Event (race / goal)
+    case eventForm = "event.form"
+    case eventAbout = "event.about"
+    case eventNotes = "event.notes"
     // Today
     case todayForm = "today.form"
     case todayWellness = "today.wellness"
     case todayWeek = "today.week"
     case todayUpNext = "today.upNext"
     case todayNote = "today.note"
+    case todayNutrition = "today.nutrition"
+    case todayWeight = "today.weight"
     // Trends
     case trendsVolume = "trends.volume"
     case trendsProgression = "trends.progression"
@@ -51,7 +57,8 @@ public enum DetailSection: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .activityExecution, .activityMap, .activityExercises, .activityPrevious,
              .workoutExecution, .workoutProfile, .workoutSteps,
-             .todayForm,
+             .eventForm, .eventAbout, .eventNotes,
+             .todayForm, .todayNutrition, .todayWeight,
              .weekDays:
             return true
         default:

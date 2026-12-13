@@ -18,6 +18,8 @@ export default defineConfig(async () => {
         },
       }),
     ],
+    // `@/…` = the SPA's src (tsconfig.app.json paths), for *.web.test.ts that import UI modules
+    resolve: { alias: { '@': path.join(import.meta.dirname, 'src') } },
     test: {
       include: ['test/**/*.test.ts'],
       setupFiles: ['./test/apply-migrations.ts'],

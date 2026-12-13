@@ -8,7 +8,7 @@
  * WoW deltas, key count) live in tooltips and one click away on the week / trends pages.
  * "Today" always comes from the API (`data.date`).
  */
-import type { LocalDate } from '@cadence/core/domain';
+import type { LocalDate, NutritionSnapshot } from '@cadence/core/domain';
 import { addDays, isoWeekOf } from '@cadence/core/time';
 import { Link } from '@tanstack/react-router';
 import { Flag, Moon, Plus, RotateCw, TriangleAlert } from 'lucide-react';
@@ -16,7 +16,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Sparkline, StatBar } from '@/charts';
 import { cn } from '@/lib/cn';
-import { formatDateLong, formatDateMedium, formatDuration, formatIsoWeek, formatLoad, formatSigned, formatWeight, NBSP, weekdayLong, weekdayShort } from '@/lib/format';
+import { formatDateLong, formatDateMedium, formatDuration, formatIsoWeek, formatLoad, formatSigned, formatWeight, formatWeightDelta, NBSP, weekdayLong, weekdayShort } from '@/lib/format';
 import { dayCards, useCalendar, type CalendarCard } from '@/lib/queries/training';
 import { useLogWeight, useWeight } from '@/lib/queries/weight';
 import { useWeekStart } from '@/lib/queries/shared';
@@ -43,6 +43,7 @@ import {
   useWellnessTrend,
   type TodayData,
 } from './kit';
+import { NutritionCard } from './NutritionCard';
 
 const READY: Record<string, string> = {
   green: 'You’re ready to train.',
@@ -142,6 +143,7 @@ function TodayBody({ d, cards }: { d: TodayData; cards: CalendarCard[] }) {
       <aside className="flex min-w-0 flex-col gap-12 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:gap-14" aria-label="Freshness and week">
         <Freshness d={d} />
         <Wellness d={d} />
+        <NutritionCard today={d.date} snapshot={(d as { nutrition?: NutritionSnapshot | null }).nutrition ?? null} />
         <BodyWeight today={d.date} />
         <WeekSoFar d={d} />
         <UpNext d={d} />
@@ -370,7 +372,7 @@ function BodyWeight({ today }: { today: LocalDate }) {
   if (!s) return null;
   const loggedToday = s.latest?.date === today;
   const fmt = (kg: number) => formatWeight(kg, units);
-  const signed = (kg: number) => `${kg > 0 ? '+' : kg < 0 ? '−' : '±'}${fmt(Math.abs(kg))}`;
+  const signed = (kg: number) => formatWeightDelta(kg, units);
   const g = s.goal;
   const submit = () => {
     if (value == null) return;
@@ -379,7 +381,7 @@ function BodyWeight({ today }: { today: LocalDate }) {
   };
   return (
     <section className="flex flex-col gap-3" aria-label="Body weight">
-      <Link {...links.trendsWeight()} className="text-label text-fg-3 hover:text-fg-1">
+      <Link {...links.nutritionWeight()} className="text-label text-fg-3 hover:text-fg-1">
         Weight
       </Link>
       {s.trendKg != null ? (
@@ -406,12 +408,18 @@ function BodyWeight({ today }: { today: LocalDate }) {
         </p>
       )}
       {!loggedToday && (
-        <div className="flex items-end gap-2">
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
           <NumberField label="This morning" value={value} unit={imperial ? 'lb' : 'kg'} step={0.1} format={{ maximumFractionDigits: 1 }} onValueChange={setValue} scrub={false} />
-          <Button size="sm" variant="secondary" onClick={submit} loading={log.isPending} disabled={value == null}>
+          <Button type="submit" variant="secondary" loading={log.isPending} disabled={value == null}>
             Log
           </Button>
-        </div>
+        </form>
       )}
     </section>
   );

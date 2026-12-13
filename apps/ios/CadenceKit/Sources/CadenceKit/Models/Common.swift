@@ -99,6 +99,12 @@ public enum EventPriority: String, TolerantEnum {
     case unknown
 }
 
+/// planned → completed / dnf (started, did not finish) / dns (did not start)
+public enum EventStatus: String, TolerantEnum {
+    case planned, completed, dnf, dns
+    case unknown
+}
+
 public enum PhaseType: String, TolerantEnum {
     case base, build, peak, taper, race, recovery, transition
     case unknown

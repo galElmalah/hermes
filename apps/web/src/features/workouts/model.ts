@@ -22,6 +22,9 @@ const historyQuery = {
 };
 
 /** Thresholds effective for `sport` on `date` (falls back to today's when no date / history). */
+/** The sport a new workout or template starts as when none is chosen: the athlete's main sport. */
+export const DEFAULT_SPORT: Sport = 'run';
+
 export function useThresholdsOn(sport: Sport, date?: LocalDate | null): { thresholds: ThresholdSnapshot; today?: LocalDate; ready: boolean } {
   const current = useCurrentThresholds();
   const history = useQuery(historyQuery);
