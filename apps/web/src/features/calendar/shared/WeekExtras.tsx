@@ -281,11 +281,6 @@ export function WeekNotePreview({ week, lines = 2, className }: { week: WeekData
   );
 }
 
-/** Left-edge colour band for a week in a period (consecutive weeks line up into one band). */
-export function phaseBandStyle(week: WeekData): React.CSSProperties | undefined {
-  return week.phase ? { boxShadow: `inset 3px 0 0 ${phaseColor(week.phase.phase.type)}` } : undefined;
-}
-
 /** The week note rendered in place (week view header): collapsed to a few lines, "Show all" expands it. */
 export function WeekNoteInline({ week, className }: { week: WeekData; className?: string }) {
   const [open, setOpen] = useState(false);

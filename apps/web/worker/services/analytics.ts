@@ -214,6 +214,8 @@ export async function fitnessSeries(env: Env, q: { from: LocalDate; to: LocalDat
 
 export interface WindowData {
   today: LocalDate;
+  /** "Now" as a local date-time in the athlete's time zone (demo clock in demo mode), "YYYY-MM-DDTHH:MM:SS". */
+  nowLocal?: string;
   /** The athlete's week start (Settings.weekStart) the window was cut to. */
   weekStart: WeekStartDay;
   /** Whole weeks [start, end] (per `weekStart`) + one prior week (`prior` = start − 7) for WoW. */
@@ -263,7 +265,7 @@ export async function loadWindow(env: Env, from: LocalDate, to: LocalDate, opts:
     listExecutionCacheInRange(benv.DB, qPrior, qEnd),
     listThresholds(benv.DB),
   ]);
-  const { today, weekStart: ws } = clock;
+  const { today, weekStart: ws, nowLocal } = clock;
   const start = weekStart(from, ws);
   const end = weekEnd(to, ws);
   const prior = addDays(start, -7);
@@ -288,6 +290,7 @@ export async function loadWindow(env: Env, from: LocalDate, to: LocalDate, opts:
   const endWeek = isoWeekOf(end, ws);
   return {
     today,
+    nowLocal,
     weekStart: ws,
     start,
     end,
@@ -354,6 +357,8 @@ function roundWeek(w: WeekSummary): WeekSummary {
     ...(w.prevProjectedLoad !== undefined ? { prevProjectedLoad: round(w.prevProjectedLoad) } : {}),
     ...(w.prevProjectedDistanceM !== undefined ? { prevProjectedDistanceM: round(w.prevProjectedDistanceM) } : {}),
     dailyLoad: w.dailyLoad.map(round),
+    ...(w.dailySec ? { dailySec: w.dailySec.map(Math.round) } : {}),
+    ...(w.dailyDistanceM ? { dailyDistanceM: w.dailyDistanceM.map(Math.round) } : {}),
     bySport: w.bySport.map((s) => ({ ...s, plannedLoad: round(s.plannedLoad), doneLoad: round(s.doneLoad), doneDistanceM: round(s.doneDistanceM), elevationGainM: round(s.elevationGainM) })),
   };
 }

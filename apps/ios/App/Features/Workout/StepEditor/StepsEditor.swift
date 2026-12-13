@@ -9,8 +9,8 @@ import CadenceKit
 //         step up) and an "Add to repeat" footer
 //   "Add step" menu (presets, templates, paste workout text)
 //
-// Tap a row to edit it in a sheet, swipe for delete / duplicate / repeat, drag to reorder (also into
-// and out of repeats; "Reorder" shows the handles), undo from the header or the delete toast.
+// Tap a row to edit it in a sheet, swipe for delete / duplicate / repeat, move rows with "Reorder"
+// in the header (handles; also into and out of repeats), undo from the header or the delete toast.
 // The screen attaches `.stepsEditorSheets(…)` to its Form for the sheets and haptics.
 
 /// The editor's UI state (which sheet, reorder mode, haptic triggers). One per screen.
@@ -126,11 +126,21 @@ struct StepsEditorSection: View {
                 .accessibilityLabel("Undo")
                 .accessibilityIdentifier("steps-undo")
             }
-            if !steps.isEmpty {
-                Button(controller.reordering ? "Done" : "Reorder") {
+            // Reorder mode is the way to move steps (handles on every row). `.onMove` may also allow a
+            // long-press drag outside it; that is not relied on (untested on device). Shown once
+            // there is something to move.
+            if controller.reordering || steps.rows.filter({ $0.kind != .repeatFooter }).count > 1 {
+                Button {
                     withAnimation(Theme.Motion.snappy) { controller.reordering.toggle() }
+                } label: {
+                    if controller.reordering {
+                        Text("Done")
+                    } else {
+                        Label("Reorder", systemImage: "arrow.up.arrow.down")
+                    }
                 }
                 .font(Theme.Typography.bodySmall.weight(controller.reordering ? .semibold : .regular))
+                .accessibilityHint(controller.reordering ? "" : "Shows handles to drag steps up and down")
                 .accessibilityIdentifier("steps-reorder")
             }
         }
@@ -367,6 +377,7 @@ struct RepeatHeaderRow: View {
                     }
                     Spacer(minLength: 0)
                 }
+                .padding(.vertical, 4)
                 .contentShape(Rectangle())
             }
             .buttonStyle(RowButtonStyle())
@@ -375,9 +386,9 @@ struct RepeatHeaderRow: View {
             .accessibilityHint("Double-tap for repeat options")
             .accessibilityIdentifier(identifier)
 
+            // no extra padding: its 44 pt tap targets already give the row its height
             CountStepper(count: count, set: setCount)
         }
-        .padding(.vertical, 4)
         .padding(.leading, CGFloat(depth) * Theme.Space.m)
         .frame(minHeight: 44)
     }
@@ -388,23 +399,30 @@ struct CountStepper: View {
     let count: Int
     let set: (Int) -> Void
     @Environment(\.hermesAccent) private var accent
+    /// the visible capsule; the buttons' tap area is at least 44 pt
+    @ScaledMetric(relativeTo: .body) private var pill: CGFloat = 32
 
     var body: some View {
         let c = Theme.colors(accent)
-        HStack(spacing: 2) {
+        // 44 pt tap targets on a 32 pt capsule: the buttons overhang it vertically (the row is 44
+        // high anyway), so the control looks as compact as before
+        HStack(spacing: 0) {
             button("minus", enabled: count > 1) { set(count - 1) }
                 .accessibilityHidden(true)
             Text("\(count)\u{00D7}")
                 .font(Theme.Typography.statSmall)
                 .foregroundStyle(c.fg1)
-                .frame(minWidth: 40)
+                .frame(minWidth: 32)
                 .contentTransition(.numericText(value: Double(count)))
                 .animation(Theme.Motion.snappy, value: count)
             button("plus", enabled: count < 99) { set(count + 1) }
                 .accessibilityHidden(true)
         }
-        .padding(2)
-        .background(c.surface3.opacity(0.6), in: Capsule())
+        .background {
+            Capsule()
+                .fill(c.surface3.opacity(0.6))
+                .frame(height: pill)
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Repeat count")
         .accessibilityValue("\(count) times")
@@ -424,8 +442,8 @@ struct CountStepper: View {
             Image(systemName: symbol)
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(enabled ? c.fg1 : c.fg4)
-                .frame(width: 32, height: 32)
-                .contentShape(Circle())
+                .frame(width: 40, height: max(44, pill))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
         .disabled(!enabled)

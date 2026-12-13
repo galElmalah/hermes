@@ -3467,6 +3467,10 @@
     "lastSyncAt": {
      "type": "IsoInstant?",
      "required": false
+    },
+    "weekProgress": {
+     "type": "WeekProgress?",
+     "required": false
     }
    },
    "ignore": [],
@@ -6002,6 +6006,10 @@
     "nutrition": {
      "type": "NutritionSnapshot?",
      "required": false
+    },
+    "weekProgress": {
+     "type": "WeekProgress?",
+     "required": false
     }
    },
    "ignore": [],
@@ -6104,6 +6112,33 @@
    "flatten": null,
    "file": "Nutrition.swift"
   },
+  "WeekChange": {
+   "fields": {
+    "distancePct": {
+     "type": "Double?",
+     "required": false
+    },
+    "movingPct": {
+     "type": "Double?",
+     "required": false
+    },
+    "elevationPct": {
+     "type": "Double?",
+     "required": false
+    },
+    "loadPct": {
+     "type": "Double?",
+     "required": false
+    },
+    "sessionsDelta": {
+     "type": "Int",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "WeekProgress.swift"
+  },
   "WeekHighlights": {
    "fields": {
     "longest": {
@@ -6172,6 +6207,103 @@
    "ignore": [],
    "flatten": null,
    "file": "Furniture.swift"
+  },
+  "WeekPlannedRemaining": {
+   "fields": {
+    "remainingSec": {
+     "type": "Double",
+     "required": true
+    },
+    "remainingDistanceM": {
+     "type": "Double?",
+     "required": false
+    },
+    "remainingSessions": {
+     "type": "Int",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "WeekProgress.swift"
+  },
+  "WeekProgress": {
+   "fields": {
+    "asOf": {
+     "type": "String",
+     "required": true
+    },
+    "weekStart": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "weekEnd": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "dayIndex": {
+     "type": "Int",
+     "required": true
+    },
+    "current": {
+     "type": "WeekTotals",
+     "required": true
+    },
+    "previousToDate": {
+     "type": "WeekTotals",
+     "required": true
+    },
+    "previousFull": {
+     "type": "WeekTotals",
+     "required": true
+    },
+    "change": {
+     "type": "WeekChange",
+     "required": true
+    },
+    "days": {
+     "type": "[WeekProgressDay]",
+     "required": true
+    },
+    "previousDays": {
+     "type": "[WeekProgressDay]",
+     "required": true
+    },
+    "planned": {
+     "type": "WeekPlannedRemaining",
+     "required": true
+    },
+    "bySport": {
+     "type": "[WeekSportProgress]",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "WeekProgress.swift"
+  },
+  "WeekProgressDay": {
+   "fields": {
+    "date": {
+     "type": "LocalDate",
+     "required": true
+    },
+    "distanceM": {
+     "type": "Double",
+     "required": true
+    },
+    "movingSec": {
+     "type": "Double",
+     "required": true
+    },
+    "sessions": {
+     "type": "Int",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "WeekProgress.swift"
   },
   "WeekReview": {
    "fields": {
@@ -6254,6 +6386,29 @@
    "ignore": [],
    "flatten": null,
    "file": "Weeks.swift"
+  },
+  "WeekSportProgress": {
+   "fields": {
+    "sport": {
+     "type": "Sport",
+     "required": true
+    },
+    "current": {
+     "type": "WeekTotals",
+     "required": true
+    },
+    "previousToDate": {
+     "type": "WeekTotals",
+     "required": true
+    },
+    "change": {
+     "type": "WeekChange",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "WeekProgress.swift"
   },
   "WeekStripDay": {
    "fields": {
@@ -6480,6 +6635,33 @@
    "ignore": [],
    "flatten": null,
    "file": "Calendar.swift"
+  },
+  "WeekTotals": {
+   "fields": {
+    "distanceM": {
+     "type": "Double",
+     "required": true
+    },
+    "movingSec": {
+     "type": "Double",
+     "required": true
+    },
+    "elevationGainM": {
+     "type": "Double",
+     "required": true
+    },
+    "load": {
+     "type": "Double",
+     "required": true
+    },
+    "sessions": {
+     "type": "Int",
+     "required": true
+    }
+   },
+   "ignore": [],
+   "flatten": null,
+   "file": "WeekProgress.swift"
   },
   "WeekWellness": {
    "fields": {

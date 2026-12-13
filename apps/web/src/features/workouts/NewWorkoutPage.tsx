@@ -249,6 +249,7 @@ export function WorkoutNewPage() {
           'New workout'
         )
       }
+      accessory={false}
       actions={
         <>
           <Button size="sm" variant="ghost" icon={<Library />} onClick={saveToLibrary} disabled={!sport} className="max-md:hidden">

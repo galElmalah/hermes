@@ -338,3 +338,33 @@ export function macroKcalHint(kcal: number | null, p: number | null, c: number |
   const implied = Math.round(p * 4 + c * 4 + f * 9);
   return Math.abs(implied - kcal) > kcal * 0.1 ? implied : null;
 }
+
+// ───────────────────────── food database outages ─────────────────────────
+
+/**
+ * Friendly text for a failed database search / barcode lookup, or null when it is fine.
+ * `error` is the query error (ApiError-like: `status`, `code`); `sources` are the per-source results
+ * of a search that itself succeeded (USDA / Open Food Facts can each be down while ours works).
+ * 502 / 503 / 504 and "every remote source failed" read as an upstream outage with a retry; status 0
+ * is the device being offline.
+ */
+export function foodSearchDownMessage(opts: {
+  error?: unknown;
+  sources?: ReadonlyArray<{ source: string; ok: boolean }> | null;
+  barcode?: boolean;
+}): string | null {
+  const e = opts.error as { status?: number; code?: string } | null | undefined;
+  const remote = (opts.sources ?? []).filter((s) => s.source !== 'local');
+  const allRemoteDown = remote.length > 0 && remote.every((s) => !s.ok);
+  if (!e && !allRemoteDown) return null;
+  if (e && opts.barcode && e.status === 404) return null;
+  if (e?.status === 0 || e?.code === 'network') return "You're offline. Your own foods still work. Try again when you're back online.";
+  const upstream = !e || e.status === 502 || e.status === 503 || e.status === 504 || e.code === 'upstream_unavailable';
+  if (opts.barcode)
+    return upstream
+      ? "Couldn't look up this barcode: the food databases (USDA, Open Food Facts) aren't responding. Try again in a moment, or create the food."
+      : "Couldn't look up this barcode. Try again, or create the food.";
+  return upstream
+    ? "The food databases (USDA, Open Food Facts) aren't responding right now. Your own foods still work. Try again in a moment."
+    : "Search hit a problem. Your own foods still work. Try again.";
+}

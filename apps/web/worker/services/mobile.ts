@@ -17,6 +17,7 @@ import { first } from '../db/sql';
 import { ACTIVITY_COLUMNS, rowToActivity, type ActivityRow } from '../db/activities';
 import { batchedEnv, computeWeeks, loadWindow, type WindowData } from './analytics';
 import { getToday } from './context';
+import { weekProgressFromWindow } from './week-progress';
 
 /** Complete weeks before the current one in `recentWeeks`. */
 const PAST_WEEKS = 8;
@@ -196,6 +197,14 @@ export async function buildMobileSnapshot(env: Env): Promise<MobileSnapshot> {
     lastActivity = older ? activitySession(older) : null;
   }
 
+  // From the same window (this week + 8 before it): no extra query; never breaks the snapshot.
+  let weekProgress: MobileSnapshot['weekProgress'] = null;
+  try {
+    weekProgress = weekProgressFromWindow(data);
+  } catch (e) {
+    console.error('mobile snapshot: week progress failed', e);
+  }
+
   return {
     generatedAt: new Date().toISOString(),
     today,
@@ -222,5 +231,6 @@ export async function buildMobileSnapshot(env: Env): Promise<MobileSnapshot> {
     recentWeeks,
     lastActivity,
     lastSyncAt: sync?.last_sync_at ?? null,
+    weekProgress,
   };
 }

@@ -66,6 +66,8 @@
   "trends_peaks_run_months.json": "PeaksTrend",
   "trends_weekly.json": "[WeekSummary]",
   "trends_wellness.json": "WellnessTrend",
+  "week_progress.json": "WeekProgress",
+  "week_progress_demo.json": "WeekProgress",
   "week_note.json": "WeekNote?",
   "week_review.json": "WeekReview",
   "wellness_day.json": "WellnessDay",

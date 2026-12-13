@@ -13,7 +13,7 @@ async function snapshot(headers?: Record<string, string>): Promise<MobileSnapsho
   const res = headers ? await anon('/mobile/snapshot', { headers }) : await api('/mobile/snapshot');
   expect(res.status).toBe(200);
   const text = await res.text();
-  expect(text.length).toBeLessThan(8 * 1024);
+  expect(text.length).toBeLessThan(10 * 1024); // ~6 KB + weekProgress (~2 KB)
   return MobileSnapshot.parse(JSON.parse(text));
 }
 

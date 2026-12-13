@@ -38,21 +38,33 @@ public enum ChartMath {
     }
 
     /// A value axis that starts and ends on a tick, so every line and dot sits between two labelled
-    /// gridlines (no unlabelled band above the highest tick). `lo...hi` is the data (padded by `pad`);
-    /// the step is at least `minStep` and grows until there are at most `maxCount` ticks.
+    /// gridlines (no unlabelled band above the highest tick). `lo...hi` is the data, kept `pad` clear
+    /// of the ends where that costs nothing; the step is at least `minStep`, with at most `maxCount`
+    /// ticks. The tightest such domain wins: when the full pad would push the axis past a tick (72.4
+    /// + 0.2 kg → a 1 kg step up to 73, an empty band at the top), a third of the pad is enough
+    /// (71…72.5 in 0.5 kg steps).
     public static func labelledAxis(lo: Double, hi: Double, pad: Double, minStep: Double,
                                     maxCount: Int = 4) -> (domain: ClosedRange<Double>, ticks: [Double]) {
-        guard lo.isFinite, hi.isFinite, hi >= lo, minStep > 0 else { return (0...1, [0, 1]) }
-        var step = max(minStep, niceStep((hi - lo + 2 * pad) / Double(max(1, maxCount - 1))))
-        var a = 0.0, b = 0.0
-        for _ in 0..<8 {
-            a = ((lo - pad) / step).rounded(.down) * step
-            b = max(((hi + pad) / step).rounded(.up) * step, a + step)
-            if (b - a) / step <= Double(max(1, maxCount - 1)) + 0.001 { break }
-            step = niceStep(step * 1.01)
+        guard lo.isFinite, hi.isFinite, pad.isFinite, hi >= lo, minStep > 0 else { return (0...1, [0, 1]) }
+        let intervals = Double(max(1, maxCount - 1))
+        let padding = max(0, pad)
+        // the smallest fitting step for one pad (larger steps only widen the domain)
+        func axis(_ pad: Double) -> (a: Double, b: Double, step: Double) {
+            var step = max(minStep, niceStep((hi - lo + 2 * pad) / intervals / 2.5))
+            var a = 0.0, b = 0.0
+            for _ in 0..<24 {
+                a = ((lo - pad) / step).rounded(.down) * step
+                b = max(((hi + pad) / step).rounded(.up) * step, a + step)
+                if (b - a) / step <= intervals + 0.001 { break }
+                step = niceStep(step * 1.01)
+            }
+            return (a, b, step)
         }
-        let ticks = stride(from: a, through: b + step * 1e-6, by: step).map { abs($0) < step * 1e-9 ? 0 : $0 }
-        return (a...b, ticks)
+        let full = axis(padding), soft = axis(padding / 3)
+        let best = (soft.b - soft.a) < (full.b - full.a) - full.step * 1e-9 ? soft : full
+        let ticks = stride(from: best.a, through: best.b + best.step * 1e-6, by: best.step)
+            .map { abs($0) < best.step * 1e-9 ? 0 : $0 }
+        return (best.a...best.b, ticks)
     }
 
     /// At most `maxCount` evenly stepped values inside `lo...hi` (DESIGN_V2: ≤ 3 gridlines).

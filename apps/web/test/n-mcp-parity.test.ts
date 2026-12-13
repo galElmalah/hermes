@@ -145,6 +145,7 @@ const COVERED: Record<string, string[]> = {
   'GET /trends/thresholds': ['get_threshold_suggestions', 'get_thresholds'],
   'GET /trends/compare': ['compare_periods'],
   'GET /trends/sport/:sport': ['get_sport_trend'],
+  'GET /weeks/progress': ['get_week_progress'],
   'GET /weeks/:isoWeek': ['get_week_review'],
   'GET /journal': ['search_journal'],
   // settings, thresholds, weight
@@ -540,6 +541,14 @@ describe('MCP parity tools', () => {
     expect(review.days.some((d: { date: string }) => d.date === today)).toBe(true);
     const old = await ok('get_week_review', { date: addDays(today, -7) });
     expect(old.startDate < review.startDate).toBe(true);
+
+    const progress = await ok('get_week_progress', {});
+    expect(progress.summary).toMatch(/^Week so far/);
+    expect(progress.days).toHaveLength(7);
+    expect(progress.weekStart <= today && progress.weekEnd >= today).toBe(true);
+    const lastWeekEnd = await ok('get_week_progress', { at: `${addDays(progress.weekStart, -1)}T23:59:59` });
+    expect(lastWeekEnd.weekEnd).toBe(addDays(progress.weekStart, -1));
+    await fails('get_week_progress', { at: 'yesterday' }, /at/);
 
     const intensity = await ok('get_intensity_distribution', { weeks: 4 });
     expect(intensity.weeks.length).toBe(4);

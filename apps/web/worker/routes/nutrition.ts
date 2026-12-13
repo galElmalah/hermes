@@ -10,6 +10,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import {
   CustomFoodInput,
+  CustomFoodPatch,
   FoodEntry as FoodEntrySchema,
   FoodEntryInput,
   FoodEntryPatch,
@@ -60,7 +61,7 @@ import {
   setComplete,
   upsertFood,
 } from '../db/nutrition';
-import { FDC_BRANDED, FDC_GENERIC, barcodeVariants, fdcSearch, offProduct, offSearch, parseFoodId, toApiError, type ExternalFood } from '../services/foods';
+import { FDC_BRANDED, FDC_GENERIC, barcodeVariants, fdcSearch, offProduct, offSearch, parseFoodId, toApiError, UpstreamError, type ExternalFood } from '../services/foods';
 import { activitiesBetween, buildDay, buildItem, buildSnapshot, buildTrend, getTargets, reportion, resolveFood, targetsResolver } from '../services/nutrition';
 import { getToday, validate } from '../services/context';
 import { MCP_CLIENT_HEADER } from '../mcp/api';
@@ -217,19 +218,23 @@ async function lookupBarcode(env: Env, code: string): Promise<Food> {
   } catch (e) {
     errors.push(e);
   }
-  if (errors.length >= 2) throw toApiError(errors[0], `Barcode ${code}`);
+  // 404 only when every source answered "unknown". If one of them failed (e.g. OFF: unknown, USDA:
+  // down), the code may still exist: 502 upstream_unavailable so the app can offer "try again".
+  const failed = errors.find((e) => !(e instanceof UpstreamError && e.code === 'not_found'));
+  if (failed) throw toApiError(failed, `Barcode ${code}`);
   throw notFound(`Barcode ${code}`);
 }
 
 /** Custom food fields from input; `current` supplies defaults on PATCH. */
-function customFood(input: Partial<CustomFoodInput>, current?: Food): Omit<Food, 'createdAt' | 'updatedAt' | 'lastUsed' | 'verified'> {
+function customFood(input: CustomFoodPatch, current?: Food): Omit<Food, 'createdAt' | 'updatedAt' | 'lastUsed' | 'verified'> {
   const base = {
     id: current?.id ?? newId('food'),
     source: 'custom' as const,
     sourceDetail: 'custom' as const,
     name: input.name ?? current!.name,
-    ...((input.brand ?? current?.brand) ? { brand: input.brand ?? current?.brand } : {}),
-    ...((input.barcode ?? current?.barcode) ? { barcode: input.barcode ?? current?.barcode } : {}),
+    // undefined keeps the current value, null clears it (PATCH)
+    ...((input.brand === undefined ? current?.brand : input.brand) ? { brand: (input.brand === undefined ? current?.brand : input.brand)! } : {}),
+    ...((input.barcode === undefined ? current?.barcode : input.barcode) ? { barcode: (input.barcode === undefined ? current?.barcode : input.barcode)! } : {}),
     ...((input.densityGPerMl ?? current?.densityGPerMl) ? { densityGPerMl: input.densityGPerMl ?? current?.densityGPerMl } : {}),
   };
   const extra = input.servings ?? [];
@@ -431,7 +436,7 @@ export const nutritionRoutes = new Hono<AppEnv>()
     const food = await resolveFood(c.env, c.req.valid('param').id, { refresh: c.req.valid('query').refresh === '1' });
     return c.json((await withLastUsed(c.env.DB, [food]))[0]);
   })
-  .patch('/nutrition/foods/:id', validate('param', IdParam), validate('json', CustomFoodInput.partial()), async (c) => {
+  .patch('/nutrition/foods/:id', validate('param', IdParam), validate('json', CustomFoodPatch), async (c) => {
     const { id } = c.req.valid('param');
     const cur = await getFood(c.env.DB, id);
     if (!cur) throw notFound('Food');

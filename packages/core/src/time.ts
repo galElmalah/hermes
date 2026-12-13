@@ -124,3 +124,29 @@ export function todayIn(timezone: string, now: Date = new Date()): LocalDate {
     return now.toISOString().slice(0, 10);
   }
 }
+
+/**
+ * Local date-time ("YYYY-MM-DDTHH:MM:SS", no offset) of an instant in an IANA timezone
+ * (UTC when the zone is unknown).
+ */
+export function localDateTimeIn(timezone: string, now: Date = new Date()): string {
+  try {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: timezone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+      })
+        .formatToParts(now)
+        .map((p) => [p.type, p.value]),
+    );
+    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+  } catch {
+    return now.toISOString().slice(0, 19);
+  }
+}

@@ -2,7 +2,7 @@ import type { ValidationTargets } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import type { z } from 'zod';
 import type { LocalDate, Settings } from '@cadence/core/domain';
-import { todayIn, type WeekStartDay } from '@cadence/core/time';
+import { localDateTimeIn, todayIn, type WeekStartDay } from '@cadence/core/time';
 import { getSettings } from '../db/settings';
 import { DEMO_NOW_KEY, getState } from '../db/sync';
 import { isDemo } from '../env';
@@ -17,11 +17,15 @@ export async function getToday(env: Env): Promise<LocalDate> {
   return (await getClock(env)).today;
 }
 
-/** Today plus the settings it was derived from (one settings read) — `weekStart` is the athlete's week start. */
-export async function getClock(env: Env): Promise<{ today: LocalDate; settings: Settings; weekStart: WeekStartDay }> {
+/**
+ * Today plus the settings it was derived from (one settings read) — `weekStart` is the athlete's week start.
+ * `now` is the instant "today" was taken at (the demo clock in demo mode) and `nowLocal` that instant
+ * as a local date-time ("YYYY-MM-DDTHH:MM:SS") in the athlete's time zone.
+ */
+export async function getClock(env: Env): Promise<{ today: LocalDate; settings: Settings; weekStart: WeekStartDay; now: Date; nowLocal: string }> {
   const [settings, demoMs] = await Promise.all([getSettings(env.DB), isDemo(env) ? getState<number>(env.DB, DEMO_NOW_KEY) : undefined]);
-  const now = typeof demoMs === 'number' && Number.isFinite(demoMs) ? new Date(demoMs) : undefined;
-  return { today: now ? todayIn(settings.timezone, now) : todayIn(settings.timezone), settings, weekStart: settings.weekStart };
+  const now = typeof demoMs === 'number' && Number.isFinite(demoMs) ? new Date(demoMs) : new Date();
+  return { today: todayIn(settings.timezone, now), settings, weekStart: settings.weekStart, now, nowLocal: localDateTimeIn(settings.timezone, now) };
 }
 
 /** The athlete's week start (Settings.weekStart; 'monday' by default). */

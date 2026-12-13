@@ -17,6 +17,7 @@ import { listPeaks } from '../db/activities';
 import { badRequest } from '../lib/http';
 import { computeWeeks, loadWindow } from '../services/analytics';
 import { getWeekStart } from '../services/context';
+import { getWeekProgress } from '../services/week-progress';
 
 /** Durations / distances reported as "new best" highlights. */
 const BEST_DURATIONS = [5, 60, 300, 1200, 3600];
@@ -87,7 +88,13 @@ function wellnessSummary(days: WellnessDay[], all: WellnessDay[], end: LocalDate
 }
 
 /** Mounted at /api — define full paths here (see docs/ARCHITECTURE.md → API surface). */
-export const weeksRoutes = new Hono<AppEnv>().get('/weeks/:isoWeek', async (c) => {
+export const weeksRoutes = new Hono<AppEnv>()
+  /** This week so far vs last week at the same weekday + time of day (`WeekProgress`). Registered before /weeks/:isoWeek. */
+  .get('/weeks/progress', async (c) => {
+    const at = c.req.query('at');
+    return c.json(await getWeekProgress(c.env, at || undefined));
+  })
+  .get('/weeks/:isoWeek', async (c) => {
   const parsed = IsoWeek.safeParse(c.req.param('isoWeek'));
   if (!parsed.success) throw badRequest('Expected an ISO week like 2026-W47');
   const start = isoWeekStart(parsed.data, await getWeekStart(c.env));

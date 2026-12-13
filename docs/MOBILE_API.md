@@ -56,7 +56,7 @@ migration; a NULL expiry counts as expired). Expired rows are deleted when the n
 
 ## 2. Widget snapshot
 
-`GET /api/mobile/snapshot` → `MobileSnapshot`. One small response (< 8 KB) with everything the widgets,
+`GET /api/mobile/snapshot` → `MobileSnapshot`. One small response (< 10 KB) with everything the widgets,
 the Lock Screen and the app's first paint need, so a widget refresh is a single request. SI units;
 durations in seconds, distances in metres; dates are `YYYY-MM-DD` in the athlete's time zone.
 
@@ -107,6 +107,7 @@ type MobileSnapshot = {
   recentWeeks: { isoWeek: string; label: string; hours: number; load: number }[];     // last 8 complete weeks + current
   lastActivity: SnapshotSession | null;       // most recent completed activity
   lastSyncAt: string | null;                  // ISO instant of the last successful Garmin sync
+  weekProgress?: WeekProgress | null;         // §5; optional (older servers omit it), null when it failed
 };
 ```
 
@@ -144,7 +145,7 @@ implementation of metrics.
   hours rounded to 0.1. `nextEvent` = the first event on/after today (ties: A before B before C).
 - Numbers are JSON numbers that may or may not have a fraction (`464`, `539.1`): decode as `Double`
   (seconds and metres are whole numbers but still decode them as `Double` or `Int` tolerant of `.0`).
-- Response header `Cache-Control: private, no-store`. Typical size 4–6 KB; two D1 round trips.
+- Response header `Cache-Control: private, no-store`. Typical size 6–8.5 KB (about 2 KB of it `weekProgress`); two D1 round trips.
 
 ### Example
 
@@ -460,6 +461,70 @@ type ExecutionTarget = {
 ```
 
 (Header fields are the real analysis of that treadmill session; the two step objects are abridged and their numbers illustrative.)
+
+## 5. Week progress (this week so far vs the same point last week)
+
+`GET /api/weeks/progress[?at=<ISO date-time>]` → `WeekProgress`. Strava-style: this week from its first
+day 00:00 up to now, against last week from its first day up to the **same weekday and time of day**.
+Also embedded, computed from data those endpoints already load (no extra query), as
+`weekProgress` in `GET /api/today` (`WeekProgress | null`, null if it failed) and in the widget
+snapshot (`MobileSnapshot.weekProgress`, optional + nullable — decode tolerantly). MCP:
+`get_week_progress`. zod: `WeekProgress` in `packages/core/src/domain.ts`.
+
+```ts
+type WeekTotals = { distanceM: number; movingSec: number; elevationGainM: number; load: number; sessions: number };
+type WeekChange = {                       // vs previousToDate
+  distancePct: number | null;             // percent, 1 decimal (12.5 = +12.5 %); null when previous is 0
+  movingPct: number | null;
+  elevationPct: number | null;
+  loadPct: number | null;
+  sessionsDelta: number;                  // current.sessions − previousToDate.sessions
+};
+type WeekProgressDay = { date: LocalDate; distanceM: number; movingSec: number; sessions: number };
+
+type WeekProgress = {
+  asOf: string;                           // "2026-12-09T18:05:00": local date-time in the athlete's time zone, no offset
+  weekStart: LocalDate; weekEnd: LocalDate;   // respects Settings.weekStart (Mon–Sun or Sun–Sat)
+  dayIndex: number;                       // 0..6, position of asOf's date in the week
+  current: WeekTotals;                    // this week, weekStart 00:00 → asOf
+  previousToDate: WeekTotals;             // last week, its start → same weekday + time of day
+  previousFull: WeekTotals;               // all of last week
+  change: WeekChange;
+  days: WeekProgressDay[];                // 7, this week (days after asOf are zero)
+  previousDays: WeekProgressDay[];        // 7, all of last week
+  planned: { remainingSec: number; remainingDistanceM: number | null; remainingSessions: number };
+  bySport: { sport: Sport; current: WeekTotals; previousToDate: WeekTotals; change: WeekChange }[];
+};
+```
+
+Semantics:
+
+- **Built on the week summaries.** It is a thin layer over `buildWeekSummaries` (the code behind
+  `WeekSummary`, `GET /api/trends/weekly`, `/today.week`, `/calendar`): each `WeekTotals` is that week's
+  done totals (`doneDistanceM`, `doneSec`, `elevationGainM`, `doneLoad`, `doneSessions`) over the
+  activities that started by the cut-off, `bySport` comes from `WeekSummary.bySport`, and `days` /
+  `previousDays` from the daily series `WeekSummary.dailySec` / `dailyDistanceM` / `dailySessions`
+  (added for this; optional on `WeekSummary`). So `previousFull` = last week's `WeekSummary` done totals
+  and, at "now", `current` = this week's. What is new is only the time cut. The existing WoW fields
+  differ: `WeekSummary.wowSec/wowLoad/wowDistanceM` compare with the **whole** previous week (fractions),
+  `vsLastWeek` / `prevProjected*` compare projected volume (done + still planned).
+- **Cut-off by local start.** An activity counts when its local start (`localDate` + time of day of
+  `startedAt + utcOffsetMin`) is ≤ the cut-off — current: `asOf`; previousToDate: `asOf` − 7 days. An
+  activity counts whole once it has started. Only completed, non-deleted activities.
+- **Time** = moving time where recorded, else elapsed (same rule as the week summaries); missing
+  distance / elevation count 0. Rounding: metres, seconds and elevation to whole numbers, load to 0.1.
+- **`planned`** = `WeekSummary` projected − done with today = asOf's date: planned workouts dated from
+  asOf's date to `weekEnd` that are not paired with an activity and not skipped (today's open session
+  counts even if its start time has passed). `remainingDistanceM` is the sum of their planned distances,
+  `0` when nothing is left, `null` when sessions are left but none has a planned distance.
+- **`bySport`**: sports with at least one activity in `current` or `previousToDate` (a sport done only
+  later last week is not listed), most `current.distanceM` first, then `previousToDate.distanceM`, then
+  time.
+- **`at`** (tests, "end of last week" views): with an offset (`…Z`, `…+02:00`) it is an instant and is
+  converted to the athlete's zone; without one (`2026-12-09T18:00`, or a bare date = 00:00) it is
+  already athlete-local. Anything else → `400 bad_request`. Without `at`: now (the pinned demo clock in
+  demo mode).
+- Cost: two light D1 round trips (clock/settings, then this + last week). Typical size ~1.5–2 KB.
 
 ## Client rules
 

@@ -11,6 +11,7 @@ struct HermesWidgets: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         WeekWidget()
+        ThisWeekWidget()
         FormWidget()
         RaceWidget()
         CheckInWidget()

@@ -140,7 +140,7 @@ set use the first set. `NutritionTargetsInput` (all optional except `mode`):
 | `kcal` | manual daily kcal (800–8000) |
 | `tdeeSource` | `"formula"` (default; Mifflin–St Jeor BMR from the weight trend on that day, `heightCm`, age from Settings.birthYear, Settings.sex, × `activityFactor`) · `"observed"` (adaptive: intake vs weight trend over the last 28 days, falls back to formula) · `"manual"` (`tdeeKcal`; also the default when only `tdeeKcal` is set) |
 | `tdeeKcal` | known maintenance |
-| `deficitKcal` / `ratePerWeekKg` | deficit (+) / surplus (−) per day; or kg/week (−0.5 → 550 kcal/day). Default 500 |
+| `deficitKcal` / `ratePerWeekKg` | deficit (+) / surplus (−) per day; or kg/week (−0.5 → 550 kcal/day, −0.45 → 495). Default 500. The target kcal is maintenance − deficit rounded to 1 kcal (not 10), so the resolved `deficitKcal` matches the rate |
 | `heightCm`, `activityFactor` | formula inputs (factor 1.1–2.2, default 1.375) |
 | `proteinG` · `proteinPerKg` · `macroPct {proteinPct, carbsPct, fatPct}` | protein: grams, else per kg × weight, else % of kcal |
 | `carbsG`, `fatG` | grams, else % of kcal via `macroPct` |
@@ -240,11 +240,11 @@ Averages = { loggedDays /* counted days averaged */, kcal, proteinG, carbsG, fat
 | **Foods** | | |
 | `GET nutrition/foods/search` | `q` (1–100), `source=all\|local\|usda\|off`, `types=all\|generic\|branded`, `page` (1–50), `limit` (1–50, default 20) | `FoodSearchResponse` |
 | `GET nutrition/foods/recent?limit` | | `{ recent: Food[], frequent: Food[] }` (each with `lastUsed`; frequent = last 90 days) |
-| `GET nutrition/foods/barcode/:code` | 6–14 digits | `Food`, 404 unknown, 502 sources down |
+| `GET nutrition/foods/barcode/:code` | 6–14 digits | `Food`; 404 `not_found` only when every source answered "unknown"; 502 `upstream_unavailable` when any source failed and nothing was found (show "try again") |
 | `GET nutrition/foods?q` | | `{ foods: Food[] }` custom foods |
 | `POST nutrition/foods` | `CustomFoodInput` | `201 Food` |
 | `GET nutrition/foods/:id?refresh=1` | | `Food` (fetched + cached on first use) |
-| `PATCH nutrition/foods/:id` | `Partial<CustomFoodInput>` (custom only) | `Food` |
+| `PATCH nutrition/foods/:id` | `CustomFoodPatch` = `Partial<CustomFoodInput>`, `brand` / `barcode` `null` clears (custom only) | `Food` |
 | `DELETE nutrition/foods/:id` | (custom only) | `{ deleted: Food }` |
 | **Saved meals** | | |
 | `GET nutrition/meals` | | `{ meals: SavedMeal[] }` |
@@ -310,7 +310,9 @@ Products without a name or any of kcal/protein/carbs/fat are skipped.
 
 **Barcode** (`GET nutrition/foods/barcode/:code`): stored foods first (custom wins; UPC-A ⇄ EAN-13 ⇄
 GTIN-14 zero padding are equivalent), then OFF, then USDA Branded (`gtinUpc`). Found foods are cached.
-404 when every source answered "unknown"; 502 when the sources failed.
+404 when every source answered "unknown". 502 `upstream_unavailable` when nothing was found and at
+least one source failed (e.g. OFF says unknown but USDA timed out): the code may still exist, so the
+app should offer "try again" rather than "not found".
 
 **Caching**: external foods are stored in `foods` on first `GET nutrition/foods/:id`, barcode hit or
 log, and reused from then on (also offline). `?refresh=1` re-fetches (keeping the cached copy if that

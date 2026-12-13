@@ -442,6 +442,8 @@ extension APIClient {
 
     public func week(_ isoWeek: IsoWeek) async throws -> WeekReview { try await send(Endpoints.week(isoWeek)) }
 
+    public func weekProgress() async throws -> WeekProgress { try await send(Endpoints.weekProgress()) }
+
     public func journal(cursor: String? = nil, types: [JournalType] = [], query: String? = nil, limit: Int = 30) async throws -> JournalPage {
         try await send(Endpoints.journal(cursor: cursor, types: types, query: query, limit: limit))
     }

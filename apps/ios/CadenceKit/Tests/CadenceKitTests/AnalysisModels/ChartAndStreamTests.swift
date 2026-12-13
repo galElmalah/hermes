@@ -15,6 +15,25 @@ final class ChartMathTests: XCTestCase {
         XCTAssertTrue(flat.domain.contains(72))
     }
 
+    func testLabelledAxisPicksTheTightestStep() {
+        // 71.2–72.4 kg: the full 0.2 pad reached 72.6, past the 72.5 tick, so the step jumped to
+        // 1 kg and 73 sat over an empty band; a third of the pad keeps it to 71…72.5
+        let a = ChartMath.labelledAxis(lo: 71.2, hi: 72.4, pad: 0.2, minStep: 0.5, maxCount: 4)
+        XCTAssertEqual(a.domain, 71...72.5)
+        XCTAssertEqual(a.ticks, [71, 71.5, 72, 72.5])
+        // never more than maxCount ticks, always on the ends, data inside with some clearance
+        for (lo, hi) in [(70.1, 71.9), (60.0, 61.0), (80.3, 84.9), (55.0, 75.0), (71.95, 72.05)] {
+            let r = ChartMath.labelledAxis(lo: lo, hi: hi, pad: 0.2, minStep: 0.5, maxCount: 4)
+            XCTAssertLessThanOrEqual(r.ticks.count, 4, "\(lo)–\(hi)")
+            XCTAssertGreaterThanOrEqual(r.ticks.count, 2, "\(lo)–\(hi)")
+            XCTAssertEqual(r.ticks.first, r.domain.lowerBound)
+            XCTAssertEqual(r.ticks.last, r.domain.upperBound)
+            XCTAssertTrue(r.domain.contains(lo - 0.2 / 3) && r.domain.contains(hi + 0.2 / 3), "\(lo)–\(hi)")
+        }
+        // 70.1–71.9: 70…72 rather than 68…74
+        XCTAssertEqual(ChartMath.labelledAxis(lo: 70.1, hi: 71.9, pad: 0.2, minStep: 0.5, maxCount: 4).domain, 70...72)
+    }
+
     func testNiceTicksAtMostThree() {
         XCTAssertEqual(ChartMath.niceTicks(lo: 0, hi: 100, maxCount: 3), [0, 50, 100])
         XCTAssertEqual(ChartMath.niceTicks(lo: 0, hi: 704, maxCount: 3), [0, 500])

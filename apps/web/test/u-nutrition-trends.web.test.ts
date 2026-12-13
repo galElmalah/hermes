@@ -292,3 +292,22 @@ describe('Today card and calendar copy', () => {
     expect(weekIntake(days, '2026-12-14', '2026-12-20')).toBeNull();
   });
 });
+
+describe('weightAxis labelled ends', () => {
+  const cases: number[][] = [
+    [72.0, 72.4, 72.9, 65.7, 68.1],
+    [72.4, 72.41, 72.45],
+    [80.2, 81.9, 83.3],
+    [58.05, 58.6],
+    [101, 112, 95.5],
+  ];
+  it.each(cases)('starts and ends on a tick, with 3–4 ticks: %s', (...vals) => {
+    const a = weightAxis(vals);
+    expect(a.ticks[0]).toBe(a.lo);
+    expect(a.ticks[a.ticks.length - 1]).toBe(a.hi);
+    expect(a.ticks.length).toBeGreaterThanOrEqual(3);
+    expect(a.ticks.length).toBeLessThanOrEqual(4);
+    expect(a.lo).toBeLessThan(Math.min(...vals));
+    expect(a.hi).toBeGreaterThan(Math.max(...vals));
+  });
+});

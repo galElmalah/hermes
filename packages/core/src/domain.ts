@@ -1186,8 +1186,79 @@ export const WeekSummary = z.object({
   phaseId: z.string().optional(),
   /** Daily done load Mon..Sun for the summary sparkline. */
   dailyLoad: z.array(z.number()).length(7),
+  /** Daily done time (moving, else elapsed), distance and activity count, first day of the week first. */
+  dailySec: z.array(z.number()).length(7).optional(),
+  dailyDistanceM: z.array(z.number()).length(7).optional(),
+  dailySessions: z.array(z.number().int()).length(7).optional(),
 });
 export type WeekSummary = z.infer<typeof WeekSummary>;
+
+// ───────────────────────────── week progress (docs/MOBILE_API.md §5) ─────────────────────────────
+
+/** Done totals of a span of time (completed, non-deleted activities). Moving time where recorded, else elapsed. */
+export const WeekTotals = z.object({
+  distanceM: z.number().nonnegative(),
+  movingSec: z.number().nonnegative(),
+  elevationGainM: z.number().nonnegative(),
+  load: z.number().nonnegative(),
+  sessions: z.number().int().nonnegative(),
+});
+export type WeekTotals = z.infer<typeof WeekTotals>;
+
+/** Change vs a reference period: percent (12.5 = +12.5 %, 1 decimal), null when the reference is 0. */
+export const WeekChange = z.object({
+  distancePct: z.number().nullable(),
+  movingPct: z.number().nullable(),
+  elevationPct: z.number().nullable(),
+  loadPct: z.number().nullable(),
+  sessionsDelta: z.number().int(),
+});
+export type WeekChange = z.infer<typeof WeekChange>;
+
+export const WeekProgressDay = z.object({
+  date: LocalDate,
+  distanceM: z.number().nonnegative(),
+  movingSec: z.number().nonnegative(),
+  sessions: z.number().int().nonnegative(),
+});
+export type WeekProgressDay = z.infer<typeof WeekProgressDay>;
+
+/** Local ISO date-time without offset ("2026-12-13T09:30:00"), in the athlete's time zone. */
+export const LocalDateTime = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/, 'YYYY-MM-DDTHH:MM:SS');
+export type LocalDateTime = z.infer<typeof LocalDateTime>;
+
+/**
+ * `GET /api/weeks/progress`: this week so far vs last week up to the same weekday and time of day
+ * ("Strava-style"). Weeks follow Settings.weekStart. Pure computation: core/metrics `weekProgress`.
+ */
+export const WeekProgress = z.object({
+  asOf: LocalDateTime,
+  weekStart: LocalDate,
+  weekEnd: LocalDate,
+  /** 0..6: position of asOf's date in the week (0 = weekStart). */
+  dayIndex: z.number().int().min(0).max(6),
+  /** This week from weekStart 00:00 up to asOf. */
+  current: WeekTotals,
+  /** Last week from its start up to the same weekday and time of day. */
+  previousToDate: WeekTotals,
+  /** All of last week. */
+  previousFull: WeekTotals,
+  /** current vs previousToDate. */
+  change: WeekChange,
+  /** This week, weekStart..weekEnd (future days zero). */
+  days: z.array(WeekProgressDay).length(7),
+  /** Last week, all 7 days. */
+  previousDays: z.array(WeekProgressDay).length(7),
+  /** Open planned workouts (not done, not skipped/excused) from asOf's date to weekEnd. remainingDistanceM null when none has a planned distance. */
+  planned: z.object({
+    remainingSec: z.number().nonnegative(),
+    remainingDistanceM: z.number().nonnegative().nullable(),
+    remainingSessions: z.number().int().nonnegative(),
+  }),
+  /** Sports with an activity in current or previousToDate, most distance first. */
+  bySport: z.array(z.object({ sport: Sport, current: WeekTotals, previousToDate: WeekTotals, change: WeekChange })),
+});
+export type WeekProgress = z.infer<typeof WeekProgress>;
 
 export const CalendarResponse = z.object({
   from: LocalDate,
@@ -1313,6 +1384,8 @@ export const MobileSnapshot = z.object({
   recentWeeks: z.array(z.object({ isoWeek: IsoWeek, label: z.string(), hours: z.number(), load: z.number() })),
   lastActivity: SnapshotSession.nullable(),
   lastSyncAt: IsoInstant.nullable(),
+  /** This week so far vs last week at the same point (GET /api/weeks/progress); null when it could not be computed. Optional: older servers omit it. */
+  weekProgress: WeekProgress.nullable().optional(),
 });
 export type MobileSnapshot = z.infer<typeof MobileSnapshot>;
 
@@ -1832,6 +1905,13 @@ export const CustomFoodInput = z.object({
   densityGPerMl: z.number().positive().max(5).optional(),
 });
 export type CustomFoodInput = z.infer<typeof CustomFoodInput>;
+
+/** PATCH of a custom food: every field optional; `brand` / `barcode` null clears them. */
+export const CustomFoodPatch = CustomFoodInput.partial().extend({
+  brand: z.string().max(120).nullable().optional(),
+  barcode: z.string().regex(/^\d{6,14}$/, '6–14 digits').nullable().optional(),
+});
+export type CustomFoodPatch = z.infer<typeof CustomFoodPatch>;
 
 export const SavedMealInput = z.object({
   name: z.string().min(1).max(200),

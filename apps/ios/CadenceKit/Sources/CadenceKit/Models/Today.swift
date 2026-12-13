@@ -20,11 +20,14 @@ public struct TodayResponse: Codable, Hashable, Sendable {
     /// today's food diary in brief (docs/NUTRITION.md); null when the server could not compute it,
     /// absent on servers without nutrition. Decoded leniently: a bad value never fails Today.
     public var nutrition: NutritionSnapshot?
+    /// this week so far vs last week at the same point (`GET /api/weeks/progress`); nil on older
+    /// servers or when it could not be computed. Decoded leniently: a bad value never fails Today.
+    public var weekProgress: WeekProgress?
 }
 
 extension TodayResponse {
     private enum CodingKeys: String, CodingKey {
-        case date, workouts, activities, wellness, fitness, weekStrip, week, nextEvent, nextAEvent, dayNote, markers, pendingLogs, nutrition
+        case date, workouts, activities, wellness, fitness, weekStrip, week, nextEvent, nextAEvent, dayNote, markers, pendingLogs, nutrition, weekProgress
     }
 
     public init(from decoder: Decoder) throws {
@@ -42,6 +45,7 @@ extension TodayResponse {
         markers = try c.decode([DayMarker].self, forKey: .markers)
         pendingLogs = try c.decode([Activity].self, forKey: .pendingLogs)
         nutrition = (try? c.decodeIfPresent(NutritionSnapshot.self, forKey: .nutrition)) ?? nil
+        weekProgress = c.lenient(WeekProgress.self, .weekProgress)
     }
 }
 

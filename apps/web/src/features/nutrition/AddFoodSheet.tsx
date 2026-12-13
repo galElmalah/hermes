@@ -7,7 +7,7 @@
  */
 import type { Food, FoodEntry, LocalDate, MealSlot, SavedMeal } from '@cadence/core';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, ChevronRight, Plus, ScanBarcode, Search, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Plus, RotateCw, ScanBarcode, Search, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { useLocalStorage } from '@/lib/hooks';
@@ -21,6 +21,7 @@ import {
   dayLabel,
   defaultAmount,
   formatAmount,
+  foodSearchDownMessage,
   formatKcal,
   isBarcode,
   macroKcalHint,
@@ -311,7 +312,9 @@ function SearchPanel({
 
   const dbLoading = !!q && q.length >= 2 && (q !== dq || (barcode ? bc.isFetching && !bc.data : db.isFetching && !db.data));
   const dbSources = db.data?.pages[0]?.sources;
-  const dbDown = !barcode && (db.isError || (dbSources && dbSources.filter((x) => x.source !== 'local').every((x) => !x.ok)));
+  // USDA / Open Food Facts down (502), offline, or every remote source failed: say so, offer a retry.
+  const downMsg = barcode ? (bc.isError ? foodSearchDownMessage({ error: bc.error, barcode: true }) : null) : foodSearchDownMessage({ error: db.isError ? db.error : null, sources: dbSources });
+  const dbDown = !!downMsg;
   const hasMore = !barcode && (db.hasNextPage || (db.data?.pages.flatMap((p) => p.results).length ?? 0) > limit);
 
   const run = (r: Row, oneTap: boolean) => {
@@ -410,10 +413,10 @@ function SearchPanel({
           </Button>
         )}
         {q && dbDown && !dbLoading && (
-          <div className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-md bg-surface-2 px-3 py-2.5">
-            <span className="text-body-sm text-fg-2">Couldn't reach the food database. Your own foods still work.</span>
-            <Button size="sm" variant="ghost" onClick={() => void db.refetch()}>
-              Retry
+          <div role="status" className="mx-3 mt-3 flex items-center justify-between gap-3 rounded-md bg-surface-2 px-3 py-2.5">
+            <span className="text-body-sm text-fg-2">{downMsg}</span>
+            <Button size="sm" variant="ghost" icon={<RotateCw />} loading={barcode ? bc.isFetching : db.isFetching} onClick={() => void (barcode ? bc.refetch() : db.refetch())}>
+              Try again
             </Button>
           </div>
         )}

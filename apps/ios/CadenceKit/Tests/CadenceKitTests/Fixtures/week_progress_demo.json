@@ -1,0 +1,249 @@
+{
+ "asOf": "2026-12-13T18:07:49",
+ "weekStart": "2026-12-07",
+ "weekEnd": "2026-12-13",
+ "dayIndex": 6,
+ "current": {
+  "distanceM": 128617,
+  "movingSec": 32835,
+  "elevationGainM": 1080,
+  "load": 490.1,
+  "sessions": 10
+ },
+ "previousToDate": {
+  "distanceM": 101197,
+  "movingSec": 31576,
+  "elevationGainM": 440,
+  "load": 589.7,
+  "sessions": 10
+ },
+ "previousFull": {
+  "distanceM": 101197,
+  "movingSec": 31576,
+  "elevationGainM": 440,
+  "load": 589.7,
+  "sessions": 10
+ },
+ "change": {
+  "distancePct": 27.1,
+  "movingPct": 4,
+  "elevationPct": 145.5,
+  "loadPct": -16.9,
+  "sessionsDelta": 0
+ },
+ "days": [
+  {
+   "date": "2026-12-07",
+   "distanceM": 2300,
+   "movingSec": 5074,
+   "sessions": 2
+  },
+  {
+   "date": "2026-12-08",
+   "distanceM": 44216,
+   "movingSec": 6306,
+   "sessions": 2
+  },
+  {
+   "date": "2026-12-09",
+   "distanceM": 9385,
+   "movingSec": 4632,
+   "sessions": 2
+  },
+  {
+   "date": "2026-12-10",
+   "distanceM": 9840,
+   "movingSec": 3003,
+   "sessions": 1
+  },
+  {
+   "date": "2026-12-11",
+   "distanceM": 0,
+   "movingSec": 2946,
+   "sessions": 1
+  },
+  {
+   "date": "2026-12-12",
+   "distanceM": 53975,
+   "movingSec": 7350,
+   "sessions": 1
+  },
+  {
+   "date": "2026-12-13",
+   "distanceM": 8902,
+   "movingSec": 3524,
+   "sessions": 1
+  }
+ ],
+ "previousDays": [
+  {
+   "date": "2026-11-30",
+   "distanceM": 2800,
+   "movingSec": 6775,
+   "sessions": 2
+  },
+  {
+   "date": "2026-12-01",
+   "distanceM": 36180,
+   "movingSec": 5393,
+   "sessions": 2
+  },
+  {
+   "date": "2026-12-02",
+   "distanceM": 9515,
+   "movingSec": 4848,
+   "sessions": 2
+  },
+  {
+   "date": "2026-12-03",
+   "distanceM": 13222,
+   "movingSec": 3791,
+   "sessions": 1
+  },
+  {
+   "date": "2026-12-04",
+   "distanceM": 0,
+   "movingSec": 2705,
+   "sessions": 1
+  },
+  {
+   "date": "2026-12-05",
+   "distanceM": 23293,
+   "movingSec": 3258,
+   "sessions": 1
+  },
+  {
+   "date": "2026-12-06",
+   "distanceM": 16186,
+   "movingSec": 4806,
+   "sessions": 1
+  }
+ ],
+ "planned": {
+  "remainingSec": 0,
+  "remainingDistanceM": 0,
+  "remainingSessions": 0
+ },
+ "bySport": [
+  {
+   "sport": "bike",
+   "current": {
+    "distanceM": 91539,
+    "movingSec": 11553,
+    "elevationGainM": 716,
+    "load": 170.1,
+    "sessions": 2
+   },
+   "previousToDate": {
+    "distanceM": 52676,
+    "movingSec": 6547,
+    "elevationGainM": 264,
+    "load": 93.1,
+    "sessions": 2
+   },
+   "change": {
+    "distancePct": 73.8,
+    "movingPct": 76.5,
+    "elevationPct": 171.2,
+    "loadPct": 82.7,
+    "sessionsDelta": 0
+   }
+  },
+  {
+   "sport": "run",
+   "current": {
+    "distanceM": 25393,
+    "movingSec": 8630,
+    "elevationGainM": 364,
+    "load": 143.2,
+    "sessions": 3
+   },
+   "previousToDate": {
+    "distanceM": 36206,
+    "movingSec": 10701,
+    "elevationGainM": 176,
+    "load": 222,
+    "sessions": 3
+   },
+   "change": {
+    "distancePct": -29.9,
+    "movingPct": -19.4,
+    "elevationPct": 106.8,
+    "loadPct": -35.5,
+    "sessionsDelta": 0
+   }
+  },
+  {
+   "sport": "row",
+   "current": {
+    "distanceM": 6885,
+    "movingSec": 1804,
+    "elevationGainM": 0,
+    "load": 22,
+    "sessions": 1
+   },
+   "previousToDate": {
+    "distanceM": 6815,
+    "movingSec": 1801,
+    "elevationGainM": 0,
+    "load": 20.7,
+    "sessions": 1
+   },
+   "change": {
+    "distancePct": 1,
+    "movingPct": 0.2,
+    "elevationPct": null,
+    "loadPct": 6.3,
+    "sessionsDelta": 0
+   }
+  },
+  {
+   "sport": "swim",
+   "current": {
+    "distanceM": 4800,
+    "movingSec": 5706,
+    "elevationGainM": 0,
+    "load": 98,
+    "sessions": 2
+   },
+   "previousToDate": {
+    "distanceM": 5500,
+    "movingSec": 6379,
+    "elevationGainM": 0,
+    "load": 117.3,
+    "sessions": 2
+   },
+   "change": {
+    "distancePct": -12.7,
+    "movingPct": -10.6,
+    "elevationPct": null,
+    "loadPct": -16.5,
+    "sessionsDelta": 0
+   }
+  },
+  {
+   "sport": "strength",
+   "current": {
+    "distanceM": 0,
+    "movingSec": 5142,
+    "elevationGainM": 0,
+    "load": 56.8,
+    "sessions": 2
+   },
+   "previousToDate": {
+    "distanceM": 0,
+    "movingSec": 6148,
+    "elevationGainM": 0,
+    "load": 136.6,
+    "sessions": 2
+   },
+   "change": {
+    "distancePct": null,
+    "movingPct": -16.4,
+    "elevationPct": null,
+    "loadPct": -58.4,
+    "sessionsDelta": 0
+   }
+  }
+ ]
+}

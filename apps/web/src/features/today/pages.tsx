@@ -44,6 +44,8 @@ import {
   type TodayData,
 } from './kit';
 import { NutritionCard } from './NutritionCard';
+import { WeekProgressWidget } from '@/features/week-progress/WeekProgressWidget';
+import { BP, useMediaQuery } from '@/lib/hooks/useMediaQuery';
 
 const READY: Record<string, string> = {
   green: 'You’re ready to train.',
@@ -65,6 +67,8 @@ function sessionSentence(cards: CalendarCard[], restDay: boolean): string {
 export function TodayPage() {
   const q = useTodayData();
   const ws = useWeekStart();
+  // Below lg the page bars have no room for "This week", so Today carries it under the status line.
+  const narrow = !useMediaQuery(BP.lg);
   const d = q.data;
   const today = d?.date;
   const cards = useMemo(() => (d ? dayCards({ workouts: d.workouts, activities: d.activities } as never, d.date) : []), [d]);
@@ -83,6 +87,7 @@ export function TodayPage() {
           title="Today"
           eyebrow={today ? `${formatDateLong(today)} · ${formatIsoWeek(isoWeekOf(today, ws))}` : ' '}
           meta={status ? <span className="text-body-lg text-fg-2">{status}</span> : <Skeleton className="h-6 w-80" />}
+          aside={narrow ? <WeekProgressWidget placement="hero" /> : undefined}
           actions={
             <>
               <SyncNowButton />

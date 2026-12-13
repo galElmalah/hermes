@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
-import type { ComplianceState } from '@cadence/core/domain';
+import type { ComplianceState, WeekProgress } from '@cadence/core/domain';
 import { hrvBaseline, readiness, restingHrTrend, sleepShort } from '@cadence/core/metrics';
 import { addDays, diffDays, eachDay } from '@cadence/core/time';
 import type { AppEnv } from '../env';
 import { getToday } from '../services/context';
 import { computeWeeks, loadWindow } from '../services/analytics';
 import { buildSnapshot } from '../services/nutrition';
+import { weekProgressFromWindow } from '../services/week-progress';
 
 const r = (v: number | null, dp = 1) => (v === null || !Number.isFinite(v) ? null : Math.round(v * 10 ** dp) / 10 ** dp);
 
@@ -22,6 +23,13 @@ export const todayRoutes = new Hono<AppEnv>().get('/today', async (c) => {
   ]);
   const { weeks, fitness } = computeWeeks(data);
   const week = weeks[weeks.length - 1];
+  // Same window (this week + the prior one): no extra query. Side panel too: null on failure.
+  let weekProgress: WeekProgress | null = null;
+  try {
+    weekProgress = weekProgressFromWindow(data);
+  } catch (e) {
+    console.error('today: week progress failed', e);
+  }
 
   const workouts = data.workouts.filter((w) => w.date === today);
   const activities = data.activities.filter((a) => a.localDate === today);
@@ -84,5 +92,6 @@ export const todayRoutes = new Hono<AppEnv>().get('/today', async (c) => {
     markers: data.markers.filter((m) => m.date <= today && (m.endDate ?? m.date) >= today),
     pendingLogs,
     nutrition,
+    weekProgress,
   });
 });

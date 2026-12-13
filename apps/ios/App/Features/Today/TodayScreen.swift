@@ -37,6 +37,8 @@ struct TodayScreen: View {
             .onChange(of: model.focusCheckIn, initial: true) { _, _ in focusCheckInIfNeeded(proxy) }
             .onChange(of: remote.value == nil) { _, _ in focusCheckInIfNeeded(proxy) }
         }
+        // pinned "This week vs last week" bar + its sheet (Features/Week/ThisWeekBar.swift)
+        .thisWeekBar(remote.value?.weekProgress ?? model.snapshot?.weekProgress)
         .screenBackground()
         .refreshable {
             await load()

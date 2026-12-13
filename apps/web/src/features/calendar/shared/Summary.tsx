@@ -23,7 +23,7 @@ import { Menu } from '@/ui/Menu';
 import { Skeleton } from '@/ui/Skeleton';
 import type { WeekData } from './data';
 import { usePeekTrigger } from './Peek';
-import { PhaseTag, phaseBandStyle, RampLine, WeekCompareBlock, WeekNoteInline, WeekNotePreview } from './WeekExtras';
+import { PhaseTag, RampLine, WeekCompareBlock, WeekNoteInline, WeekNotePreview } from './WeekExtras';
 
 export interface SummaryMenuHandlers {
   onCopyWeek?: (isoWeek: string, anchor: HTMLElement) => void;
@@ -126,7 +126,6 @@ export const WeekSummaryBlock = memo(function WeekSummaryBlock({ week, variant, 
   const peek = usePeekTrigger({ kind: 'week', key: week.isoWeek });
   const [periodOpen, setPeriodOpen] = useState(false);
   const onPeriod = () => setPeriodOpen(true);
-  const band = phaseBandStyle(week);
   const s = week.summary;
   if (!s) return <SummarySkeleton variant={variant} className={className} />;
   const current = todayIndex != null;
@@ -141,7 +140,7 @@ export const WeekSummaryBlock = memo(function WeekSummaryBlock({ week, variant, 
 
   if (variant === 'row')
     return (
-      <div data-summary {...peekProps} style={band} className={cn('group/sum flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-label', week.phase && 'pl-3', className)}>
+      <div data-summary {...peekProps} className={cn('group/sum flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-label', className)}>
         <span className="flex min-w-0 items-center gap-2">
           <WeekLink week={week} className="text-body-sm" />
           <PhaseTag week={week} open={periodOpen} onOpenChange={setPeriodOpen} compact />
@@ -206,7 +205,7 @@ export const WeekSummaryBlock = memo(function WeekSummaryBlock({ week, variant, 
   const narrow = variant === 'narrow';
   if (empty)
     return (
-      <div data-summary style={band} className={cn('group/sum flex min-w-0 flex-col gap-1.5 rounded-lg', narrow ? 'px-2.5 py-2.5' : 'px-3 py-3', current && 'bg-surface-1', className)}>
+      <div data-summary className={cn('group/sum flex min-w-0 flex-col gap-1.5 rounded-lg', narrow ? 'px-2.5 py-2.5' : 'px-3 py-3', current && 'bg-surface-1', className)}>
         <div className="flex h-5 min-w-0 items-center gap-1 text-body-sm">
           <WeekLink week={week} className="!font-medium !text-fg-3 hover:!text-fg-1" />
           <WeekMenu
@@ -224,7 +223,7 @@ export const WeekSummaryBlock = memo(function WeekSummaryBlock({ week, variant, 
     <div
       data-summary
       {...peekProps}
-      style={band}
+     
       className={cn('group/sum flex min-w-0 flex-col gap-1.5 rounded-lg', narrow ? 'px-2.5 py-2.5' : 'px-3 py-3', current && 'bg-surface-1', className)}
     >
       <div className="flex min-h-5 min-w-0 items-start gap-1 text-body-sm">

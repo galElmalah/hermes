@@ -16,6 +16,8 @@
  * The h1 carries `data-page-title tabIndex=-1`; the shell focuses it after each navigation.
  * `morph` puts the shared names wk-card / wk-glyph / wk-title on the hero (workout & activity pages).
  * Deep children can portal controls into the bar with <HeaderPortal>.
+ * The shell can put one app-wide element in every bar (the "This week" progress widget) through
+ * <HeaderAccessoryProvider>; it sits before the page's own controls. `accessory={false}` opts a page out.
  */
 import { Link, useCanGoBack, useRouter, type LinkProps } from '@tanstack/react-router';
 import { ArrowLeft, Search } from 'lucide-react';
@@ -28,6 +30,10 @@ import { IconButton } from './Button';
 import { palette } from './palette/registry';
 
 export type PageWidth = 'page' | 'prose' | 'full';
+
+const AccessoryCtx = createContext<ReactNode>(null);
+/** App-wide element shown in every page bar (set once by the shell). */
+export const HeaderAccessoryProvider = AccessoryCtx.Provider;
 const WidthCtx = createContext<PageWidth>('page');
 
 /** Gutters 16 (mobile) / 24 / 48 (≥1280) around a 1120 (page) or 720 (prose) column; `full` stays full-bleed. */
@@ -114,6 +120,8 @@ export interface PageHeaderProps {
   className?: string;
   /** Sets document.title (default true when title is a string). */
   documentTitle?: boolean;
+  /** Show the shell's app-wide bar element (default true). */
+  accessory?: boolean;
 }
 
 export function PageHeader({
@@ -132,7 +140,9 @@ export function PageHeader({
   width: widthProp,
   className,
   documentTitle = true,
+  accessory = true,
 }: PageHeaderProps) {
+  const accessoryEl = useContext(AccessoryCtx);
   const ctxWidth = useContext(WidthCtx);
   const width = widthProp ?? ctxWidth;
   const router = useRouter();
@@ -193,6 +203,7 @@ export function PageHeader({
               </span>
             )}
           </div>
+          {accessory && accessoryEl && <div className="flex min-w-0 shrink items-center max-lg:hidden">{accessoryEl}</div>}
           <div ref={setSlotEl} className="flex shrink-0 items-center gap-2 empty:hidden" />
           {toolbar && <div className="flex shrink-0 items-center gap-2 max-sm:hidden">{toolbar}</div>}
           {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}

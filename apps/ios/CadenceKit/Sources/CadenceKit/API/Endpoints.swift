@@ -160,6 +160,10 @@ public enum Endpoints {
 
     // MARK: Week review, journal, notes, wellness
 
+    /// This week so far vs last week at the same point (Strava-style). Must stay distinct from
+    /// `week(_:)`: "progress" is not an ISO week.
+    public static func weekProgress() -> Endpoint<WeekProgress> { .get("/api/weeks/progress") }
+
     public static func week(_ isoWeek: IsoWeek) -> Endpoint<WeekReview> { .get("/api/weeks/\(Path.segment(isoWeek))") }
 
     /// `types` filters (comma-joined); `query` is a text search.

@@ -207,7 +207,6 @@ struct AddFoodScreen: View {
     var body: some View {
         let c = Theme.colors(accent)
         List {
-            destinationHeader(c)
             if session.replacing != nil { replacingBanner(c) }
             if trimmed.isEmpty {
                 browse(c)
@@ -218,6 +217,8 @@ struct AddFoodScreen: View {
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
         .contentMargins(.top, Theme.Space.xs, for: .scrollContent)
+        // no empty header band above the first section (the tabs sat ~40 pt under the search field)
+        .environment(\.defaultMinListHeaderHeight, 0)
         .screenBackground()
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search foods")
         // keep Close / Done in the bar while the search is active (the search's own ✕ only ends
@@ -416,23 +417,21 @@ struct AddFoodScreen: View {
         }
     }
 
-    /// "Add to Breakfast ▾ · Today" — where the next item goes (in the list: on iOS 26 the search
-    /// field takes the navigation bar).
-    private func destinationHeader(_ c: ThemeColors) -> some View {
-        Section {
-            HStack(spacing: Theme.Space.xs) {
-                MealMenu(meal: $session.meal, prefix: session.replacing == nil ? "Add to" : "In")
-                Text(Format.dot.trimmingCharacters(in: .whitespaces)).foregroundStyle(c.fg4)
-                Text(NutritionFormat.dayTitle(session.date, today: model.today))
-                    .font(Theme.Typography.body)
-                    .foregroundStyle(c.fg3)
-                Spacer()
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.xxs, bottom: 0, trailing: 0))
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("add-food-destination")
+    /// Where the next item goes: "Add to Breakfast ⌄" over "Today", as the bar's title. The bar stays
+    /// while searching (`KeepToolbarWhileSearching`, for Close), so its row carries this instead of a
+    /// list row of its own between the search field and the tabs.
+    private func destinationTitle(_ c: ThemeColors) -> some View {
+        VStack(spacing: 0) {
+            MealMenu(meal: $session.meal, prefix: session.replacing == nil ? "Add to" : "In")
+            Text(NutritionFormat.dayTitle(session.date, today: model.today))
+                .font(Theme.Typography.caption)
+                .foregroundStyle(c.fg3)
         }
+        .lineLimit(1)
+        // a bar title: it stops growing where the system's own titles do
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("add-food-destination")
     }
 
     private func replacingBanner(_ c: ThemeColors) -> some View {
@@ -453,6 +452,7 @@ struct AddFoodScreen: View {
 
     @ToolbarContentBuilder
     private func toolbar(_ c: ThemeColors) -> some ToolbarContent {
+        ToolbarItem(placement: .principal) { destinationTitle(c) }
         if inSheet {
             ToolbarItem(placement: .cancellationAction) {
                 Button(session.addedCount > 0 ? "Done" : "Close") { dismiss() }

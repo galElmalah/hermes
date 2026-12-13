@@ -30,6 +30,7 @@ final class FixtureDecodingTests: XCTestCase {
         "SearchResponse": d(SearchResponse.self),
         "AthleteSettings": d(AthleteSettings.self),
         "MobileSnapshot": d(MobileSnapshot.self),
+        "WeekProgress": d(WeekProgress.self),
         "SyncLogPage": d(SyncLogPage.self),
         "TodayResponse": d(TodayResponse.self),
         "ConsistencyTrend": d(ConsistencyTrend.self),

@@ -56,6 +56,8 @@ export const qk = {
   weeks: {
     all: ['weeks'] as const,
     detail: (isoWeek: string) => ['weeks', isoWeek] as const,
+    /** This week so far vs last week at the same point (header widget); refreshed by invalidateTraining via ['weeks']. */
+    progress: ['weeks', 'progress'] as const,
   },
   today: ['today'] as const,
   journal: {

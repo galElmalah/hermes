@@ -136,7 +136,7 @@ describe('nutrition targets', () => {
     const age = Number(today.slice(0, 4)) - 1990;
     const tdee = Math.round(mifflinStJeor({ weightKg: 83, heightCm: 180, ageYears: age, sex: 'male' }) * 1.4);
     expect(t.effectiveFrom).toBe(today);
-    expect(t.resolved).toMatchObject({ kcal: Math.round((tdee - 550) / 10) * 10, proteinG: 166, waterMl: 2500, exerciseAdjust: 'half', glassMl: 250 });
+    expect(t.resolved).toMatchObject({ kcal: tdee - 550, deficitKcal: 550, proteinG: 166, waterMl: 2500, exerciseAdjust: 'half', glassMl: 250 });
     expect(t.resolved.maintenance).toMatchObject({ method: 'mifflin_st_jeor', tdeeKcal: tdee, weightKg: 83, ageYears: age });
     expect(t.resolved.expectedRatePerWeekKg).toBeCloseTo(-0.5, 1);
     expect(t.resolved.micros.sodiumMg).toEqual({ max: 2300, custom: false });
@@ -344,7 +344,17 @@ describe('foods', () => {
     expect((await api('/nutrition/entries', { method: 'POST', body: { entries: [{ date: today, meal: 'lunch', foodId: bowl.id, quantity: 100, unit: 'g' }] } })).status).toBe(400);
 
     const edited = await json(`/nutrition/foods/${bar.id}`, { method: 'PATCH', body: { name: 'Demo protein bar XL', nutrients: { kcal: 240, proteinG: 24 } } });
-    expect(edited).toMatchObject({ name: 'Demo protein bar XL', per100g: { kcal: 480 }, servings: [{ label: '1 bar', grams: 50 }] });
+    expect(edited).toMatchObject({ name: 'Demo protein bar XL', brand: 'Demo', barcode: '4000000000001', per100g: { kcal: 480 }, servings: [{ label: '1 bar', grams: 50 }] });
+    // null clears brand / barcode; omitted keeps them
+    const cleared = await json(`/nutrition/foods/${bar.id}`, { method: 'PATCH', body: { brand: null, barcode: null } });
+    expect(cleared.brand).toBeUndefined();
+    expect(cleared.barcode).toBeUndefined();
+    expect(cleared).toMatchObject({ name: 'Demo protein bar XL', per100g: { kcal: 480 } });
+    expect((await api('/nutrition/foods/barcode/4000000000001')).status).toBe(404);
+    const back = await json(`/nutrition/foods/${bar.id}`, { method: 'PATCH', body: { brand: 'Demo' } });
+    expect(back).toMatchObject({ brand: 'Demo' });
+    expect(back.barcode).toBeUndefined();
+    expect((await api('/nutrition/foods', { method: 'POST', body: { name: 'x', brand: null, nutrients: { kcal: 1 } } })).status).toBe(400);
     expect((await json('/nutrition/foods?q=protein')).foods.map((f: any) => f.id)).toEqual([bar.id]);
     expect((await json('/nutrition/foods/search?q=protein%20bar&source=local')).results[0].id).toBe(bar.id);
     expect((await api('/nutrition/foods/usda:171287', { method: 'PATCH', body: { name: 'x' } })).status).toBe(400);
@@ -371,7 +381,15 @@ describe('foods', () => {
     net.offDown = true;
     const down = await api('/nutrition/foods/barcode/98989898');
     expect(down.status).toBe(502);
+    net.offDown = false;
+    // OFF says "unknown" but USDA failed: inconclusive → 502 (try again), not 404
+    const half = await api('/nutrition/foods/barcode/97979797');
+    expect(half.status).toBe(502);
+    expect((await half.json<any>()).error.code).toBe('upstream_unavailable');
     net.usdaDown = false;
+    // USDA answers, OFF failed: also inconclusive
+    net.offDown = true;
+    expect((await api('/nutrition/foods/barcode/96969696')).status).toBe(502);
     net.offDown = false;
     expect((await api('/nutrition/foods/barcode/12ab')).status).toBe(400);
   });

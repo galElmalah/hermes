@@ -12,7 +12,10 @@ public struct WeekComparison: Hashable, Sendable {
     /// Rises above this get a caution mark (the usual "≤ 10–15 % a week" guidance).
     public static let caution = 0.15
 
-    public enum Key: String, Hashable, Sendable { case time, distance, sessions, load }
+    public enum Key: String, Hashable, Sendable { case time, distance, elevation, sessions, load }
+    /// What "last week" means: the whole (projected) week, or last week up to the same weekday and
+    /// time of day (`GET /api/weeks/progress`, Strava-style).
+    public enum Reference: Hashable, Sendable { case fullWeek, sameTimeLastWeek }
     public enum Direction: Hashable, Sendable { case up, down, flat }
 
     public struct Row: Hashable, Sendable, Identifiable {
@@ -35,6 +38,9 @@ public struct WeekComparison: Hashable, Sendable {
         /// "runs 3 → 4"
         public var note: String?
 
+        /// The change as a "▲ 45%" badge (arrow + magnitude + spoken form); sessions have no percent.
+        public var badge: WeekDelta { WeekDelta(percent: percent == nil ? nil : fraction.map { $0 * 100 }) }
+
         /// "+1h 25m · +45%" (+ " · runs 3 → 4")
         public var changeText: String {
             ([delta, percent, note].compactMap { $0 }).joined(separator: Format.dot)
@@ -52,12 +58,17 @@ public struct WeekComparison: Hashable, Sendable {
     public var includesPlanned: Bool
     /// planned sessions still to come this week
     public var remaining: Int
+    public var reference: Reference = .fullWeek
 
-    /// "vs last week" or "vs last week · incl. 2 still planned"
+    /// "vs last week" or "vs last week · incl. 2 still planned"; "vs this time last week"
     public var heading: String {
+        if reference == .sameTimeLastWeek { return "vs this time last week" }
         guard includesPlanned else { return "vs last week" }
         return "vs last week" + Format.dot + (remaining > 0 ? "incl. \(remaining) still planned" : "incl. the plan")
     }
+
+    /// "Versus last week" / "Versus this time last week" (VoiceOver prefix)
+    public var spokenHeading: String { reference == .sameTimeLastWeek ? "Versus this time last week" : "Versus last week" }
 
     /// All rows as one sentence (VoiceOver, sharing).
     public var text: String { rows.map(\.text).joined(separator: Format.dot) }
@@ -109,5 +120,50 @@ public struct WeekComparison: Hashable, Sendable {
         self.rows = rows
         remaining = s.remainingSessions ?? 0
         includesPlanned = s.isProjected && (remaining > 0 || s.projectedSec > s.doneSec)
+    }
+
+    /// This week so far vs last week up to the same point (done only, nothing planned). Percentages
+    /// are the server's (`WeekProgress.change`); nil when both are empty.
+    public init?(progress p: WeekProgress, units: UnitSystem = .metric) {
+        let c = p.current, b = p.previousToDate
+        if c.movingSec == 0 && b.movingSec == 0 && c.sessions == 0 && b.sessions == 0 { return nil }
+        func dir(_ d: Double, flat: Double) -> Direction { abs(d) <= flat ? .flat : (d > 0 ? .up : .down) }
+        func steep(_ pct: Double?) -> Bool { (pct ?? 0) / 100 > Self.caution }
+        func pct(_ v: Double?) -> String? { v.map { Format.percent($0 / 100, signed: true) } }
+        var rows: [Row] = []
+        let dSec = c.movingSec - b.movingSec
+        rows.append(Row(key: .time, label: "Time", from: Format.duration(b.movingSec, style: .short), to: Format.duration(c.movingSec, style: .short),
+                        delta: abs(dSec) < 30 ? "\u{00B1}0m" : (dSec > 0 ? "+" : Format.minus) + Format.duration(abs(dSec), style: .short),
+                        percent: pct(p.change.movingPct), fraction: p.change.movingPct.map { $0 / 100 }, direction: dir(dSec, flat: 30),
+                        isSteep: steep(p.change.movingPct)))
+        if c.distanceM > 0 || b.distanceM > 0 {
+            let x = Format.distanceParts(b.distanceM, sport: .run, units: units)
+            let y = Format.distanceParts(c.distanceM, sport: .run, units: units)
+            let d = Format.distanceParts(abs(c.distanceM - b.distanceM), sport: .run, units: units)
+            let dd = dir(c.distanceM - b.distanceM, flat: 50)
+            rows.append(Row(key: .distance, label: "Distance", from: x.unit == y.unit ? x.value : x.joined, to: y.joined,
+                            delta: dd == .flat ? "\u{00B1}0" + Format.unitSpace + d.unit : (dd == .up ? "+" : Format.minus) + d.joined,
+                            percent: pct(p.change.distancePct), fraction: p.change.distancePct.map { $0 / 100 }, direction: dd,
+                            isSteep: steep(p.change.distancePct)))
+        }
+        if c.elevationGainM > 0 || b.elevationGainM > 0 {
+            let de = c.elevationGainM - b.elevationGainM
+            let dd = dir(de, flat: 5)
+            rows.append(Row(key: .elevation, label: "Elevation", from: Format.elevation(b.elevationGainM, units: units),
+                            to: Format.elevation(c.elevationGainM, units: units),
+                            delta: dd == .flat ? "\u{00B1}0" : (dd == .up ? "+" : Format.minus) + Format.elevation(abs(de), units: units),
+                            percent: pct(p.change.elevationPct), fraction: p.change.elevationPct.map { $0 / 100 }, direction: dd, isSteep: false))
+        }
+        rows.append(Row(key: .sessions, label: "Sessions", from: "\(b.sessions)", to: "\(c.sessions)",
+                        delta: c.sessions == b.sessions ? "\u{00B1}0" : Format.signed(Double(c.sessions - b.sessions)),
+                        percent: nil, fraction: nil, direction: dir(Double(c.sessions - b.sessions), flat: 0), isSteep: false))
+        rows.append(Row(key: .load, label: "Load", from: Format.load(b.load), to: Format.load(c.load),
+                        delta: c.load.rounded() == b.load.rounded() ? "\u{00B1}0" : Format.signed(c.load - b.load),
+                        percent: pct(p.change.loadPct), fraction: p.change.loadPct.map { $0 / 100 }, direction: dir(c.load - b.load, flat: 0.5),
+                        isSteep: steep(p.change.loadPct)))
+        self.rows = rows
+        remaining = p.planned.remainingSessions
+        includesPlanned = false
+        reference = .sameTimeLastWeek
     }
 }

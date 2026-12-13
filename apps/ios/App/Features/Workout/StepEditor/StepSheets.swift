@@ -44,7 +44,8 @@ struct StepSheet: View {
                 targetSection(c)
 
                 if sport == .swim && role != .rest {
-                    Section("Stroke") {
+                    // the row says "Stroke"; a section header saying it again added nothing
+                    Section {
                         Picker("Stroke", selection: Binding(get: { node.swim?.stroke ?? .free }, set: { s in
                             var o = node.swim ?? SwimStepOptions(); o.stroke = s; node.swim = o
                         })) {
@@ -130,7 +131,8 @@ struct StepSheet: View {
         let kind = TargetKind(node.target)
         let kinds = TargetKind.kinds(for: sport).contains(kind) ? TargetKind.kinds(for: sport) : TargetKind.kinds(for: sport) + [kind]
         Section {
-            Picker("Target", selection: Binding(get: { kind }, set: { k in openPace = nil; node = StepEdit.setTarget(node, to: k, context: context) })) {
+            // the section is "Target"; the row picks its kind ("Type: Pace"), not "Target" again
+            Picker("Type", selection: Binding(get: { kind }, set: { k in openPace = nil; node = StepEdit.setTarget(node, to: k, context: context) })) {
                 ForEach(kinds) { k in Label(k.label(sport: sport), systemImage: k.symbol).tag(k) }
             }
             .pickerStyle(.menu)
@@ -271,7 +273,7 @@ struct ExerciseSheet: View {
                 }
                 .listRowBackground(c.surface1)
 
-                Section("Sets") {
+                Section("Sets and reps") {
                     Stepper(value: Binding(get: { p.sets }, set: { v in edit { $0.sets = v } }), in: 1...20) {
                         valueRow("Sets", "\(p.sets)", c)
                     }
@@ -324,9 +326,9 @@ struct ExerciseSheet: View {
                 }
                 .listRowBackground(c.surface1)
 
-                Section("Rest between sets") {
+                Section("Rest") {
                     Stepper(value: Binding(get: { p.restSec ?? 0 }, set: { v in edit { $0.restSec = v > 0 ? v : nil } }), in: 0...600, step: 15) {
-                        valueRow("Rest", (p.restSec ?? 0) > 0 ? StepFormat.time(p.restSec ?? 0) : "None", c)
+                        valueRow("Between sets", (p.restSec ?? 0) > 0 ? StepFormat.time(p.restSec ?? 0) : "None", c)
                     }
                     .accessibilityIdentifier("exercise-rest")
                 }

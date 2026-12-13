@@ -34,11 +34,13 @@ import {
   type Threshold,
   type ThresholdKind,
   type ThresholdSnapshot,
+  type WeekProgress,
   type WeekSummary,
   type WeightSummary,
   type WellnessDay,
 } from '@cadence/core/domain';
 import { addDays, diffDays, isoWeekOf, isoWeekStart, weekStart as weekStartOf } from '@cadence/core/time';
+import { weekProgressLine } from '@cadence/core/metrics';
 import type { ApiClient } from './api';
 import { executionAnalysis } from './execution';
 import { PARITY_TOOLS } from './tools-parity';
@@ -259,14 +261,14 @@ export const TOOLS: ToolDef[] = [
     name: 'get_athlete_context',
     title: 'Athlete context',
     description:
-      "Start here. Returns the athlete's overall training goals first (`goals`: free-text Markdown in the athlete's own words, e.g. \"lose weight first, then build back into marathon training\" — plan from these and the A event before anything else; null when none are recorded, in which case ask the athlete and save them with set_athlete_goals) together with the body-weight goal progress (`bodyWeight.goal`), then the athlete's profile (name, sex, birth year, units preference, IANA timezone, week start), today's date in their timezone, current thresholds per sport (FTP W, run threshold pace, swim CSS, LTHR/max/resting HR bpm, weight kg) with the HR/power/pace zone tables derived from them, upcoming events (races) for the next 12 months, current Fitness/Fatigue/Form (42-day / 7-day load averages; form = fitness − fatigue), this week's planned vs done totals, body weight (latest reading, smoothed trend, kg/week rate and goal progress), nutrition (today's kcal eaten vs target/budget and remaining, protein, water, unreviewed agent-logged entries, last-7-day averages incl. energy balance, observed maintenance; details via get_nutrition_day / get_nutrition_trend), and Garmin connection + last sync time. All dates are YYYY-MM-DD in the athlete's timezone; durations in seconds; distances in metres; speeds m/s with pace strings.",
+      "Start here. Returns the athlete's overall training goals first (`goals`: free-text Markdown in the athlete's own words, e.g. \"lose weight first, then build back into marathon training\" — plan from these and the A event before anything else; null when none are recorded, in which case ask the athlete and save them with set_athlete_goals) together with the body-weight goal progress (`bodyWeight.goal`), then the athlete's profile (name, sex, birth year, units preference, IANA timezone, week start), today's date in their timezone, current thresholds per sport (FTP W, run threshold pace, swim CSS, LTHR/max/resting HR bpm, weight kg) with the HR/power/pace zone tables derived from them, upcoming events (races) for the next 12 months, current Fitness/Fatigue/Form (42-day / 7-day load averages; form = fitness − fatigue), this week's planned vs done totals, a one-line week-so-far vs same-point-last-week summary (`weekProgress`; details via get_week_progress), body weight (latest reading, smoothed trend, kg/week rate and goal progress), nutrition (today's kcal eaten vs target/budget and remaining, protein, water, unreviewed agent-logged entries, last-7-day averages incl. energy balance, observed maintenance; details via get_nutrition_day / get_nutrition_trend), and Garmin connection + last sync time. All dates are YYYY-MM-DD in the athlete's timezone; durations in seconds; distances in metres; speeds m/s with pace strings.",
     input: z.object({}),
     annotations: READ,
     run: async (_a, { api }) => {
       const [settings, zones, todayData, garmin, weight] = await Promise.all([
         api.get<Settings>('/settings'),
         api.get<ZonesResponse>('/zones'),
-        api.get<{ date: string; fitness: FitnessDay; week: WeekSummary; nutrition?: NutritionSnapshot | null }>('/today'),
+        api.get<{ date: string; fitness: FitnessDay; week: WeekSummary; nutrition?: NutritionSnapshot | null; weekProgress?: WeekProgress | null }>('/today'),
         api.get<GarminStatusResponse>('/garmin/status'),
         api.get<WeightSummary>('/weight'),
       ]);
@@ -287,6 +289,7 @@ export const TOOLS: ToolDef[] = [
         note: 'Tool inputs and outputs are always metric (seconds, metres, m/s, W, bpm, kg) regardless of unitsPreference.',
         fitnessToday: fitnessDay(todayData.fitness),
         thisWeek: weekSummary(todayData.week),
+        weekProgress: todayData.weekProgress ? weekProgressLine(todayData.weekProgress) : null,
         sports: zonesOut(zones),
         upcomingEvents: events.map((e) => ({ ...eventOut(e), daysUntil: diffDays(zones.date, e.date) })),
         garmin: garminOut(garmin),
@@ -688,6 +691,24 @@ export const TOOLS: ToolDef[] = [
       if (from) n = Math.ceil(span(from, end, 52 * 7 + 6) / 7) + 1;
       const list = await api.get<WeekSummary[]>('/trends/weekly', { weeks: Math.min(n, 52), end });
       return { weeks: list.filter((w) => !from || w.endDate >= from).map(weekSummary) };
+    },
+  }),
+  tool({
+    name: 'get_week_progress',
+    title: 'Week progress (vs last week at the same point)',
+    description:
+      "This week so far compared with last week up to the SAME weekday and time of day (Strava-style), in the athlete's week (Monday or Sunday start). Returns asOf (local date-time), weekStart/weekEnd, dayIndex (0 = first day), totals for current (week start → now), previousToDate (last week → same point) and previousFull (all of last week) — distanceM, movingSec (moving time, else elapsed), elevationGainM, load, sessions — the change vs previousToDate in percent (null when last week had 0 at this point) and sessionsDelta, per-day distance/time/sessions for both weeks, still-open planned workouts until the week end, and the same comparison per sport. Optional `at` (ISO date-time, with offset = an instant, without = athlete-local) evaluates another moment, e.g. the end of a past week.",
+    input: z.object({
+      at: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/i, 'Use an ISO date-time, e.g. 2026-12-09T18:00 or 2026-12-09T16:00:00Z')
+        .optional()
+        .describe('Evaluate at this moment instead of now'),
+    }),
+    annotations: READ,
+    run: async ({ at }, { api }) => {
+      const p = await api.get<WeekProgress>('/weeks/progress', clean({ at }));
+      return { summary: weekProgressLine(p), ...p };
     },
   }),
   tool({

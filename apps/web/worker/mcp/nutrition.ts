@@ -289,12 +289,12 @@ export const NUTRITION_TOOLS: ToolDef[] = [
   tool({
     name: 'update_custom_food',
     title: 'Update custom food',
-    description: 'Change a custom food (name, brand, barcode, nutrients with basis/serving, servings). Past diary entries keep their own snapshot.',
+    description: 'Change a custom food (name, brand, barcode, nutrients with basis/serving, servings); omitted fields stay, brand/barcode null clears them. Past diary entries keep their own snapshot.',
     input: z.object({
       id: z.string().min(1).max(60).describe('food_…'),
       name: z.string().min(1).max(200).optional(),
-      brand: z.string().max(120).optional(),
-      barcode: z.string().regex(/^\d{6,14}$/).optional(),
+      brand: z.string().max(120).nullable().optional().describe('null clears the brand'),
+      barcode: z.string().regex(/^\d{6,14}$/).nullable().optional().describe('null clears the barcode'),
       basis: z.enum(['perServing', 'per100g']).optional(),
       nutrients: nutrients.optional(),
       serving: z.object({ label: z.string().min(1).max(80).optional(), grams: z.number().positive().optional() }).optional(),
@@ -302,7 +302,13 @@ export const NUTRITION_TOOLS: ToolDef[] = [
       densityGPerMl: z.number().positive().max(5).optional().describe('Grams per ml (drinks/liquids)'),
     }),
     annotations: WRITE({ destructiveHint: true, idempotentHint: true }),
-    run: async ({ id, ...p }, { api }) => foodFull(await api.send<Food>('PATCH', `/nutrition/foods/${encodeURIComponent(id)}`, clean({ ...p, nutrients: p.nutrients ? clean({ ...p.nutrients }) : undefined }))),
+    run: async ({ id, ...p }, { api }) => {
+      const body: Record<string, unknown> = clean({ ...p, nutrients: p.nutrients ? clean({ ...p.nutrients }) : undefined });
+      // clean() drops nulls; null is meaningful here (clear the field)
+      if (p.brand === null) body.brand = null;
+      if (p.barcode === null) body.barcode = null;
+      return foodFull(await api.send<Food>('PATCH', `/nutrition/foods/${encodeURIComponent(id)}`, body));
+    },
   }),
   tool({
     name: 'delete_custom_food',

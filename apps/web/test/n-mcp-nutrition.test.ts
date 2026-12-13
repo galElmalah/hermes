@@ -168,7 +168,11 @@ describe('MCP nutrition tools', () => {
   it('manages custom foods, saved meals, water, completeness and the trend', async () => {
     const food = await ok('create_custom_food', { name: 'Demo skyr', nutrients: { kcal: 90, proteinG: 15 }, serving: { label: '1 cup', grams: 150 } });
     expect(food).toMatchObject({ source: 'custom', per100g: { kcal: 60, proteinG: 10 }, units: ['g', 'oz', 'ml', 'serving', '1 cup'] });
-    expect((await ok('update_custom_food', { id: food.id, name: 'Demo skyr plain' })).name).toBe('Demo skyr plain');
+    expect((await ok('update_custom_food', { id: food.id, name: 'Demo skyr plain', brand: 'Demo dairy', barcode: '4000000000099' })).name).toBe('Demo skyr plain');
+    const unbranded = await ok('update_custom_food', { id: food.id, brand: null, barcode: null });
+    expect(unbranded.name).toBe('Demo skyr plain');
+    expect(unbranded.brand).toBeUndefined();
+    expect(unbranded.barcode).toBeUndefined();
     expect((await ok('list_custom_foods', { query: 'skyr' })).foods).toHaveLength(1);
     expect((await ok('get_food', { id: 'usda:171287' })).units).toContain('1 large');
 

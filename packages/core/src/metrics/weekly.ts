@@ -202,6 +202,9 @@ export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
     let elevationGainM = 0;
     const intensitySec = { easy: 0, moderate: 0, hard: 0 };
     const dailyLoad = [0, 0, 0, 0, 0, 0, 0];
+    const dailySec = [0, 0, 0, 0, 0, 0, 0];
+    const dailyDistanceM = [0, 0, 0, 0, 0, 0, 0];
+    const dailySessions = [0, 0, 0, 0, 0, 0, 0];
     for (const a of b.activities) {
       const sec = activitySec(a);
       doneSec += sec;
@@ -219,7 +222,12 @@ export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
       intensitySec.moderate += split.moderate;
       intensitySec.hard += split.hard;
       const di = diffDays(start, a.localDate);
-      if (di >= 0 && di < 7) dailyLoad[di] += a.load || 0;
+      if (di >= 0 && di < 7) {
+        dailyLoad[di] += a.load || 0;
+        dailySec[di] += sec;
+        dailyDistanceM[di] += a.distanceM ?? 0;
+        dailySessions[di]++;
+      }
     }
     const { done: prev, projected: prevProj } = weekTotals(addDays(start, -7));
     const cur = weekTotals(start).projected;
@@ -258,6 +266,9 @@ export function buildWeekSummaries(input: BuildWeeksInput): WeekSummary[] {
       isProjected: end > today,
       hasNote: !!note && note.body.trim().length > 0,
       dailyLoad,
+      dailySec,
+      dailyDistanceM,
+      dailySessions,
     };
     const targetHours = note?.targetHours;
     const targetLoad = note?.targetLoad ?? phase?.weeklyLoadTarget;

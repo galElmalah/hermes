@@ -85,12 +85,24 @@ describe('targets', () => {
     const t = resolveTargets({ mode: 'tdee', heightCm: 180, activityFactor: 1.4, deficitKcal: 500, proteinPerKg: 2, fatG: 70 }, ctx);
     const bmr = mifflinStJeor({ weightKg: 83, heightCm: 180, ageYears: 36, sex: 'male' });
     expect(t.maintenance).toMatchObject({ method: 'mifflin_st_jeor', bmrKcal: Math.round(bmr), tdeeKcal: Math.round(bmr * 1.4), ageYears: 36 });
-    expect(t.kcal).toBe(Math.round((Math.round(bmr * 1.4) - 500) / 10) * 10);
-    expect(t.deficitKcal).toBe(t.maintenance!.tdeeKcal - t.kcal!);
+    expect(t.kcal).toBe(Math.round(bmr * 1.4) - 500);
+    expect(t.deficitKcal).toBe(500);
     expect(t.expectedRatePerWeekKg).toBeCloseTo((-t.deficitKcal! * 7) / KCAL_PER_KG, 2);
     expect(t.proteinG).toBe(166);
     expect(t.fatG).toBe(70);
     expect(t.carbsG).toBeUndefined();
+  });
+
+  it('keeps the deficit consistent with the weekly rate (no 10-kcal rounding drift)', () => {
+    for (const tdee of [2497, 2503, 2611, 3004]) {
+      const t = resolveTargets({ mode: 'tdee', tdeeKcal: tdee, ratePerWeekKg: -0.45 }, ctx);
+      expect(t.deficitKcal).toBe(495); // 0.45 × 7700 / 7
+      expect(t.kcal).toBe(tdee - 495);
+      expect(t.expectedRatePerWeekKg).toBe(-0.45);
+    }
+    const gain = resolveTargets({ mode: 'tdee', tdeeKcal: 2500, ratePerWeekKg: 0.25 }, ctx);
+    expect(gain.deficitKcal).toBe(-275);
+    expect(gain.expectedRatePerWeekKg).toBe(0.25);
   });
 
   it('prefers a tdee override, fills macros from percentages and warns', () => {

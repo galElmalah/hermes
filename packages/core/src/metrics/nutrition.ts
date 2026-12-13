@@ -216,7 +216,9 @@ export function resolveTargets(input: NutritionTargetsInput, ctx: TargetContext)
   if (input.mode === 'tdee') {
     if (maintenance) {
       const deficit = input.deficitKcal ?? (input.ratePerWeekKg !== undefined ? (-input.ratePerWeekKg * KCAL_PER_KG) / 7 : DEFAULT_DEFICIT_KCAL);
-      kcal = round((maintenance.tdeeKcal - deficit) / 10) * 10;
+      // Not rounded to 10 kcal: the shown deficit (maintenance − kcal) must match the rate it came
+      // from (0.45 kg/wk × 7700 / 7 = 495, not the 502 a 10-kcal rounding of the target produced).
+      kcal = round(maintenance.tdeeKcal - deficit);
     } else {
       const missing = [!ctx.weightKg && 'a weight', !input.heightCm && 'heightCm', !ageYears && 'birth year (settings)'].filter(Boolean).join(', ');
       warnings.push(`Can't estimate maintenance: missing ${missing}. Set tdeeKcal (tdeeSource manual) or the missing values${kcal ? '; using the manual kcal for now' : ''}.`);

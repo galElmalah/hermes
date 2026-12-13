@@ -19,6 +19,9 @@ out those models.
 | | medium | + key count, the other metric, neutral bar, seven-day strip (initial over ✓ / ◐ / ○ / ⊘ / –, status colours; today = bold initial on a surface step, accent ink) | week |
 | | large | + this week's sessions (up to 6, window keeps today in view, "+N more") from the week's calendar; offline before the first calendar fetch: today and tomorrow only | each row → workout/activity |
 | | Lock Screen circular | capacity gauge of the week (centre "7.8", label "W47") | week |
+| This week (`HermesThisWeek`) | small | "This week", distance (or time when there is none) + "▼ 7%" badge vs the same point last week, time + change, seven day bars (last week's day faint behind); older servers without `weekProgress`: done time, no change | week |
+| | medium | + sessions, "vs same time last week", wider bars with initials | week |
+| | Lock Screen rectangular | "This week" / "129 km ▼ 7%" / "7h 48m ▲ 5%" | week |
 | Form (`HermesForm`) | small | "Form", "−2 Neutral", "Fitness 66 · Fatigue 72", 42-day Fitness sparkline (`DataColor.fitness`) | `hermes://trends` |
 | Next race (`HermesRace`) | small | "36 days to go" ("Tomorrow"/"Today"), race name, date | `hermes://event/…` (no race: calendar) |
 | | medium | + priority, this week's line "W47 · 7:48 of 9:45 · Load 464" | event |

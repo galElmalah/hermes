@@ -1,0 +1,201 @@
+{
+ "asOf": "2026-11-21T18:00:00",
+ "weekStart": "2026-11-16",
+ "weekEnd": "2026-11-22",
+ "dayIndex": 5,
+ "current": {
+  "distanceM": 129440,
+  "movingSec": 28100,
+  "elevationGainM": 1420,
+  "load": 464,
+  "sessions": 5
+ },
+ "previousToDate": {
+  "distanceM": 139000,
+  "movingSec": 26700,
+  "elevationGainM": 1610,
+  "load": 452,
+  "sessions": 5
+ },
+ "previousFull": {
+  "distanceM": 155000,
+  "movingSec": 32100,
+  "elevationGainM": 1790,
+  "load": 521,
+  "sessions": 6
+ },
+ "change": {
+  "distancePct": -6.9,
+  "movingPct": 5.2,
+  "elevationPct": -11.8,
+  "loadPct": 2.7,
+  "sessionsDelta": 0
+ },
+ "days": [
+  {
+   "date": "2026-11-16",
+   "distanceM": 14200,
+   "movingSec": 6305,
+   "sessions": 1
+  },
+  {
+   "date": "2026-11-17",
+   "distanceM": 42100,
+   "movingSec": 6314,
+   "sessions": 1
+  },
+  {
+   "date": "2026-11-18",
+   "distanceM": 12800,
+   "movingSec": 4910,
+   "sessions": 1
+  },
+  {
+   "date": "2026-11-19",
+   "distanceM": 2500,
+   "movingSec": 3010,
+   "sessions": 1
+  },
+  {
+   "date": "2026-11-20",
+   "distanceM": 0,
+   "movingSec": 0,
+   "sessions": 0
+  },
+  {
+   "date": "2026-11-21",
+   "distanceM": 57840,
+   "movingSec": 7561,
+   "sessions": 1
+  },
+  {
+   "date": "2026-11-22",
+   "distanceM": 0,
+   "movingSec": 0,
+   "sessions": 0
+  }
+ ],
+ "previousDays": [
+  {
+   "date": "2026-11-09",
+   "distanceM": 15000,
+   "movingSec": 5400,
+   "sessions": 1
+  },
+  {
+   "date": "2026-11-10",
+   "distanceM": 9800,
+   "movingSec": 3600,
+   "sessions": 1
+  },
+  {
+   "date": "2026-11-11",
+   "distanceM": 40000,
+   "movingSec": 6000,
+   "sessions": 1
+  },
+  {
+   "date": "2026-11-12",
+   "distanceM": 2200,
+   "movingSec": 2700,
+   "sessions": 1
+  },
+  {
+   "date": "2026-11-13",
+   "distanceM": 0,
+   "movingSec": 0,
+   "sessions": 0
+  },
+  {
+   "date": "2026-11-14",
+   "distanceM": 72000,
+   "movingSec": 9000,
+   "sessions": 1
+  },
+  {
+   "date": "2026-11-15",
+   "distanceM": 16000,
+   "movingSec": 5400,
+   "sessions": 1
+  }
+ ],
+ "planned": {
+  "remainingSec": 5400,
+  "remainingDistanceM": null,
+  "remainingSessions": 1
+ },
+ "bySport": [
+  {
+   "sport": "bike",
+   "current": {
+    "distanceM": 99940,
+    "movingSec": 13875,
+    "elevationGainM": 1180,
+    "load": 280,
+    "sessions": 2
+   },
+   "previousToDate": {
+    "distanceM": 112000,
+    "movingSec": 15000,
+    "elevationGainM": 1400,
+    "load": 290,
+    "sessions": 2
+   },
+   "change": {
+    "distancePct": -10.8,
+    "movingPct": -7.5,
+    "elevationPct": -15.7,
+    "loadPct": -3.4,
+    "sessionsDelta": 0
+   }
+  },
+  {
+   "sport": "run",
+   "current": {
+    "distanceM": 27000,
+    "movingSec": 11215,
+    "elevationGainM": 240,
+    "load": 150,
+    "sessions": 2
+   },
+   "previousToDate": {
+    "distanceM": 24800,
+    "movingSec": 9000,
+    "elevationGainM": 210,
+    "load": 130,
+    "sessions": 2
+   },
+   "change": {
+    "distancePct": 8.9,
+    "movingPct": 24.6,
+    "elevationPct": 14.3,
+    "loadPct": 15.4,
+    "sessionsDelta": 0
+   }
+  },
+  {
+   "sport": "swim",
+   "current": {
+    "distanceM": 2500,
+    "movingSec": 3010,
+    "elevationGainM": 0,
+    "load": 34,
+    "sessions": 1
+   },
+   "previousToDate": {
+    "distanceM": 2200,
+    "movingSec": 2700,
+    "elevationGainM": 0,
+    "load": 32,
+    "sessions": 1
+   },
+   "change": {
+    "distancePct": 13.6,
+    "movingPct": 11.5,
+    "elevationPct": null,
+    "loadPct": 6.2,
+    "sessionsDelta": 0
+   }
+  }
+ ]
+}

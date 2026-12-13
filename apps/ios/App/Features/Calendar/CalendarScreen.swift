@@ -12,6 +12,7 @@ struct CalendarScreen: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.hermesAccent) private var accent
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var remote = Remote<CalendarResponse>()
     @State private var month = MonthID(Day(Date()))
     @State private var selected = Day(Date()).string
@@ -94,36 +95,60 @@ struct CalendarScreen: View {
 
     private func header(_ c: ThemeColors) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
-                Text(mode == .month ? month.title : weekTitle)
-                    .font(Theme.Typography.title2)
-                    .foregroundStyle(c.fg1)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .contentTransition(.opacity)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: Theme.Space.xs)
-                Button { step(-1) } label: {
-                    Image(systemName: "chevron.left").frame(width: 36, height: 36)
+            // at accessibility sizes the title gets its own lines and the controls go under it (side
+            // by side the week title truncated to "W2 · 11–17…")
+            if typeSize.isAccessibilitySize {
+                periodTitle(c)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: Theme.Space.xs) {
+                    periodControls(c)
+                    Spacer(minLength: 0)
                 }
-                .accessibilityLabel(mode == .month ? "Previous month" : "Previous week")
-                Button("Today") { goToToday() }
-                    .font(Theme.Typography.bodySmall.weight(.medium))
-                    .buttonStyle(.bordered)
-                    .tint(c.fg2)
-                Button { step(1) } label: {
-                    Image(systemName: "chevron.right").frame(width: 36, height: 36)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.xs) {
+                    periodTitle(c)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    Spacer(minLength: Theme.Space.xs)
+                    periodControls(c)
                 }
-                .accessibilityLabel(mode == .month ? "Next month" : "Next week")
             }
-            .foregroundStyle(c.fg2)
-            .tint(c.fg2)
             Picker("View", selection: $mode.animation(Theme.Motion.smooth)) {
                 Text("Month").tag(Mode.month)
                 Text("Week").tag(Mode.week)
             }
             .pickerStyle(.segmented)
         }
+    }
+
+    private func periodTitle(_ c: ThemeColors) -> some View {
+        Text(mode == .month ? month.title : weekTitle)
+            .font(Theme.Typography.title2)
+            .foregroundStyle(c.fg1)
+            .contentTransition(.opacity)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// ‹ Today ›
+    @ViewBuilder
+    private func periodControls(_ c: ThemeColors) -> some View {
+        Group {
+            Button { step(-1) } label: {
+                Image(systemName: "chevron.left").frame(width: 36, height: 36)
+            }
+            .accessibilityLabel(mode == .month ? "Previous month" : "Previous week")
+            Button("Today") { goToToday() }
+                .font(Theme.Typography.bodySmall.weight(.medium))
+                .buttonStyle(.bordered)
+                .lineLimit(1)
+            Button { step(1) } label: {
+                Image(systemName: "chevron.right").frame(width: 36, height: 36)
+            }
+            .accessibilityLabel(mode == .month ? "Next month" : "Next week")
+        }
+        .foregroundStyle(c.fg2)
+        .tint(c.fg2)
     }
 
     private var weekTitle: String {

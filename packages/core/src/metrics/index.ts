@@ -23,3 +23,4 @@ export { roundHalfAway, type NumSeries } from './util';
 export * from './intervals';
 export * from './profile';
 export * from './nutrition';
+export * from './week-progress';

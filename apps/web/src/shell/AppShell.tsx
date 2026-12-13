@@ -14,16 +14,20 @@ import { spring } from '@/motion/tokens';
 import { Banner } from '@/ui/Banner';
 import { Button } from '@/ui/Button';
 import { EmptyState } from '@/ui/EmptyState';
-import { Page, PageHeader } from '@/ui/PageHeader';
+import { HeaderAccessoryProvider, Page, PageHeader } from '@/ui/PageHeader';
 import { CommandPalette } from '@/ui/palette/CommandPalette';
 import { palette } from '@/ui/palette/registry';
 import { runLatestUndo, toast } from '@/ui/toast';
 import { AddFoodHost } from '@/features/nutrition/AddFoodHost';
+import { WeekProgressWidget } from '@/features/week-progress/WeekProgressWidget';
 import { installDefaultCommands } from './commands';
 import { MobileBar } from './MobileBar';
 import { Rail, RAIL_COLLAPSED, RAIL_EXPANDED } from './Rail';
 import { useShortcut } from './shortcuts';
 import { syncAccentFromServer, toggleTheme } from './theme';
+
+/** One element instance (stable identity) so page bars don't remount it on every shell render. */
+const weekWidget = <WeekProgressWidget />;
 
 /** Shared rail toggle so the palette, `[` and the button agree. */
 let railToggle: () => void = () => {};
@@ -127,7 +131,10 @@ export function AppShell() {
           a page can ever scroll the body sideways (DESIGN_V2 §9); min-w-0 lets content shrink. */}
       <motion.div layout="position" layoutDependency={railW} transition={spring.smooth} style={{ marginLeft: railW }} className="relative min-w-0 overflow-x-clip">
         <main id="main" data-vt-main className="min-h-dvh min-w-0 outline-none">
-          <Outlet />
+          {/* "This week" progress: in every page bar (DESIGN_V2 §4 — the bar's one control row). */}
+          <HeaderAccessoryProvider value={weekWidget}>
+            <Outlet />
+          </HeaderAccessoryProvider>
         </main>
       </motion.div>
       {mobile && <MobileBar />}

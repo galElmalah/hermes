@@ -126,4 +126,33 @@ public struct MobileSnapshot: Codable, Hashable, Sendable {
     public var lastActivity: SnapshotSession?
     /// last successful Garmin sync
     public var lastSyncAt: IsoInstant?
+    /// this week so far vs last week at the same point; nil on older servers or when it could not
+    /// be computed. Decoded leniently: a bad value never fails the snapshot.
+    public var weekProgress: WeekProgress?
+}
+
+extension MobileSnapshot {
+    private enum CodingKeys: String, CodingKey {
+        case generatedAt, today, units, weekStart, athleteName, status, todaySessions, tomorrowSessions, week, nextEvent
+        case fitnessSeries, recentWeeks, lastActivity, lastSyncAt, weekProgress
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        generatedAt = try c.decode(IsoInstant.self, forKey: .generatedAt)
+        today = try c.decode(LocalDate.self, forKey: .today)
+        units = try c.decode(UnitSystem.self, forKey: .units)
+        weekStart = try c.decodeIfPresent(WeekStart.self, forKey: .weekStart)
+        athleteName = try c.decodeIfPresent(String.self, forKey: .athleteName)
+        status = try c.decode(SnapshotStatus.self, forKey: .status)
+        todaySessions = try c.decode([SnapshotSession].self, forKey: .todaySessions)
+        tomorrowSessions = try c.decode([SnapshotSession].self, forKey: .tomorrowSessions)
+        week = try c.decode(SnapshotWeek.self, forKey: .week)
+        nextEvent = try c.decodeIfPresent(SnapshotEvent.self, forKey: .nextEvent)
+        fitnessSeries = try c.decode([SnapshotFitnessPoint].self, forKey: .fitnessSeries)
+        recentWeeks = try c.decode([SnapshotWeekTotal].self, forKey: .recentWeeks)
+        lastActivity = try c.decodeIfPresent(SnapshotSession.self, forKey: .lastActivity)
+        lastSyncAt = try c.decodeIfPresent(IsoInstant.self, forKey: .lastSyncAt)
+        weekProgress = c.lenient(WeekProgress.self, .weekProgress)
+    }
 }

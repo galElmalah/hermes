@@ -4,7 +4,6 @@
  */
 import { NUTRIENT_KEYS, NUTRIENT_META, type Food, type FoodEntry, type LocalDate, type NutrientKey, type NutritionDay, type NutritionTrendDay, type ResolvedNutritionTargets } from '@cadence/core/domain';
 import { addDays, diffDays, weekStart, type WeekStartDay } from '@cadence/core/time';
-import { scaleLinear } from 'd3-scale';
 
 const MINUS = '−';
 
@@ -116,8 +115,10 @@ export function weeklyBuckets(days: NutritionTrendDay[], ws: WeekStartDay = 'mon
 // ───────────────────────── weight axis (energy balance chart) ─────────────────────────
 
 /**
- * A "nice" y-domain (display units) that always contains every weight value with ~12 % headroom
- * (so the trend never runs into the panel edge), plus 2–3 round gridline ticks inside it.
+ * A "nice" y-domain (display units) that always contains every weight value with a little headroom
+ * (so the trend never runs into the panel edge) and that STARTS AND ENDS ON A LABELLED TICK: the
+ * domain is snapped outward to the tick step, so the top of the panel is never an unlabelled band.
+ * 3–4 ticks (2–3 intervals; DESIGN_V2 §5 "≤ 3 gridlines" between the labelled ends).
  * `minSpan` keeps a flat trend from being blown up into noise (default 1 display unit).
  */
 export function weightAxis(kgVals: number[], toDisplay: (kg: number) => number = (v) => v, minSpan = 1): { lo: number; hi: number; ticks: number[] } {
@@ -130,11 +131,28 @@ export function weightAxis(kgVals: number[], toDisplay: (kg: number) => number =
     min = mid - minSpan / 2;
     max = mid + minSpan / 2;
   }
-  const pad = (max - min) * 0.12;
-  const sc = scaleLinear().domain([min - pad, max + pad]).nice(4);
-  const [lo, hi] = sc.domain() as [number, number];
-  // the domain is niced finely (tight fit); gridlines stay coarse (design: ≤ 3 gridlines)
-  return { lo, hi, ticks: sc.ticks(3).filter((t) => t >= lo && t <= hi) };
+  const pad = (max - min) * 0.04;
+  const a = min - pad;
+  const b = max + pad;
+  // float-safe snapping (0.1 steps etc.)
+  const r = (v: number) => Math.round(v * 1e6) / 1e6;
+  const mag = 10 ** Math.floor(Math.log10(b - a));
+  for (const m of [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20]) {
+    let step = m * mag;
+    let lo = r(Math.floor(r(a / step)) * step);
+    let hi = r(Math.ceil(r(b / step)) * step);
+    let n = Math.round((hi - lo) / step);
+    if (n > 3) continue;
+    if (n < 2) {
+      // one interval: split it so there is a middle gridline
+      step /= 2;
+      n = 2;
+      hi = r(lo + 2 * step);
+    }
+    const ticks = Array.from({ length: n + 1 }, (_, i) => r(lo + i * step));
+    return { lo, hi, ticks };
+  }
+  return { lo: a, hi: b, ticks: [a, b] };
 }
 
 /** `+500` / `−2,000` / `0` for a kcal axis. */
