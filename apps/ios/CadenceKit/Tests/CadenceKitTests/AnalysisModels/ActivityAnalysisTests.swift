@@ -313,6 +313,15 @@ final class LapStripAndFiguresTests: XCTestCase {
         XCTAssertEqual(RangeFiguresModel.typedRange(from: 100, to: 5000, endSec: 1000)?.endSec, 1000, "clamped")
     }
 
+    func testDraggedRange() {
+        func drag(_ a: Double, _ b: Double) -> DraggedRange { RangeFiguresModel.draggedRange(from: a, to: b, endSec: 1000) }
+        XCTAssertEqual(drag(100, 300), .span(ChartSpan(startSec: 100, endSec: 300)))
+        XCTAssertEqual(drag(300, 100), .span(ChartSpan(startSec: 100, endSec: 300)), "dragged right to left")
+        XCTAssertEqual(drag(900, 1400), .span(ChartSpan(startSec: 900, endSec: 1000)), "clamped to the recording")
+        XCTAssertEqual(drag(0, 1000), .wholeActivity)
+        XCTAssertEqual(drag(500, 500.6), .tooShort, "a hold without a real drag keeps the current selection")
+    }
+
     func testLapsTable() throws {
         let d = try Synth.detail(sport: .bike, laps: set().laps)
         var laps = set()

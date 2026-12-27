@@ -2,7 +2,7 @@ import XCTest
 
 /// The activity page's analysis on a phone, against a real (local) Hermes server through the app's
 /// debug-only server override: the lap strip and lap bar over the charts, selecting a lap (lap bar
-/// steppers, the strip, the laps table), a peak and an execution step, the chart options, the
+/// steppers, the strip, the laps table), a dragged range, a peak and an execution step, the chart options, the
 /// Compare… action and the GPX share button. Skipped unless configured:
 ///
 ///   HERMES_UITEST_SERVER_URL         e.g. http://localhost:5301 (what the app uses)
@@ -68,6 +68,17 @@ final class ActivityParityUITests: XCTestCase {
 
         // clear → whole activity again
         element("lap-clear").tap()
+        XCTAssertTrue(waitForLabel(title, "Whole activity"))
+
+        // hold, then drag across a chart: a free range
+        let chart = element("chart-power")
+        XCTAssertTrue(chart.exists)
+        scrollTo(chart)
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.32, dy: 0.5))
+            .press(forDuration: 0.6, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: 0.71, dy: 0.5)))
+        XCTAssertTrue(waitForLabel(title, "Selection"), "hold and drag selects a range: \(title.label)")
+        shot("3b-dragged-range")
+        element("range-clear").tap()
         XCTAssertTrue(waitForLabel(title, "Whole activity"))
 
         // Plan bands and zones toggle

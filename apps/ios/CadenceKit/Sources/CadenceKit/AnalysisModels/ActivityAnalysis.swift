@@ -305,6 +305,21 @@ public struct RangeFiguresModel: Hashable, Sendable {
         if lo <= 0.5 && hi >= endSec - 0.5 { return nil }
         return ChartSpan(startSec: lo, endSec: hi)
     }
+
+    /// What a hold-and-drag on a chart selects. Same clamping as a typed range, but a drag under a
+    /// second is not a selection: it leaves the current one alone instead of clearing it.
+    public static func draggedRange(from: Double, to: Double, endSec: Double) -> DraggedRange {
+        let lo = max(0, min(from, to)), hi = min(endSec, max(from, to))
+        if hi - lo < 1 { return .tooShort }
+        return typedRange(from: lo, to: hi, endSec: endSec).map(DraggedRange.span) ?? .wholeActivity
+    }
+}
+
+/// The result of dragging a range on a chart (`RangeFiguresModel.draggedRange`).
+public enum DraggedRange: Hashable, Sendable {
+    case span(ChartSpan)
+    case wholeActivity
+    case tooShort
 }
 
 // MARK: - Laps table
