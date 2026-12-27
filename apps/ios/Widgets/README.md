@@ -96,7 +96,7 @@ hands the link to `IntentNavigator` (when the system runs it in the app) and ret
 
 ## First run on a device — manual checklist
 
-- [ ] `xcodegen`, set the team in `Config/Hermes.xcconfig`; both targets list the App Group and the
+- [ ] `xcodegen`, set the team in `Config/Local.xcconfig`; both targets list the App Group and the
       keychain group (Signing & Capabilities). Build the **Hermes** scheme on a device.
 - [ ] Before connecting: add each widget → "Connect in the app" (Today, Week, Form, Race, Check-in);
       Lock Screen rectangular/inline/circular show the connect text/icon.
