@@ -20,7 +20,7 @@ enum StreamColor {
 /// shading — all precomputed in CadenceKit (`ChartOverlays.swift`).
 struct TrackOverlays {
     var lapBoundaries: [Double] = []
-    /// the committed selection (a lap, a peak, a step, a typed range): a wash over its span
+    /// the selection (a lap, a peak, a step, a typed or dragged range): a wash over its span
     var highlight: ChartSpan? = nil
     var bands: [TargetBand] = []
     var zones: [ZoneShadePoint] = []
@@ -41,6 +41,8 @@ struct TrackChart: View {
     /// fixed y label column so stacked charts line up with the lap strip
     var yLabelWidth: CGFloat? = nil
     @Binding var selection: Double?
+    /// hold, then drag: selects a range of the x axis (seconds)
+    var onRange: ((ChartRangeDrag<Double>) -> Void)? = nil
     @Environment(\.hermesAccent) private var accent
 
     var body: some View {
@@ -119,7 +121,7 @@ struct TrackChart: View {
         .chartLegend(.hidden)
         .chartPlotStyle { $0.clipped() }
         .hermesAxes(xTicks: model.xTicks, yTicks: track.yTicks, showsX: showsXAxis, yLabelWidth: yLabelWidth, accent: accent)
-        .chartScrub(selection: $selection, anchor: label?.x, label: label)
+        .chartScrub(selection: $selection, anchor: label?.x, label: label, onRange: onRange)
         .frame(height: height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(model.accessibilitySummary(track)))

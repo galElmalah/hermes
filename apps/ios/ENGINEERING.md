@@ -63,7 +63,7 @@ called `onUnauthorized` → show Connect), `.throttled(retryAfter:code:message:)
 → `LapSet` (device laps / distance splits / detected intervals, `kinds` work·rest·steady, `options` for the toggle),
 `IntervalDetection.detect` (core intervals.ts), `StreamStats.compute` (range figures, NP, decoupling) and
 `wPrimeBalance`, `ChartSpan` (a selection), `LapStripModel` (zone-coloured strip), `LapBarModel`, `RangeFiguresModel`
-(whole activity / exact lap / free range; typed times), `LapsTableModel` (+ Work avg / Total), chart overlays on
+(whole activity / exact lap / free range; typed times, `draggedRange` for hold-and-drag on a chart), `LapsTableModel` (+ Work avg / Total), chart overlays on
 `StreamChartModel` (`targetBands`, `zoneShading`, `lapBoundaries`, `zoomed`, W′ balance with `CPModel`),
 `GearPickerModel`. Peak rows and execution step rows carry a `span` to select on the chart.
 

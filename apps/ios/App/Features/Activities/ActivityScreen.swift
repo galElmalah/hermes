@@ -169,7 +169,7 @@ private struct ActivityToolbar: ToolbarContent {
 }
 
 /// Detail + streams + the editable log for one activity, and the shared analysis state: the
-/// scrubbing cursor, the committed selection (a lap, a peak, an execution step, a typed range), the
+/// scrubbing cursor, the committed selection (a lap, a peak, an execution step, a typed or dragged range), the
 /// lap set (device laps, splits, detected intervals) and the chart options.
 @MainActor
 @Observable
@@ -188,6 +188,8 @@ final class ActivityStore {
     // analysis
     /// the committed selection; nil = the whole activity
     private(set) var range: ChartSpan? = nil
+    /// the range under a hold-and-drag, until the finger lifts and it becomes `range`
+    private(set) var draggedRange: ChartSpan? = nil
     /// a zoomed copy of the chart (nil = the whole activity)
     private(set) var zoomedChart: StreamChartModel? = nil
     private(set) var zoom: ChartSpan? = nil
@@ -359,6 +361,25 @@ final class ActivityStore {
               a <= f.endSec + 0.5, b <= f.endSec + 0.5 else { return false }
         select(RangeFiguresModel.typedRange(from: a, to: b, endSec: f.endSec))
         return true
+    }
+
+    /// Hold-and-drag on a chart: follows the finger, then commits (a drag too short to mean anything
+    /// keeps the current selection).
+    func dragRange(_ drag: ChartRangeDrag<Double>) {
+        switch drag {
+        case let .changed(from, to):
+            draggedRange = ChartSpan(startSec: from, endSec: to)
+        case let .ended(from, to):
+            draggedRange = nil
+            guard let f = figures else { return }
+            switch RangeFiguresModel.draggedRange(from: from, to: to, endSec: f.endSec) {
+            case .span(let span): select(span)
+            case .wholeActivity: select(nil)
+            case .tooShort: break
+            }
+        case .cancelled:
+            draggedRange = nil
+        }
     }
 
     func setZoom(_ span: ChartSpan?) {

@@ -71,7 +71,7 @@ struct ActivityChartsSection: View {
     private func overlays(_ track: StreamTrack, chart: StreamChartModel) -> TrackOverlays {
         var o = TrackOverlays()
         o.lapBoundaries = store.lapSet.isUsable ? chart.lapBoundaries(store.lapSet) : []
-        o.highlight = store.range
+        o.highlight = store.draggedRange ?? store.range
         if store.showsPlan { o.bands = store.bands[track.metric] ?? [] }
         if store.showsZones, let b = store.zoneBounds[track.metric] { o.zones = chart.zoneShading(track, bounds: b) }
         return o
@@ -94,7 +94,8 @@ struct ActivityChartsSection: View {
                        showsElevation: track.isPrimary && chart.elevation != nil,
                        overlays: overlays(track, chart: chart),
                        yLabelWidth: yLabelWidth,
-                       selection: Binding(get: { store.selection }, set: { store.selection = $0 }))
+                       selection: Binding(get: { store.selection }, set: { store.selection = $0 }),
+                       onRange: { store.dragRange($0) })
         }
     }
 
@@ -190,7 +191,7 @@ private struct RangeHeader: View {
             }
             .frame(minHeight: 36)
             Text(invalid ? "Type a time like 12:30, 1:05:30, 90s or 15m." :
-                    (figures.isWholeActivity ? "Pick a lap, tap a peak or a step, or type a start and end time."
+                    (figures.isWholeActivity ? "Hold and drag on a chart, pick a lap, tap a peak or a step, or type a start and end time."
                                              : "Figures for this range."))
                 .font(Theme.Typography.caption)
                 .foregroundStyle(invalid ? DataColor.warn : c.fg3)

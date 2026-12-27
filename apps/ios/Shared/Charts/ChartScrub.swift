@@ -9,9 +9,18 @@ import CadenceKit
 // Scrolling vs scrubbing: the touch surface is a UIKit view with its own pan recogniser that only
 // begins for a mostly-horizontal drag, and the enclosing UIScrollView's pan waits for it to fail.
 // A vertical drag therefore scrolls the page immediately; a horizontal drag scrubs (and the page
-// does not move). A touch held still for a moment also scrubs, in any direction, after that.
+// does not move). A touch held still for a moment also scrubs, in any direction, after that — or, on
+// a chart that passes `onRange` (the activity charts), selects the range it is then dragged over.
 // The label's geometry (inside the plot, flip near edges, clear of the fingertip) is
 // `ScrubLabelPlacement` in CadenceKit.
+
+/// A hold-and-drag over a chart, in x values: where the finger was held and where it is now.
+enum ChartRangeDrag<X> {
+    case changed(from: X, to: X)
+    case ended(from: X, to: X)
+    /// interrupted by the system: nothing is selected
+    case cancelled
+}
 
 extension View {
     /// Adds scrubbing to a Swift Charts chart.
@@ -21,10 +30,12 @@ extension View {
     ///   - label: what the label at the rule says; nil hides it
     ///   - sticky: keep the selection after the finger lifts (and select/deselect with a tap), for
     ///     charts whose selection offers an action (weekly volume → "Review")
+    ///   - onRange: makes hold-then-drag select a range; nil keeps it scrubbing
     func chartScrub<X: Plottable & Equatable>(selection: Binding<X?>, anchor: X?, label: ChartScrubLabel?,
-                                              sticky: Bool = false) -> some View {
+                                              sticky: Bool = false,
+                                              onRange: ((ChartRangeDrag<X>) -> Void)? = nil) -> some View {
         chartOverlay(alignment: .topLeading) { proxy in
-            ChartScrubOverlay(proxy: proxy, selection: selection, anchor: anchor, label: label, sticky: sticky)
+            ChartScrubOverlay(proxy: proxy, selection: selection, anchor: anchor, label: label, sticky: sticky, onRange: onRange)
         }
     }
 }
@@ -36,6 +47,7 @@ private struct ChartScrubOverlay<X: Plottable & Equatable>: View {
     let anchor: X?
     let label: ChartScrubLabel?
     let sticky: Bool
+    let onRange: ((ChartRangeDrag<X>) -> Void)?
     /// finger position on THIS chart (nil on sibling charts that mirror the selection)
     @State private var fingerY: CGFloat? = nil
 
@@ -45,7 +57,8 @@ private struct ChartScrubOverlay<X: Plottable & Equatable>: View {
                 let plot = geo[plotAnchor]
                 ZStack(alignment: .topLeading) {
                     ScrubTouchSurface(onChange: { p in update(p, width: plot.width) }, onEnd: end,
-                                      onTap: sticky ? { p in tap(p, width: plot.width) } : nil)
+                                      onTap: sticky ? { p in tap(p, width: plot.width) } : nil,
+                                      onRange: onRange == nil ? nil : { phase in range(phase, width: plot.width) })
                     if let label, let anchor, let x = proxy.position(forX: anchor) {
                         ScrubLabelLayout(anchorX: x, fingerY: fingerY) {
                             ScrubLabelView(label: label)
@@ -74,6 +87,21 @@ private struct ChartScrubOverlay<X: Plottable & Equatable>: View {
     private func end() {
         fingerY = nil
         if !sticky { selection = nil }
+    }
+
+    private func range(_ phase: ChartRangeDrag<CGPoint>, width: CGFloat) {
+        switch phase {
+        case let .changed(from, to):
+            if let a = value(from, width: width), let b = value(to, width: width) { onRange?(.changed(from: a, to: b)) }
+        case let .ended(from, to):
+            if let a = value(from, width: width), let b = value(to, width: width) {
+                onRange?(.ended(from: a, to: b))
+            } else {
+                onRange?(.cancelled)
+            }
+        case .cancelled:
+            onRange?(.cancelled)
+        }
     }
 
     private func tap(_ p: CGPoint, width: CGFloat) {
@@ -145,6 +173,7 @@ private struct ScrubTouchSurface: UIViewRepresentable {
     var onChange: (CGPoint) -> Void
     var onEnd: () -> Void
     var onTap: ((CGPoint) -> Void)? = nil
+    var onRange: ((ChartRangeDrag<CGPoint>) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -155,7 +184,7 @@ private struct ScrubTouchSurface: UIViewRepresentable {
         pan.delegate = context.coordinator
         pan.maximumNumberOfTouches = 1
         view.addGestureRecognizer(pan)
-        let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handle(_:)))
+        let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.held(_:)))
         hold.minimumPressDuration = 0.3
         hold.allowableMovement = 8
         hold.delegate = context.coordinator
@@ -169,6 +198,7 @@ private struct ScrubTouchSurface: UIViewRepresentable {
         context.coordinator.onChange = onChange
         context.coordinator.onEnd = onEnd
         context.coordinator.onTap = onTap
+        context.coordinator.onRange = onRange
     }
 
     @MainActor
@@ -176,6 +206,12 @@ private struct ScrubTouchSurface: UIViewRepresentable {
         var onChange: (CGPoint) -> Void = { _ in }
         var onEnd: () -> Void = {}
         var onTap: ((CGPoint) -> Void)? = nil
+        var onRange: ((ChartRangeDrag<CGPoint>) -> Void)? = nil
+        /// where the finger was held, while a hold is selecting a range
+        private var rangeStart: CGPoint? = nil
+        /// the finger moved far enough from `rangeStart` to mean a range (a still hold only reads)
+        private var isDraggingRange = false
+        private static let rangeSlop: CGFloat = 4
         private var active = Set<ObjectIdentifier>()
         private let haptics = UIImpactFeedbackGenerator(style: .light)
 
@@ -191,6 +227,36 @@ private struct ScrubTouchSurface: UIViewRepresentable {
             case .ended, .cancelled, .failed:
                 active.remove(id)
                 if active.isEmpty { onEnd() }
+            default:
+                break
+            }
+        }
+
+        /// The hold: scrubs like the pan and, on a chart with `onRange`, selects what it is dragged over.
+        /// The pan may run alongside (it keeps the page still) and only moves the scrub position.
+        @objc func held(_ g: UIGestureRecognizer) {
+            if onRange != nil { trackRange(g) }
+            handle(g)
+        }
+
+        private func trackRange(_ g: UIGestureRecognizer) {
+            let p = g.location(in: g.view)
+            switch g.state {
+            case .began:
+                rangeStart = p
+                isDraggingRange = false
+            case .changed:
+                guard let start = rangeStart else { return }
+                if abs(p.x - start.x) > Self.rangeSlop { isDraggingRange = true }
+                if isDraggingRange { onRange?(.changed(from: start, to: p)) }
+            case .ended:
+                if let start = rangeStart, isDraggingRange { onRange?(.ended(from: start, to: p)) }
+                rangeStart = nil
+                isDraggingRange = false
+            case .cancelled, .failed:
+                if isDraggingRange { onRange?(.cancelled) }
+                rangeStart = nil
+                isDraggingRange = false
             default:
                 break
             }

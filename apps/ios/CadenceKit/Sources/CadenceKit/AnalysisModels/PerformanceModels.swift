@@ -45,7 +45,7 @@ public struct PowerProfileModel: Hashable, Sendable {
     public var showsComparisonKey: Bool
 
     public static let description = "Your best 5 s, 1 min, 5 min and threshold power in W/kg, against the Coggan power-profile table (approximate)."
-    public static let needsWeight = "Set your weight in Hermes on the web (Settings \u{2192} Profile) to see your power profile in W/kg."
+    public static let needsWeight = "Set your weight in your profile (the pencil at the top of this page) to see your power profile in W/kg."
 
     /// nil when there is no all-time profile to show.
     public init?(peaks: PeaksTrend, period: PeakPeriod, weightKg: Double, sex: Sex) {
